@@ -68,6 +68,13 @@ updates:
       # cannot install (SPA-472). Lift this once typescript-eslint supports 7.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # vue-tsc 3.3.14 fails the build on AttributionView.vue with "Property
+      # 'value' does not exist on type 'TileCredit'". Its codegen rewrites `//`
+      # to `/*` even inside a static attribute such as href="https://...",
+      # which breaks the narrowing 3.3.14 added for template bindings. Skip
+      # only 3.3.14 so a fixed release is still proposed; drop this then.
+      - dependency-name: vue-tsc
+        versions: ["3.3.14"]
 
   # --- workflows, shared by all three services ----------------------------
   - package-ecosystem: github-actions
