@@ -160,8 +160,8 @@ describe('TimeRemaining', () => {
       routes: ref([]),
       stations: ref(stubStations),
       services: ref([
-        { id: 'svc-trunk', name: 'Trunk', frequency_windows: [] },
-        { id: 'svc-spur', name: 'Spur', frequency_windows: [] },
+        { id: 'svc-trunk', name: 'Trunk', route_id: '', frequency_windows: [] },
+        { id: 'svc-spur', name: 'Spur', route_id: '', frequency_windows: [] },
       ]),
       loading: ref(false),
     })

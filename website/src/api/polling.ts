@@ -1,4 +1,6 @@
-export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed'
+import type { Schemas } from './spec'
+
+export type JobStatus = Schemas['Job']['status']
 
 export interface PollableJob {
   id: string

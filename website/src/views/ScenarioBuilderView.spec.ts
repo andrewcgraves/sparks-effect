@@ -30,6 +30,7 @@ import { SESSION_EXPIRED_FAULT } from '../api/authoringFault'
 import { useDraftsStore } from '../stores/drafts'
 
 const stubServiceA: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc1',
   slug: 'northbound-express',
   route_id: 'rt1',
@@ -40,6 +41,7 @@ const stubServiceA: Service = {
 }
 
 const stubServiceB: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc2',
   slug: 'southbound-local',
   route_id: 'rt1',
@@ -259,7 +261,7 @@ describe('ScenarioBuilderView editing an existing scenario', () => {
     setActivePinia(createPinia())
     vi.mocked(fetchMyServices).mockResolvedValue([stubServiceA, stubServiceB])
     vi.mocked(fetchScenario).mockResolvedValue(existing)
-    vi.mocked(updateScenario).mockImplementation(async (slug, input) => ({ ...existing, ...input, slug }))
+    vi.mocked(updateScenario).mockImplementation(async (slug, input) => ({ ...existing, ...input, boarding_wait: input.boarding_wait ?? undefined, slug }))
     vi.mocked(compileScenario).mockResolvedValue({ id: 'job1', kind: 'compile_user_scenario', status: 'queued' } as never)
     stubCompileJob('succeeded')
   })

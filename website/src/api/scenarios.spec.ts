@@ -6,20 +6,21 @@ import {
   fetchScenario,
   fetchScenarioTravelTimes,
   listCuratedScenarios,
-  type Route,
   type Station,
   type Service,
   type ScenarioDetail,
   type TravelTimes,
 } from './scenarios'
 
-const stubRoute: Route = {
+const stubRoute: ScenarioDetail['routes'][number] = {
   id: 'r1',
   scenario_id: 's1',
+  slug: 'main-line',
   name: 'Main Line',
   mode: 'hsr',
   geometry: { type: 'LineString', coordinates: [[-122.4, 37.7], [-121.9, 37.3]] },
   bidirectional: true,
+  segments: null,
 }
 
 const stubStation: Station = {
@@ -40,11 +41,12 @@ const stubService: Service = {
     propulsion: 'electric',
     max_speed_kmh: 320,
   },
+  route_id: '',
   direction: 'northbound',
   provenance: 'calibrated',
   stop_count: 2,
   frequency_windows: [
-    { id: 'fw1', service_id: 'svc1', start_time: '06:00', end_time: '22:00', headway_s: 3600 },
+    { start_time: '06:00', end_time: '22:00', headway_s: 3600 },
   ],
 }
 
@@ -52,8 +54,8 @@ const stubDetail: ScenarioDetail = {
   id: 's1',
   slug: 'ca-hsr',
   name: 'CA HSR',
+  subtext: '',
   description: 'California High-Speed Rail',
-  status: 'active',
   routes: [stubRoute],
   stations: [stubStation],
   services: [stubService],
@@ -141,7 +143,7 @@ const stubTravelTimes: TravelTimes = {
   scenario_slug: 'ca-hsr',
   provenance: 'calibrated',
   source: 'seed',
-  segments: [{ from: 'sf', to: 'sj', run_seconds: 1800 }],
+  segments: [{ from: 'sf', to: 'sj', run_seconds: 1800, route_id: '' }],
 }
 
 describe('fetchScenarioTravelTimes', () => {
@@ -163,7 +165,7 @@ describe('fetchScenarioTravelTimes', () => {
   it('returns the parsed segments', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => stubTravelTimes } as Response)
     const result = await fetchScenarioTravelTimes('ca-hsr')
-    expect(result.segments).toEqual([{ from: 'sf', to: 'sj', run_seconds: 1800 }])
+    expect(result.segments).toEqual([{ from: 'sf', to: 'sj', run_seconds: 1800, route_id: '' }])
   })
 
   it('throws an ApiError carrying the status when the response is not ok', async () => {

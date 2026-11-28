@@ -39,6 +39,7 @@
     "globals": "^17.13.0",
     "happy-dom": "^21.0.4",
     "jiti": "^2.7.0",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "^4.3.2",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.71.1",
@@ -49,6 +50,9 @@
   "overrides": {
     "@vercel/analytics": {
       "vue-router": "$vue-router"
+    },
+    "openapi-typescript": {
+      "typescript": "$typescript"
     }
   }
 }

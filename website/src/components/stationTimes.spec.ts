@@ -12,6 +12,7 @@ import type { Service, TransitGraph } from '../api/authoring/types'
 
 function service(id: string, name: string): Service {
   return {
+    updated_at: '2026-01-01T00:00:00Z',
     id,
     slug: name.toLowerCase().replace(/\s+/g, '-'),
     route_id: 'route-1',
@@ -29,6 +30,7 @@ const nodes = [
 ]
 
 const graph: TransitGraph = {
+  merge: {},
   services: [{
     service_id: 'svc1',
     wait_secs: 0,
@@ -130,6 +132,7 @@ describe('graphStationTimeGroups', () => {
 
   it('offers only one direction for a service compiled one way', () => {
     const oneWay: TransitGraph = {
+      merge: {},
       services: [{
         service_id: 'svc1',
         wait_secs: 0,
@@ -146,6 +149,7 @@ describe('graphStationTimeGroups', () => {
 
   it('drops services that compiled no edges', () => {
     const empty: TransitGraph = {
+      merge: {},
       services: [{ service_id: 'svc2', wait_secs: 0, edges: [] }],
       nodes: [],
     }

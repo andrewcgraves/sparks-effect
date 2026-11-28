@@ -139,7 +139,7 @@ describe('stationLines', () => {
   })
 
   it('names a line no route is on after its two ends', () => {
-    const [line] = stationLines([{ from: 'sf', to: 'sj', run_seconds: 900 }], [], name)
+    const [line] = stationLines([{ from: 'sf', to: 'sj', run_seconds: 900, route_id: '' }], [], name)
     expect(line.label).toBe('San Francisco – San Jose')
   })
 
@@ -203,8 +203,8 @@ describe('stationRows after a plot', () => {
   it('counts a hop an express passed over as ridden', () => {
     const [line] = stationLines(
       [
-        { from: 'fresno', to: 'bfd', run_seconds: 1500 },
-        { from: 'bfd', to: 'palmdale', run_seconds: 1800 },
+        { from: 'fresno', to: 'bfd', run_seconds: 1500, route_id: '' },
+        { from: 'bfd', to: 'palmdale', run_seconds: 1800, route_id: '' },
       ],
       [],
       name,

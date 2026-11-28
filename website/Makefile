@@ -1,6 +1,11 @@
-.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture
+.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check
 
 NODE_MODULES := node_modules/.install-stamp
+
+OPENAPI_SPEC := ../api/openapi.yaml
+API_TYPES := src/api/openapi.gen.ts
+# Where generate-check writes its fresh copy, inside the ignored node_modules.
+API_TYPES_CHECK := node_modules/.tmp/openapi.gen.ts
 
 install: $(NODE_MODULES)
 
@@ -30,7 +35,26 @@ dev: install
 
 # Non-interactive check an agent can run end-to-end: lint, typecheck, test, and
 # build, without starting a long-running server.
-dev-workflow: lint typecheck test build
+dev-workflow: lint generate-check typecheck test build
+
+# generate rewrites the site's API types from the API's OpenAPI spec. The flow
+# for an API change is: edit the spec, run `make generate` at the root, commit
+# the spec and both generated files.
+generate: install
+	npx openapi-typescript $(OPENAPI_SPEC) -o $(API_TYPES)
+
+# generate-check fails when the committed types are not what the spec
+# generates. Like the API's, it compares a fresh copy rather than asking git, so
+# it gives the same answer on a dirty working tree as in CI.
+generate-check: install
+	@mkdir -p $(dir $(API_TYPES_CHECK))
+	@npx openapi-typescript $(OPENAPI_SPEC) -o $(API_TYPES_CHECK) >/dev/null
+	@if ! diff -u $(API_TYPES) $(API_TYPES_CHECK); then \
+		echo >&2; \
+		echo "$(API_TYPES) is out of date with $(OPENAPI_SPEC): run 'make generate' and commit the result." >&2; \
+		exit 1; \
+	fi
+	@echo "$(API_TYPES) matches $(OPENAPI_SPEC)"
 
 # Re-freezes the plot the How it works tour draws (src/fixtures/tourSample.json)
 # from the production API. Needs network; run it when the network or the router

@@ -28,6 +28,8 @@ const stubScenario: Scenario = {
   id: 's1',
   slug: 'ca-hsr',
   ...stubInput,
+  // The API leaves a cleared override out rather than sending null.
+  boarding_wait: undefined,
 }
 
 const stubChain = { type: 'FeatureCollection', features: [], metadata: {} } as unknown as ChainResponse

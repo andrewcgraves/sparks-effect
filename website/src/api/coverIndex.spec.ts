@@ -67,11 +67,12 @@ describe('fetchCoverIndex', () => {
   })
 
   it('leaves a scenario with no subtext uncaptioned rather than falling back to its description', async () => {
-    vi.mocked(listCuratedScenarios).mockResolvedValue([{ slug: 'bare', name: 'Bare', description: 'Long prose.' }])
+    vi.mocked(listCuratedScenarios).mockResolvedValue([{ slug: 'bare', name: 'Bare', subtext: '', description: 'Long prose.' }])
 
     const index = await fetchCoverIndex()
 
-    expect(index.cards.find((card) => card.kind === 'scenario')?.caption).toBeUndefined()
+    // The API sends an empty subtext rather than leaving it out.
+    expect(index.cards.find((card) => card.kind === 'scenario')?.caption).toBeFalsy()
   })
 
   it('leaves a service with no subtext uncaptioned rather than falling back to its description', async () => {

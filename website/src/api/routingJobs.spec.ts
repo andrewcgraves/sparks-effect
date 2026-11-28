@@ -30,6 +30,8 @@ function routingJob(overrides: Partial<RoutingJob> = {}): RoutingJob {
     status: 'queued',
     compile_job_id: 'job1',
     ...params,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
     ...overrides,
   }
 }

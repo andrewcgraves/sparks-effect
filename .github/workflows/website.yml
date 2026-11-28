@@ -1,7 +1,8 @@
 name: Website
 
-# The website's CI. `ci.yml` only calls it for changes under `website/` (or to
-# this file), so an API or worker change does not pay for a frontend build. A
+# The website's CI. `ci.yml` only calls it for changes under `website/`, to
+# this file or to `api/openapi.yaml` (the site's API types are generated from
+# it), so other API or worker changes do not pay for a frontend build. A
 # called workflow sees the caller's event, so `github.event_name` and
 # `github.ref` below are those of the push or pull request that started
 # `ci.yml`.
@@ -35,6 +36,13 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
       - run: npm ci
+      # Fails when src/api/openapi.gen.ts is not what api/openapi.yaml generates,
+      # so a spec change has to come with its regenerated types. The stamp tells
+      # make that `npm ci` has already installed, so it does not install again.
+      - name: Generated API types match api/openapi.yaml
+        run: |
+          touch node_modules/.install-stamp
+          make generate-check
       # Fails on a high or critical advisory in what ships to browsers.
       # --omit=dev leaves out the build and test toolchain, whose advisories
       # never reach a user; Dependabot still opens PRs for those.

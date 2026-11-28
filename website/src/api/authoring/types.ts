@@ -1,19 +1,17 @@
 import type { JobStatus } from '../polling'
+import type { Narrow, Schemas } from '../spec'
 
-export interface Stop {
-  name: string
-  lat: number
-  lng: number
-  seq: number
-  slug?: string
-  chainage_m?: number
-  offset_m?: number
-}
+// A stop as the site writes it. The API fills in the slug and the placement
+// when it saves, and answers with ServiceStopPoint, which is a Stop too.
+export type Stop = Narrow<Schemas['ServiceRequest']['stops'][number], { seq: number }>
 
 export const STOP_PLACEMENT_FAULT_KINDS = ['off_route', 'chainage_order'] as const
 
 export type StopPlacementFaultKind = typeof STOP_PLACEMENT_FAULT_KINDS[number]
 
+// The detail of a stop_placement refusal. The spec types an error's detail as
+// unknown, so this one stays written by hand and is checked field by field
+// where it is read (stopPlacementFault in client.ts).
 export interface FaultedStop {
   seq: number
   name: string
@@ -29,222 +27,112 @@ export interface StopPlacementFault {
   stops: FaultedStop[]
 }
 
-export interface VehicleParams {
-  max_speed_kmh: number
-  acceleration_ms2: number
-  deceleration_ms2: number
-  dwell_s: number
-}
+export type VehicleParams = Schemas['VehicleParams']
 
-export interface FrequencyWindow {
-  start_time: string
-  end_time: string
-  headway_s: number
-}
+export type FrequencyWindow = Schemas['FrequencyWindow']
 
-export interface Service {
-  id: string
-  slug: string
-  route_id: string
-  name: string
-  subtext?: string
-  description?: string
-  stops: Stop[]
-  vehicle: VehicleParams
-  frequency_windows: FrequencyWindow[]
-  owner_id?: string | null
-  created_at?: string
-  updated_at?: string
-}
+export type Service = Narrow<
+  Pick<
+    Schemas['UserService'],
+    'id' | 'slug' | 'route_id' | 'name' | 'subtext' | 'description' | 'stops' | 'vehicle' | 'frequency_windows' | 'updated_at'
+  >,
+  { stops: Schemas['ServiceStopPoint'][]; frequency_windows: FrequencyWindow[] }
+>
 
 // Mirrors UserService.Validate() in sparks-effect-api, which counts runes. A
 // form's maxlength counts UTF-16 units instead, so it can only be the stricter.
 export const MAX_SUBTEXT_CHARS = 140
 export const MAX_DESCRIPTION_CHARS = 4000
 
-export interface ServiceInput {
-  route_slug: string
-  name: string
-  subtext?: string
-  description?: string
-  stops: Stop[]
-  vehicle: VehicleParams
-  frequency_windows: FrequencyWindow[]
-}
+// Every field the form edits is always sent, so a save never leaves one to the
+// API's default for an omitted field.
+export type ServiceInput = Narrow<
+  Pick<Schemas['ServiceRequest'], 'route_slug' | 'name' | 'subtext' | 'description' | 'stops' | 'vehicle' | 'frequency_windows'>,
+  { stops: Stop[]; frequency_windows: FrequencyWindow[] }
+>
 
-export const BOARDING_WAIT_POLICIES = ['none', 'half_headway', 'full_headway', 'fixed'] as const
+// The request's override, whose policy the spec lists; an answer's override
+// types it as a free string.
+export type BoardingWaitOverride = NonNullable<Schemas['UserScenarioRequest']['boarding_wait']>
 
-export type BoardingWaitPolicy = (typeof BOARDING_WAIT_POLICIES)[number]
+export type BoardingWaitPolicy = BoardingWaitOverride['policy']
 
-export interface BoardingWaitOverride {
-  policy: BoardingWaitPolicy
-  secs?: number
-}
+export const BOARDING_WAIT_POLICIES = ['none', 'half_headway', 'full_headway', 'fixed'] as const satisfies readonly BoardingWaitPolicy[]
 
-export interface StopIdentity {
-  service_id: string
-  slug: string
-}
+export type StopIdentity = Schemas['StopIdentity']
 
-export interface InterchangePair {
-  a: StopIdentity
-  b: StopIdentity
-}
+export type InterchangePair = Schemas['InterchangePair']
 
-export interface Scenario {
-  id: string
-  slug: string
-  name: string
-  description: string
-  service_ids: string[]
-  interchange_pairs?: InterchangePair[]
-  boarding_wait?: BoardingWaitOverride | null
-  owner_id?: string | null
-  created_at?: string
-  updated_at?: string
-}
+export type Scenario = Narrow<
+  Pick<
+    Schemas['UserScenario'],
+    'id' | 'slug' | 'name' | 'description' | 'service_ids' | 'interchange_pairs' | 'boarding_wait'
+  >,
+  { description: string; service_ids: string[]; boarding_wait?: BoardingWaitOverride }
+>
 
 // Both are written whole on every PUT: the API replaces interchange_pairs with
 // whatever the body carries (absent included), so an input that left them out
 // would erase pairs set elsewhere. boarding_wait null is "use the default".
-export interface ScenarioInput {
-  name: string
-  description: string
-  service_ids: string[]
-  interchange_pairs: InterchangePair[]
-  boarding_wait: BoardingWaitOverride | null
-}
+export type ScenarioInput = Narrow<
+  Pick<Schemas['UserScenarioRequest'], 'name' | 'description' | 'service_ids' | 'interchange_pairs' | 'boarding_wait'>,
+  {
+    description: string
+    service_ids: string[]
+    interchange_pairs: InterchangePair[]
+    boarding_wait: BoardingWaitOverride | null
+  }
+>
 
-export const TRAVEL_MODES = ['walk', 'bike', 'drive', 'transit'] as const
+export type TravelMode = Schemas['TravelMode']
 
-export type TravelMode = (typeof TRAVEL_MODES)[number]
+export const TRAVEL_MODES = ['walk', 'bike', 'drive', 'transit'] as const satisfies readonly TravelMode[]
 
-export interface AuthoredIsochroneRequest {
-  lat: number
-  lng: number
-  budget_mins: number
-  mode: TravelMode
-}
+export type AuthoredIsochroneRequest = Narrow<Schemas['UserIsochroneRequest'], { lat: number; lng: number }>
 
-export interface GeoLineString {
-  type: 'LineString'
-  coordinates: number[][]
-}
+export type GeoLineString = Narrow<Schemas['GeoLineString'], { type: 'LineString'; coordinates: number[][] }>
 
-export interface RouteSegment {
-  cant_mm: number
-  curve_radius_m: number
-  grade_pct: number
-}
+export type RouteSegment = Schemas['RouteSegment']
 
-export interface Route {
-  id: string
-  scenario_id?: string | null
-  slug: string
-  name: string
-  mode: string
-  geometry: GeoLineString
-  bidirectional: boolean
-  segments: RouteSegment[]
-}
+export type Route = Narrow<
+  Pick<Schemas['Route'], 'id' | 'scenario_id' | 'slug' | 'name' | 'mode' | 'geometry' | 'bidirectional' | 'segments'>,
+  { geometry: GeoLineString; segments: RouteSegment[] }
+>
 
-export interface RouteSummary {
-  slug: string
-  name: string
-  mode: string
-}
+export type RouteSummary = Pick<Schemas['RouteSummary'], 'slug' | 'name' | 'mode'>
 
-export interface SnapStopInput {
-  id?: string
-  lat: number
-  lng: number
-}
+export type SnapStopInput = Narrow<Schemas['SnapStopInput'], { lat: number; lng: number }>
 
-export interface SnapCoord {
-  lat: number
-  lng: number
-}
+export type SnapCoord = Schemas['SnapCoord']
 
-export interface SnappedStopResult {
-  id?: string
-  input: SnapCoord
-  snapped: SnapCoord
-  chainage_m: number
-  offset_m: number
-  off_route: boolean
-}
+export type SnappedStopResult = Schemas['SnappedStopResult']
 
-export interface SnapStopsResponse {
-  route_slug: string
-  off_route_threshold_m: number
-  stops: SnappedStopResult[]
-  chainage_order: number[]
-  order_is_consistent: boolean
-}
+export type SnapStopsResponse = Schemas['SnapStopsResponse']
 
 export type { JobStatus }
 
 export type JobKind = 'compile_scenario' | 'compile_user_scenario' | 'compile_user_service'
 
-export interface GraphEdge {
-  from_slug: string
-  to_slug: string
-  seconds: number
-}
+export type GraphEdge = Pick<Schemas['Edge'], 'from_slug' | 'to_slug' | 'seconds'>
 
-export interface ServiceGraph {
-  service_id: string
-  edges: GraphEdge[]
-  wait_secs: number
-}
+export type ServiceGraph = Narrow<Pick<Schemas['ServiceGraph'], 'service_id' | 'edges' | 'wait_secs'>, { edges: GraphEdge[] }>
 
-export interface GraphNode {
-  slug: string
-  lat: number
-  lng: number
-  names: string[]
-}
+export type GraphNode = Narrow<Pick<Schemas['GraphNode'], 'slug' | 'lat' | 'lng' | 'names'>, { names: string[] }>
 
-export interface StopRef {
-  service_id: string
-  slug: string
-  name: string
-}
+export type StopRef = Schemas['StopRef']
 
-export interface StopCluster {
-  key: string
-  names: string[]
-  members: StopRef[]
-}
+export type StopCluster = Narrow<Schemas['StopCluster'], { names: string[]; members: StopRef[] }>
 
-export interface NearMiss {
-  a: StopRef
-  b: StopRef
-  distance_m: number
-}
+export type NearMiss = Schemas['NearMiss']
 
-export interface MergeReport {
-  clusters?: StopCluster[]
-  near_misses?: NearMiss[]
-}
+export type MergeReport = Narrow<Schemas['MergeReport'], { clusters?: StopCluster[] }>
 
-export interface TransitGraph {
-  services: ServiceGraph[]
-  merge?: MergeReport
-  nodes?: GraphNode[]
-  routes?: Route[]
-}
+// What a compile job ends with. The graph reads (GET .../graph) answer the same
+// graph with the routes it rides beside it.
+export type TransitGraph = Narrow<
+  Pick<Schemas['TransitGraph'], 'services' | 'merge' | 'nodes'>,
+  { services: ServiceGraph[]; merge: MergeReport; nodes?: GraphNode[] }
+> &
+  Partial<Narrow<Pick<Schemas['CompiledGraphResponse'], 'routes'>, { routes: Route[] }>>
 
-export interface Job {
-  id: string
-  kind: JobKind
-  status: JobStatus
-  scenario_id?: string | null
-  user_scenario_id?: string | null
-  user_service_id?: string | null
-  owner_id?: string | null
-  error?: string | null
-  result?: TransitGraph | null
-  created_at?: string
-  updated_at?: string
-}
+export type Job = Narrow<Pick<Schemas['Job'], 'id' | 'kind' | 'status' | 'error' | 'result'>, { kind: JobKind; result?: TransitGraph }>

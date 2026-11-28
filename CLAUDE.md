@@ -53,10 +53,12 @@ Say what changed and how it was checked; leave out process notes.
   fails if the two copies differ. A change to either side changes both in the
   same commit.
 - **The API's OpenAPI spec**, `api/openapi.yaml`, describes every route and
-  response. Change it with the API, then run `make generate` and commit both;
-  see `api/CLAUDE.md`.
-- **The website's API types** in `website/src/api/` mirror the API by hand.
-  When an API response changes shape, update the mirror in the same change.
+  response. Both the API's Go types and the website's TypeScript types
+  (`website/src/api/openapi.gen.ts`) are generated from it. Change it with the
+  API, then run `make generate` at the root and commit the spec with both
+  generated files; see `api/CLAUDE.md`. The website's own API types in
+  `website/src/api/` are built from the generated schemas, so a response that
+  changes shape fails the website's typecheck until the site follows it.
 
 ## Deploys are per service, not atomic
 

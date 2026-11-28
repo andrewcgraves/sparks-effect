@@ -2,27 +2,18 @@ import { ApiError, apiRequest } from './authoring/client'
 import { secondsPhrase } from './authoringFault'
 import type { TravelMode } from './authoring/types'
 import { JobFailedError, JobTimedOutError, pollUntilSucceeded, type JobStatus } from './polling'
+import type { Narrow, Schemas } from './spec'
 import { newTraceId, traceHeaders } from './traceId'
 import type { ChainResponse } from '../fixtures/isochrone'
 
-export interface IsochroneParams {
-  lat: number
-  lng: number
-  budget_mins: number
-  mode: TravelMode
-}
+export type IsochroneParams = Narrow<Schemas['UserIsochroneRequest'], { lat: number; lng: number }>
 
-export interface RoutingJob extends IsochroneParams {
-  id: string
-  status: JobStatus
-  compile_job_id: string
-  owner_id?: string | null
-  result?: ChainResponse | null
-  error?: string | null
-  queue_position?: number
-  created_at?: string
-  updated_at?: string
-}
+// The spec types the result as unknown because the worker writes it; the site
+// reads it as the chain the worker answers with.
+export type RoutingJob = Narrow<
+  Schemas['RoutingJobPoll'],
+  { status: JobStatus; mode: TravelMode; result?: ChainResponse | null }
+>
 
 export type IsochroneProgress = Pick<RoutingJob, 'status' | 'queue_position'> & {
   // How long this visitor has been waiting, enqueue included, so the wait

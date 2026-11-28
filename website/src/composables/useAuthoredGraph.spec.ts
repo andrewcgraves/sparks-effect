@@ -587,7 +587,7 @@ describe('useAuthoredGraph', () => {
       const firstCompile = deferred<Job>()
       fetchGraph
         .mockRejectedValueOnce(new ApiError('no compiled graph', 404))
-        .mockResolvedValueOnce({ services: [] } as TransitGraph)
+        .mockResolvedValueOnce({ services: [], merge: {} })
       compile.mockReturnValueOnce(firstCompile.promise)
 
       const { loadGraph, graph } = subject()
@@ -597,12 +597,12 @@ describe('useAuthoredGraph', () => {
       await staleLoad
       await flushPromises()
 
-      expect(graph.value).toEqual({ services: [] })
+      expect(graph.value).toEqual({ services: [], merge: {} })
     })
 
     it('ignores a graph load the caller has moved on from', async () => {
       const first = deferred<TransitGraph>()
-      fetchGraph.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ services: [] } as TransitGraph)
+      fetchGraph.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ services: [], merge: {} })
       const { loadGraph, graph } = subject()
 
       const staleLoad = loadGraph('ca-hsr')
@@ -610,7 +610,7 @@ describe('useAuthoredGraph', () => {
       first.release(graphWithMerge)
       await staleLoad
 
-      expect(graph.value).toEqual({ services: [] })
+      expect(graph.value).toEqual({ services: [], merge: {} })
     })
   })
 

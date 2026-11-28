@@ -43,6 +43,7 @@ const stubRoute: Route = {
 }
 
 const stubService: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc1',
   slug: 'northbound-express',
   route_id: 'rt1',
@@ -55,6 +56,7 @@ const stubService: Service = {
 // What the API reads back: stops out of order and carrying the fields it
 // derives, prose present, and the route named by id alone.
 const savedService: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc1',
   slug: 'northbound-express',
   route_id: 'rt1',

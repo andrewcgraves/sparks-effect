@@ -10,6 +10,7 @@ function jobResponse(job: Job): Response {
 }
 
 const stubGraph: TransitGraph = {
+  merge: {},
   services: [{ service_id: 'svc1', edges: [{ from_slug: 'a', to_slug: 'b', seconds: 60 }], wait_secs: 30 }],
 }
 

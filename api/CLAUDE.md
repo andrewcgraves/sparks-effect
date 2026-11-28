@@ -26,15 +26,18 @@ Use the Makefile for all build/test tasks (Go project).
 
 [`openapi.yaml`](openapi.yaml) describes every route the server registers,
 with the bodies it really sends. The Go types in `internal/apispec` are
-generated from it by oapi-codegen, and the website's types will be too
-(SPA-575). When you add, remove or change a route, a status or a response
-field:
+generated from it by oapi-codegen, and the website's TypeScript types in
+`../website/src/api/openapi.gen.ts` by openapi-typescript. When you add,
+remove or change a route, a status or a response field:
 
 1. Edit `openapi.yaml`.
-2. Run `make generate`.
-3. Commit the spec and `internal/apispec/apispec.gen.go` together.
+2. Run `make generate` at the repository root, which regenerates both.
+3. Commit the spec, `internal/apispec/apispec.gen.go` and
+   `../website/src/api/openapi.gen.ts` together, with any website change the
+   new types call for.
 
-CI fails when they disagree (`generate-check`) and when the spec does not lint
+CI fails when either copy disagrees with the spec (`generate-check`, here and
+in `website/`) and when the spec does not lint
 (`openapi-lint`). Two tests in `internal/server` hold the spec to the code:
 `TestSpecCoversEveryRoute` fails when a route and the spec's operations differ,
 and every response the server tests provoke, unit and integration, is
