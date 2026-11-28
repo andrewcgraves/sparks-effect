@@ -294,7 +294,7 @@ func newTestServer(t *testing.T, deps AuthDeps) http.Handler {
 		t.Fatalf("NewStore: %v", err)
 	}
 	cfg := config.Config{Port: "8080", SessionTTL: time.Hour, WorkerToken: workerToken}
-	return New(cfg, store, deps, &routing.FakePublisher{}, compile.NewRunner(deps, cfg.BoardingWait, nil), logger.Discard(), nil, nil).Handler
+	return conformsToSpec(t, New(cfg, store, deps, &routing.FakePublisher{}, compile.NewRunner(deps, cfg.BoardingWait, nil), logger.Discard(), nil, nil).Handler)
 }
 
 func newStubDeps() *stubAuthDeps {

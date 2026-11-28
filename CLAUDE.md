@@ -52,6 +52,9 @@ Say what changed and how it was checked; leave out process notes.
   `worker/` and pinned by golden fixtures. `make check-contract` at the root
   fails if the two copies differ. A change to either side changes both in the
   same commit.
+- **The API's OpenAPI spec**, `api/openapi.yaml`, describes every route and
+  response. Change it with the API, then run `make generate` and commit both;
+  see `api/CLAUDE.md`.
 - **The website's API types** in `website/src/api/` mirror the API by hand.
   When an API response changes shape, update the mirror in the same change.
 

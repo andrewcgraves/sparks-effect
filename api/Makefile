@@ -11,6 +11,15 @@ GOLANGCI_LINT = $(GOBIN)/golangci-lint
 GOVULNCHECK_VERSION := v1.8.0
 GOVULNCHECK = $(GOBIN)/govulncheck
 
+# The OpenAPI contract and the Go types generated from it. oapi-codegen is a
+# `tool` in go.mod, so go.mod pins its version and `go tool` builds it.
+OPENAPI_SPEC := openapi.yaml
+APISPEC_DIR := internal/apispec
+APISPEC_GEN := $(APISPEC_DIR)/apispec.gen.go
+# Where generate-check writes its fresh copy, inside the ignored build dir.
+APISPEC_CHECK := $(BUILD_DIR)/apispec.gen.go
+REDOCLY_CLI_VERSION := 2.78.0
+
 # --- Throwaway Postgres for integration tests (single source of truth) ---
 # These same values drive `make db-up` locally AND the CI job, so the local and
 # CI databases always match. CI reuses these targets rather than redefining them.
@@ -34,7 +43,7 @@ TEST_AMQP_URL    := amqp://guest:guest@localhost:$(TEST_MQ_PORT)/
 
 .PHONY: all deps build run test test-race test-integration itest \
 	db-up db-wait db-down mq-up mq-wait mq-down vet lint vulncheck tidy clean \
-	dev-workflow check-contract
+	dev-workflow check-contract generate generate-check openapi-lint
 
 all: build
 
@@ -49,7 +58,9 @@ all: build
 #
 # `check-contract` is deliberately not here: it reads the worker's tree, and
 # this target verifies the API alone. CI runs it as a job of its own.
-dev-workflow: test vet lint build
+# `openapi-lint` is not here either: it fetches Redocly through npx, so like
+# `vulncheck` it needs the network. CI runs it next to `generate-check`.
+dev-workflow: test vet lint generate-check build
 
 deps:
 	go mod download
@@ -214,6 +225,28 @@ vulncheck: $(GOVULNCHECK)
 
 $(GOVULNCHECK):
 	GOBIN=$(GOBIN) go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+
+# generate rewrites the Go types in internal/apispec from openapi.yaml. The
+# flow for an API change is: edit the spec, run this, commit both.
+generate: deps
+	go generate ./$(APISPEC_DIR)
+
+# generate-check fails when the committed types are not what the spec
+# generates. It generates a fresh copy and compares the two files rather than
+# asking git, so it gives the same answer on a dirty working tree as in CI.
+generate-check: deps
+	@mkdir -p $(BUILD_DIR)
+	@cd $(APISPEC_DIR) && go tool oapi-codegen -config oapi-codegen.yaml -o $(abspath $(APISPEC_CHECK)) ../../$(OPENAPI_SPEC)
+	@if ! diff -u $(APISPEC_GEN) $(APISPEC_CHECK); then \
+		echo >&2; \
+		echo "$(APISPEC_GEN) is out of date with $(OPENAPI_SPEC): run 'make generate' and commit the result." >&2; \
+		exit 1; \
+	fi
+	@echo "$(APISPEC_GEN) matches $(OPENAPI_SPEC)"
+
+# openapi-lint lints the spec with Redocly's recommended rules (redocly.yaml).
+openapi-lint:
+	REDOCLY_TELEMETRY=off npx --yes @redocly/cli@$(REDOCLY_CLI_VERSION) lint $(OPENAPI_SPEC)
 
 tidy:
 	go mod tidy

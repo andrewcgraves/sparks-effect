@@ -54,7 +54,8 @@ func integrationServerCapped(t *testing.T, maxInFlight int) (http.Handler, *post
 		MaxInFlightIsochrones: maxInFlight,
 		PasswordHashCost:      testHasher.Cost(),
 	}
-	return New(cfg, store, repo, &routing.FakePublisher{}, compile.NewRunner(repo, cfg.BoardingWait, nil), logger.Discard(), nil, nil).Handler, repo
+	h := New(cfg, store, repo, &routing.FakePublisher{}, compile.NewRunner(repo, cfg.BoardingWait, nil), logger.Discard(), nil, nil).Handler
+	return conformsToSpec(t, h), repo
 }
 
 func provisionAdmin(t *testing.T, repo *postgres.Repo, email, password string) string {

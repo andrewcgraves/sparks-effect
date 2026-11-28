@@ -1,0 +1,12 @@
+# Redocly's recommended rules, for `make openapi-lint`.
+extends:
+  - recommended
+
+rules:
+  # The probes and a few public reads answer no 4XX at all, and the spec
+  # describes what the API does, so it does not invent one for them.
+  operation-4xx-response: off
+
+apis:
+  api:
+    root: openapi.yaml
