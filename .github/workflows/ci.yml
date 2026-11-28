@@ -23,6 +23,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Mirrored in api/scripts/lint-migrations.sh. Bump them together.
+  SQUAWK_VERSION: "2.72.0"
+
 # A newer push to a pull request cancels the run it supersedes. On `main`,
 # every run has its own group, so no run is ever cancelled or held back by
 # another: each push's publish must happen.
@@ -41,6 +45,10 @@ jobs:
       api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
       worker: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.worker == 'true' }}
       website: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.website == 'true' }}
+      migrations: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.migrations == 'true' }}
+      # A JSON list of the migration files the event added or modified, paths
+      # from the repository root. Empty on a manual run.
+      migration_files: ${{ steps.filter.outputs.migration_files_files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name != 'workflow_dispatch'
@@ -53,6 +61,9 @@ jobs:
         id: filter
         if: github.event_name != 'workflow_dispatch'
         with:
+          # Adds a `<filter>_files` output per filter; `migration_files` is
+          # the one read. The others' outputs are unchanged.
+          list-files: json
           filters: |
             api:
               - 'api/**'
@@ -67,6 +78,18 @@ jobs:
             website:
               - 'website/**'
               - '.github/workflows/website.yml'
+            # Any change to a migration or to the linter runs the lint job.
+            migrations:
+              - 'api/internal/persistence/postgres/migrations/**'
+              - 'api/.squawk.toml'
+              - 'api/scripts/lint-migrations.sh'
+              - 'api/scripts/testdata/lint-migrations/**'
+              - '.github/workflows/ci.yml'
+            # Only added or modified files are linted. The migrations that
+            # predate the lint are never re-linted, and a deleted file has
+            # nothing to lint.
+            migration_files:
+              - added|modified: 'api/internal/persistence/postgres/migrations/*.sql'
 
   api:
     name: API
@@ -100,6 +123,48 @@ jobs:
     uses: ./.github/workflows/website.yml
     secrets: inherit
 
+  # Squawk on the migrations the event added or modified (SPA-574). The rules
+  # are under "Migrations" in api/CLAUDE.md. The self-test runs first, so a
+  # change to the linter is checked even when no migration changed.
+  migrations-lint:
+    name: Migration lint
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: website/.nvmrc
+
+      - name: Install Squawk
+        run: npm install --global "squawk-cli@${SQUAWK_VERSION}"
+
+      - name: Check the linter against its fixtures
+        run: api/scripts/lint-migrations.sh --self-test
+
+      # With no file listed the script would diff against origin/main, which
+      # this checkout does not have, so an empty list is handled here.
+      - name: Lint added or modified migrations
+        env:
+          MIGRATION_FILES: ${{ needs.changes.outputs.migration_files }}
+        run: |
+          files=()
+          if [ -n "$MIGRATION_FILES" ]; then
+            mapfile -t files < <(jq -r '.[]' <<<"$MIGRATION_FILES")
+          fi
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No migration added or changed, nothing to lint."
+            exit 0
+          fi
+          api/scripts/lint-migrations.sh "${files[@]}"
+
   ci-ok:
     if: always()
     needs:
@@ -107,6 +172,7 @@ jobs:
       - api
       - worker
       - website
+      - migrations-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

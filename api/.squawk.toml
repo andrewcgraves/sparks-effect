@@ -1,0 +1,15 @@
+# Squawk settings for the API's goose migrations (SPA-574). Read by
+# api/scripts/lint-migrations.sh; see "Migrations" in api/CLAUDE.md.
+
+# The major version of the Postgres the integration tests run (POSTGRES_IMAGE
+# in api/Makefile). Some rules depend on it.
+pg_version = "16.0"
+
+# goose wraps each file in a transaction unless it has a
+# `-- +goose NO TRANSACTION` line; the script passes the matching flag.
+assume_in_transaction = true
+
+# Timeouts belong to the connection that runs the migrations, not to every
+# file. `--exclude` on the command line replaces this list, so the script's
+# CONTRACT_EXCLUDE repeats these two. Keep them in sync.
+excluded_rules = ["require-lock-timeout", "require-statement-timeout"]
