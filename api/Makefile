@@ -43,7 +43,8 @@ TEST_AMQP_URL    := amqp://guest:guest@localhost:$(TEST_MQ_PORT)/
 
 .PHONY: all deps build run test test-race test-integration itest \
 	db-up db-wait db-down mq-up mq-wait mq-down vet lint vulncheck tidy clean \
-	dev-workflow check-contract generate generate-check openapi-lint
+	dev-workflow check-contract lint-migrations test-lint-migrations \
+	generate generate-check openapi-lint
 
 all: build
 
@@ -60,7 +61,10 @@ all: build
 # this target verifies the API alone. CI runs it as a job of its own.
 # `openapi-lint` is not here either: it fetches Redocly through npx, so like
 # `vulncheck` it needs the network. CI runs it next to `generate-check`.
-dev-workflow: test vet lint generate-check build
+#
+# `lint-migrations` only does work when the branch adds or changes a
+# migration, so on most changes it costs nothing.
+dev-workflow: test vet lint lint-migrations generate-check build
 
 deps:
 	go mod download
@@ -207,6 +211,19 @@ vet: deps
 lint: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) run ./...
 	cd contract && $(GOLANGCI_LINT) run ./...
+
+# lint-migrations runs Squawk over the migrations this branch adds or changes
+# compared with origin/main, or over FILES (paths from the repository root).
+# The migrations that predate the lint are never re-linted. It uses `squawk`
+# from PATH when there is one and `npx squawk-cli` otherwise. The rules are
+# under "Migrations" in CLAUDE.md; CI runs the same script.
+lint-migrations:
+	scripts/lint-migrations.sh $(FILES)
+
+# test-lint-migrations checks the linter itself against the fixtures in
+# scripts/testdata/lint-migrations/: pass_*.sql must pass, fail_*.sql must fail.
+test-lint-migrations:
+	scripts/lint-migrations.sh --self-test
 
 $(GOLANGCI_LINT):
 	GOBIN=$(GOBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)

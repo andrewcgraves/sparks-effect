@@ -2,7 +2,7 @@
 
 Use the Makefile for all build/test tasks (Go project).
 
-- `make dev-workflow` — run before pushing: test, vet, lint, generate-check, build (single verification step)
+- `make dev-workflow` — run before pushing: test, vet, lint, lint-migrations, generate-check, build (single verification step)
 - `make build` — compile to `./bin/sparks-effect-api`
 - `make run` — build and run
 - `make test` — `go test ./... -cover` (no race detector; the fast loop)
@@ -18,6 +18,8 @@ Use the Makefile for all build/test tasks (Go project).
 - `make openapi-lint` — lint `openapi.yaml` with Redocly. Needs the network
   (npx), so it is not in `dev-workflow`; CI runs it
 - `make tidy` — `go mod tidy`
+- `make lint-migrations` — Squawk over the migrations this branch adds or
+  changes (part of `dev-workflow`; see Migrations below)
 - `make clean` — remove build artifacts
 
 ## OpenAPI contract
@@ -56,6 +58,39 @@ SPA-307 because they restated their declarations. Domain meaning belongs in
 `CONTEXT.md`; rationale belongs in [ADRs](docs/adr/0001-api-and-worker-share-no-go-code.md),
 in-function comments, migration headers, and the README. Do not reintroduce
 godoc that only repeats a name.
+
+## Migrations
+
+Migrations are goose SQL files in `internal/persistence/postgres/migrations/`,
+run by the API as it boots. During a deploy the old API keeps serving against
+the new schema until the new one is up, so every migration follows expand and
+contract:
+
+- **Expand (the default):** a migration only adds what the live API can
+  ignore, such as a table, a nullable column or an index.
+- **Contract:** a drop or a rename goes in a later file of its own, with a
+  `-- migration: contract` line in its Up half, and merges only once nothing
+  live reads the old shape. Renaming is an expand (add the new name, write
+  both) followed by a contract (drop the old name).
+
+CI's Migration lint job (part of `ci-ok`) runs Squawk
+(`scripts/lint-migrations.sh`) on every migration a change adds or modifies.
+`make lint-migrations` runs the same check locally against `origin/main`.
+
+- Only the `-- +goose Up` half is linted. A Down half undoes an expand, so it
+  is destructive by design.
+- Squawk assumes a transaction unless the file has `-- +goose NO TRANSACTION`,
+  matching goose.
+- A contract file may drop or rename tables and columns
+  (`ban-drop-column`, `ban-drop-table`, `renaming-column`, `renaming-table`).
+  Every other rule still applies to it.
+- When a rule is wrong for one statement, put
+  `-- squawk-ignore <rule>` on the line above it and say why in the file's
+  header.
+- The migrations that predate the lint (00001 to 00041) are never re-linted.
+  Do not edit a migration that has shipped; add a new one.
+- Settings are in `.squawk.toml`. `make test-lint-migrations` checks the
+  linter against `scripts/testdata/lint-migrations/`.
 
 ## Branching
 
