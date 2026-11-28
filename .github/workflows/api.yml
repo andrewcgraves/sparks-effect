@@ -96,6 +96,35 @@ jobs:
       - name: Diff golden fixtures against the worker
         run: make check-contract
 
+  # The OpenAPI spec is the API's contract with its clients, and the Go types
+  # in internal/apispec are generated from it. A spec edit without
+  # `make generate`, or a hand edit of the generated file, fails here and so
+  # fails ci-ok, the same way contract drift does above.
+  generate:
+    name: OpenAPI lint and generated code
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      # Redocly runs through npx, on the website's Node version, so the
+      # repository pins one Node.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: website/.nvmrc
+
+      - name: Lint the OpenAPI spec
+        run: make openapi-lint
+
+      - name: Generated code is up to date
+        run: make generate-check
+
   build:
     name: Build
     needs: check

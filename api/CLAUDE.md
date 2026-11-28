@@ -2,7 +2,7 @@
 
 Use the Makefile for all build/test tasks (Go project).
 
-- `make dev-workflow` — run before pushing: test, vet, lint, build (single verification step)
+- `make dev-workflow` — run before pushing: test, vet, lint, lint-migrations, generate-check, build (single verification step)
 - `make build` — compile to `./bin/sparks-effect-api`
 - `make run` — build and run
 - `make test` — `go test ./... -cover` (no race detector; the fast loop)
@@ -13,10 +13,34 @@ Use the Makefile for all build/test tasks (Go project).
 - `make vet` / `make lint` — static checks
 - `make vulncheck` — `govulncheck` over both modules. Needs the network, so it
   is not in `dev-workflow`; CI runs it
+- `make generate` — regenerate `internal/apispec` from `openapi.yaml`
+- `make generate-check` — fail if `internal/apispec` is not what the spec generates
+- `make openapi-lint` — lint `openapi.yaml` with Redocly. Needs the network
+  (npx), so it is not in `dev-workflow`; CI runs it
 - `make tidy` — `go mod tidy`
 - `make lint-migrations` — Squawk over the migrations this branch adds or
   changes (part of `dev-workflow`; see Migrations below)
 - `make clean` — remove build artifacts
+
+## OpenAPI contract
+
+[`openapi.yaml`](openapi.yaml) describes every route the server registers,
+with the bodies it really sends. The Go types in `internal/apispec` are
+generated from it by oapi-codegen, and the website's types will be too
+(SPA-575). When you add, remove or change a route, a status or a response
+field:
+
+1. Edit `openapi.yaml`.
+2. Run `make generate`.
+3. Commit the spec and `internal/apispec/apispec.gen.go` together.
+
+CI fails when they disagree (`generate-check`) and when the spec does not lint
+(`openapi-lint`). Two tests in `internal/server` hold the spec to the code:
+`TestSpecCoversEveryRoute` fails when a route and the spec's operations differ,
+and every response the server tests provoke, unit and integration, is
+validated against its operation, with objects closed to unlisted fields. So a
+handler change that the spec does not follow fails `make test`, or
+`make itest` for the database routes.
 
 ## Domain vocabulary
 

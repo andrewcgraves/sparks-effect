@@ -1,0 +1,5207 @@
+openapi: 3.0.3
+info:
+  title: Sparks Effect API
+  version: 1.0.0
+  description: 'The Sparks Effect API as it is served today. This file is the contract: the Go types in
+    internal/apispec are generated from it, and the server tests check every response they provoke against
+    it. Edit it with the API, then run `make generate` and commit both.'
+  license:
+    name: All rights reserved
+    url: https://github.com/andrewcgraves/sparks-effect
+servers:
+- url: /
+tags:
+- name: system
+  description: Liveness and readiness probes.
+- name: scenarios
+  description: The curated scenarios and their compiled data, public reads.
+- name: routes
+  description: The shared route library.
+- name: isochrones
+  description: Isochrone requests and prerendered isochrones.
+- name: routing
+  description: Routing jobs and the routing service's status.
+- name: auth
+  description: Sign-in, sessions and the signed-in account.
+- name: account
+  description: Invite and reset links.
+- name: admin
+  description: Routes for admins only.
+- name: owned
+  description: The signed-in owner's seeded-model resources under /api/me.
+- name: services
+  description: The signed-in user's services, their compiles, graphs and isochrones.
+- name: user-scenarios
+  description: The signed-in user's scenarios.
+- name: publications
+  description: Published service snapshots.
+- name: handovers
+  description: Handing a service over to another account.
+- name: internal
+  description: Routes only the routing worker calls.
+paths:
+  /api/admin/invites:
+    post:
+      operationId: createInvite
+      tags:
+      - admin
+      summary: Create a passwordless account and a seven-day invite link
+      description: The email is trimmed and lower-cased. 400 when email is missing, 409 when an account
+        with that email exists.
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              properties:
+                email:
+                  type: string
+                name:
+                  type: string
+                is_admin:
+                  type: boolean
+      responses:
+        '201':
+          description: The new account and its invite link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/retention:
+    post:
+      operationId: applyRetention
+      tags:
+      - admin
+      summary: Dry-run or apply the data-retention prune
+      description: 'An empty body, or one without apply, is a dry run that only counts. Send {"apply":
+        true} to delete. Unknown fields, a null apply or a non-object body answer 400.'
+      security:
+      - session: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                apply:
+                  type: boolean
+      responses:
+        '200':
+          description: What was (or would be) pruned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionReport'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/routes:
+    post:
+      operationId: createRoute
+      tags:
+      - admin
+      summary: Ingest a curated (unowned) route alignment
+      description: The body is a GeoJSON-style LineString with route properties; unknown fields are rejected
+        (400). Validation failures answer 422 with code validation. The slug is derived from the name
+        when absent (400 when none can be derived); 409 when the slug is taken; 400 when scenario_slug
+        does not name a curated scenario.
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - type
+              - coordinates
+              - properties
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - LineString
+                coordinates:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: number
+                      format: double
+                bbox:
+                  type: array
+                  items:
+                    type: number
+                    format: double
+                properties:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - name
+                  properties:
+                    name:
+                      type: string
+                    description:
+                      type: string
+                    slug:
+                      type: string
+                    mode:
+                      type: string
+                    bidirectional:
+                      type: boolean
+                      nullable: true
+                      description: Absent or null means true.
+                    scenario_slug:
+                      type: string
+                    segments:
+                      type: array
+                      nullable: true
+                      items:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          cant_mm:
+                            type: number
+                            format: double
+                          curve_radius_m:
+                            type: number
+                            format: double
+                          grade_pct:
+                            type: number
+                            format: double
+      responses:
+        '201':
+          description: The stored route.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/services/{slug}/owner:
+    put:
+      operationId: forceHandover
+      tags:
+      - admin
+      summary: Move a service to another account without an offer
+      description: Cancels any pending offer and records an accepted handover carrying the admin's id
+        in forced_by. 422 when user_id is not a UUID naming an active account, or names the current owner;
+        409 with code service_in_scenarios (detail.scenarios lists the slugs) while the owner's scenarios
+        still include the service.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - user_id
+              properties:
+                user_id:
+                  type: string
+      responses:
+        '200':
+          description: The recorded handover.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForcedHandover'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/users:
+    get:
+      operationId: listUsers
+      tags:
+      - admin
+      summary: List every account with its service counts
+      security:
+      - session: []
+      responses:
+        '200':
+          description: All accounts; an empty array when there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createUser
+      tags:
+      - admin
+      summary: Create an account with a password
+      description: The email is trimmed and lower-cased. 400 when email or password is missing, 422 (code
+        validation) when the password fails the policy, 409 when an account with that email exists.
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                name:
+                  type: string
+                password:
+                  type: string
+                is_admin:
+                  type: boolean
+      responses:
+        '201':
+          description: The new account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/users/{id}:
+    patch:
+      operationId: updateUser
+      tags:
+      - admin
+      summary: Grant or revoke admin, or disable or re-enable an account
+      description: At least one of is_admin and disabled must be sent (400 otherwise). An admin cannot
+        demote or disable themselves (409).
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_admin:
+                  type: boolean
+                  nullable: true
+                disabled:
+                  type: boolean
+                  nullable: true
+      responses:
+        '200':
+          description: The updated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/admin/users/{id}/reset-link:
+    post:
+      operationId: createResetLink
+      tags:
+      - admin
+      summary: Mint a one-hour password-reset link for an account
+      description: Issued for a disabled account too; the link does nothing until the account is re-enabled.
+        No request body is read.
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: The reset link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/login:
+    post:
+      operationId: login
+      tags:
+      - auth
+      summary: Sign in with email and password and receive a session token
+      description: Public and behind the login rate limiter (shared with the account-token routes and
+        password change). An unknown email and a wrong password both answer 401 with the same body. There
+        is no registration endpoint.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - auth
+      summary: End the caller's current session
+      security:
+      - session: []
+      responses:
+        '204':
+          description: The session is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/me:
+    get:
+      operationId: getMe
+      tags:
+      - auth
+      summary: The signed-in user
+      security:
+      - session: []
+      responses:
+        '200':
+          description: The caller's account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateMe
+      tags:
+      - auth
+      summary: Change the signed-in user's display name
+      description: Only name is read; any other field in the body (is_admin, email, ...) is ignored. The
+        trimmed name must be non-empty and at most 80 characters, otherwise 422 with code validation.
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+      responses:
+        '200':
+          description: The updated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/password:
+    post:
+      operationId: changePassword
+      tags:
+      - auth
+      summary: Change the signed-in user's password
+      description: Keeps the calling session and revokes the others. 401 when the current password is
+        wrong; 422 (code validation, field new_password) when the new one fails the password policy; 409
+        when the account changed during the request (concurrent change, revoked session or disable). Shares
+        the login rate limiter.
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_password:
+                  type: string
+                new_password:
+                  type: string
+      responses:
+        '204':
+          description: The password is changed.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/sessions/revoke-all:
+    post:
+      operationId: revokeAllSessions
+      tags:
+      - auth
+      summary: Sign the caller out everywhere, including this session
+      security:
+      - session: []
+      responses:
+        '204':
+          description: Every session of the caller is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/tokens/{token}:
+    parameters:
+    - name: token
+      in: path
+      required: true
+      description: The token from an invite or password-reset link.
+      schema:
+        type: string
+    get:
+      operationId: getAccountToken
+      tags:
+      - auth
+      summary: Look up an invite or reset link before setting a password
+      description: Public, behind the login rate limiter. Unknown, used, expired and disabled-account
+        tokens all answer the same 404.
+      security: []
+      responses:
+        '200':
+          description: The link is valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountTokenResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: redeemAccountToken
+      tags:
+      - auth
+      summary: Set a password with an invite or reset link and sign in
+      description: Public, behind the login rate limiter. Consumes the token, sets the password and starts
+        a session. 422 (code validation) when the password fails the policy; 404 for any token that is
+        not usable.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Password set and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/handovers/{id}/accept:
+    post:
+      operationId: acceptHandover
+      tags:
+      - handovers
+      summary: Take ownership of an offered service (recipient only)
+      description: Moves the service, its compile jobs and its publication in one transaction. Anyone
+        but the recipient gets 404, as does a non-UUID id. 409 when the offer is no longer pending, the
+        sender no longer owns the service, the recipient is disabled, or (code service_in_scenarios, detail.scenarios
+        lists the slugs) the sender's scenarios still include the service.
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The accepted handover, as the recipient sees it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncomingHandover'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/handovers/{id}/cancel:
+    post:
+      operationId: cancelHandover
+      tags:
+      - handovers
+      summary: Withdraw a pending offer (sender only)
+      description: Anyone but the sender, an admin included, gets 404, as does a non-UUID id. 409 when
+        the offer is no longer pending.
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The cancelled handover, as the sender sees it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutgoingHandover'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/handovers/{id}/decline:
+    post:
+      operationId: declineHandover
+      tags:
+      - handovers
+      summary: Refuse a pending offer (recipient only)
+      description: Anyone but the recipient, an admin included, gets 404, as does a non-UUID id. 409 when
+        the offer is no longer pending.
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The declined handover, as the recipient sees it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncomingHandover'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/isochrone-cache:
+    post:
+      operationId: putWorkerCache
+      tags:
+      - internal
+      summary: Write cached egress isochrones
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured. At most
+        1000 entries (400 beyond).
+      security:
+      - worker: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CachePutRequest'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/isochrone-cache/lookup:
+    post:
+      operationId: lookupWorkerCache
+      tags:
+      - internal
+      summary: Look up cached egress isochrones
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured. At most
+        1000 keys (400 beyond).
+      security:
+      - worker: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CacheLookupRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheLookupResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/routing-jobs/{id}/failed:
+    post:
+      operationId: markWorkerFailed
+      tags:
+      - internal
+      summary: Mark a routing job failed
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured.
+      security:
+      - worker: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The routing job's id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobFailedBody'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/routing-jobs/{id}/running:
+    post:
+      operationId: markWorkerRunning
+      tags:
+      - internal
+      summary: Mark a routing job running
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured.
+      security:
+      - worker: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The routing job's id.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/routing-jobs/{id}/succeeded:
+    post:
+      operationId: markWorkerSucceeded
+      tags:
+      - internal
+      summary: Mark a routing job succeeded with its result
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured. Body
+        capped at 32 MiB.
+      security:
+      - worker: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The routing job's id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobSucceededBody'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/worker:
+    get:
+      operationId: getWorkerReady
+      tags:
+      - internal
+      summary: Check the worker token and record worker contact
+      description: Worker-only. 503 when the API has no WORKER_TOKEN (or no database) configured.
+      security:
+      - worker: []
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/isochrone:
+    post:
+      operationId: createIsochrone
+      tags:
+      - isochrones
+      summary: Enqueue an isochrone over a seeded scenario's latest compiled graph.
+      description: 'Asynchronous: answers 202 with a queued routing job to poll at GET /api/routing-jobs/{id},
+        or 200 with an already-succeeded job when an identical recent request can be reused. An owned
+        scenario is reachable only by its owner (404 otherwise); 404 also when the scenario has no compiled
+        graph. 422 with code origin_out_of_range when the origin cannot reach any station within the budget.
+        429 with code rate_limited (per user and IP) or backlog_full (deployment-wide in-flight cap),
+        both with Retry-After. 502 with code publish_failed when the broker cannot be reached. 503 when
+        the API runs without a database or without a broker.'
+      security:
+      - {}
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IsochroneRequest'
+      responses:
+        '200':
+          description: A reused, already-succeeded routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '202':
+          description: The newly queued routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Rate limited (code rate_limited) or routing backlog full (code backlog_full).
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/jobs/{id}:
+    get:
+      operationId: getJobStatus
+      tags:
+      - scenarios
+      summary: Poll a compile job.
+      description: Only the job's owner or an admin may read it; anyone else gets 404. A job still queued
+        or running five minutes after creation is marked failed (interrupted) by this read. 503 when the
+        API runs without a database.
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The compile job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/handovers:
+    get:
+      operationId: listMyHandovers
+      tags:
+      - handovers
+      summary: The caller's pending handovers, incoming and outgoing
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Pending handovers; both arrays are always present.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyHandoversResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/routes:
+    get:
+      operationId: listMyRoutes
+      tags:
+      - owned
+      summary: List the caller's own routes
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Summaries ordered by slug; [] when none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RouteSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOwnedRoute
+      tags:
+      - owned
+      summary: Create an owned route
+      security:
+      - session: []
+      description: 'Validation faults answer 422 with code validation and detail {faults: [...]}. The
+        slug is minted from properties.name; properties.slug is validated but not used.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteIngest'
+        description: GeoJSON-like LineString. Unknown fields are rejected (400). Body limit 8 MiB.
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+          headers:
+            Location:
+              description: /api/me/routes/{slug}
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/routes/{slug}:
+    get:
+      operationId: getOwnedRoute
+      tags:
+      - owned
+      summary: Get an owned route
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Route slug.
+      responses:
+        '200':
+          description: The route.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateOwnedRoute
+      tags:
+      - owned
+      summary: Replace an owned route
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Route slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteIngest'
+        description: GeoJSON-like LineString. Unknown fields are rejected (400).
+      responses:
+        '200':
+          description: The updated route. id, slug and owner_id are unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteOwnedRoute
+      tags:
+      - owned
+      summary: Delete an owned route
+      security:
+      - session: []
+      description: 409 with code route_in_use and detail {services, user_services, segments} while anything
+        is built on it.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Route slug.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/scenarios:
+    get:
+      operationId: listMyScenarios
+      tags:
+      - owned
+      summary: List the caller's own scenarios
+      security:
+      - session: []
+      responses:
+        '200':
+          description: The caller's scenarios, ordered by slug; [] when none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Scenario'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOwnedScenario
+      tags:
+      - owned
+      summary: Create an owned scenario
+      security:
+      - session: []
+      description: The slug is minted from the name (suffixed -2, -3, ... on collision). 422 when the
+        name is blank or yields no slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedScenarioRequest'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scenario'
+          headers:
+            Location:
+              description: /api/me/scenarios/{slug}
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/scenarios/{slug}:
+    get:
+      operationId: getOwnedScenario
+      tags:
+      - owned
+      summary: Get an owned scenario
+      security:
+      - session: []
+      description: 404 also for a scenario the caller cannot access.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scenario'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateOwnedScenario
+      tags:
+      - owned
+      summary: Replace an owned scenario's name and description
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedScenarioRequest'
+      responses:
+        '200':
+          description: The updated scenario. id, slug and owner_id are unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scenario'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteOwnedScenario
+      tags:
+      - owned
+      summary: Delete an owned scenario
+      security:
+      - session: []
+      description: 409 with code scenario_holds_curated_content when the scenario holds unowned (curated)
+        rows.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/scenarios/{slug}/stations:
+    get:
+      operationId: listOwnedStations
+      tags:
+      - owned
+      summary: List an owned scenario's stations
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      responses:
+        '200':
+          description: Stations ordered by slug; [] when none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Station'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOwnedStation
+      tags:
+      - owned
+      summary: Add a station to an owned scenario
+      security:
+      - session: []
+      description: The station slug is minted from the name, unique within the scenario.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StationRequest'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+          headers:
+            Location:
+              description: /api/me/scenarios/{slug}/stations/{stationSlug}
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/scenarios/{slug}/stations/{stationSlug}:
+    put:
+      operationId: updateOwnedStation
+      tags:
+      - owned
+      summary: Replace a station of an owned scenario
+      security:
+      - session: []
+      description: Omitting routing_lat/routing_lng clears routing_location.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      - name: stationSlug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Station slug, unique within the scenario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StationRequest'
+      responses:
+        '200':
+          description: The updated station.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Station'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteOwnedStation
+      tags:
+      - owned
+      summary: Delete a station of an owned scenario
+      security:
+      - session: []
+      description: '409 with code station_in_use and detail {service_stops: n} while a service stops there.'
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      - name: stationSlug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Station slug, unique within the scenario.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/scenarios/{slug}/travel-times:
+    get:
+      operationId: getOwnedTravelTimes
+      tags:
+      - owned
+      summary: Get an owned scenario's segment run times
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      responses:
+        '200':
+          description: The set; an empty set (segments []) when none has been written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TravelTimes'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: replaceOwnedTravelTimes
+      tags:
+      - owned
+      summary: Replace an owned scenario's segment run times
+      security:
+      - session: []
+      description: The whole set is replaced. Each segment must name two distinct stations and a route
+        of this scenario.
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Scenario slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TravelTimesRequest'
+      responses:
+        '200':
+          description: The stored set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TravelTimes'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/services:
+    get:
+      operationId: listMyServices
+      tags:
+      - owned
+      summary: List the caller's own seeded services
+      security:
+      - session: []
+      responses:
+        '200':
+          description: The caller's services with resolved boarding wait; [] when none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOwnedService
+      tags:
+      - owned
+      summary: Create an owned service
+      security:
+      - session: []
+      description: The scenario must be owned by the caller; the route may be curated or the caller's
+        own. Stops are renumbered 1..n in the order of their sequence values.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedServiceRequest'
+      responses:
+        '201':
+          description: Created, with resolved boarding wait.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+          headers:
+            Location:
+              description: /api/me/services/{id}
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/me/services/{id}:
+    get:
+      operationId: getOwnedService
+      tags:
+      - owned
+      summary: Get an owned service
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Service id.
+      responses:
+        '200':
+          description: The service, with resolved boarding wait.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateOwnedService
+      tags:
+      - owned
+      summary: Replace an owned service
+      security:
+      - session: []
+      description: An omitted boarding_wait keeps the stored override; null clears it.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Service id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnedServiceRequest'
+      responses:
+        '200':
+          description: The updated service, with resolved boarding wait.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteOwnedService
+      tags:
+      - owned
+      summary: Delete an owned service
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Service id.
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/prerendered-isochrones/{id}:
+    get:
+      operationId: getPrerenderedIsochrone
+      tags:
+      - isochrones
+      summary: Get one prerendered isochrone with its result.
+      description: 'Public and cacheable: the ETag folds in the row''s updated_at and its outdated flag,
+        and a matching If-None-Match answers 304. 503 when the API runs without a database.'
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The prerendered isochrone, result included when stored.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrerenderedResponse'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/published-services:
+    get:
+      operationId: listPublishedServices
+      tags:
+      - publications
+      summary: The public index of published services.
+      description: 'With neither limit nor cursor, answers the bare array of every published service (legacy
+        shape). With either, answers one page ({items, next_cursor}); limit defaults to 50 and is clamped
+        to 100, and an empty cursor means the first page. Public and cacheable: the ETag is derived from
+        the response body, and a matching If-None-Match answers 304. 503 when the API runs without a database.'
+      security: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The bare array (unpaged) or one page (paged).
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/PublishedServiceSummary'
+                - $ref: '#/components/schemas/PublishedIndexPage'
+        '304':
+          description: Not modified.
+        '400':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/routes:
+    get:
+      operationId: listRoutes
+      tags:
+      - routes
+      summary: List the curated (unowned) route alignments.
+      description: 503 when the API runs without a database.
+      security: []
+      responses:
+        '200':
+          description: The curated route summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RouteSummary'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/routes/{slug}:
+    get:
+      operationId: getRoute
+      tags:
+      - routes
+      summary: Get a route alignment by slug.
+      description: A curated route is readable by anyone; an owned route only by its owner or an admin
+        (404 otherwise). 503 when the API runs without a database.
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The route.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/routes/{slug}/snap-stops:
+    post:
+      operationId: snapStops
+      tags:
+      - routes
+      summary: Preview snapping candidate stops onto a route's alignment.
+      description: Same visibility as GET /api/routes/{slug}. Unknown request fields are rejected (400).
+        Rate limited per user and IP (429 with code rate_limited and Retry-After). 503 when the API runs
+        without a database.
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapStopsRequest'
+      responses:
+        '200':
+          description: Each stop's snapped position, chainage and offset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapStopsResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Rate limited (code rate_limited).
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/routing-jobs/{id}:
+    get:
+      operationId: getRoutingJobStatus
+      tags:
+      - routing
+      summary: Poll a routing (isochrone) job.
+      description: An ownerless job is readable by anyone; an owned job only by its owner or an admin
+        (404 otherwise). A job still queued or running 90 seconds after creation is marked failed by this
+        read. queue_position is present only while the job is queued. 503 when the API runs without a
+        database.
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJobPoll'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/routing/status:
+    get:
+      operationId: getRoutingStatus
+      tags:
+      - routing
+      summary: Health of the routing worker and its queue, for the website's status banner.
+      description: '"offline" when the worker has not contacted the API for two minutes, "degraded" when
+        the oldest queued job has waited over 60 seconds. Sent with Cache-Control max-age=10.'
+      security: []
+      responses:
+        '200':
+          description: Current routing status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingStatusResponse'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios:
+    get:
+      operationId: listScenarios
+      tags:
+      - scenarios
+      summary: List the curated scenarios.
+      description: 'Public and cacheable: a 200 carries an ETag fixed for the build and path, and a matching
+        If-None-Match answers 304.'
+      security: []
+      parameters:
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The curated scenarios.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScenarioListItem'
+        '304':
+          description: Not modified.
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}:
+    get:
+      operationId: getScenario
+      tags:
+      - scenarios
+      summary: Get a curated scenario with its routes, stations and service summaries.
+      description: 'Public and cacheable: a 200 carries an ETag fixed for the build and path, and a matching
+        If-None-Match answers 304.'
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The scenario.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScenarioDetail'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/compile:
+    post:
+      operationId: compileScenario
+      tags:
+      - scenarios
+      summary: Start an asynchronous compile of a seeded scenario.
+      description: Creates a queued compile job owned by the caller and answers 202 at once; poll GET
+        /api/jobs/{id}. An owned scenario is compilable only by its owner (404 otherwise). Rate limited
+        per user and IP (429 with code rate_limited and Retry-After). 503 when the API runs without a
+        database.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: The queued compile job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/graph:
+    get:
+      operationId: getScenarioGraph
+      tags:
+      - scenarios
+      summary: Get the latest compiled graph of a seeded scenario.
+      description: Curated scenarios are readable by anyone; an owned scenario only by its owner (or an
+        admin), and is 404 to everyone else. 404 also when the scenario has no succeeded compile yet.
+        503 when the API runs without a database.
+      security:
+      - {}
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The compiled transit graph.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitGraph'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/prerendered-isochrones:
+    get:
+      operationId: listPrerenderedIsochrones
+      tags:
+      - isochrones
+      summary: List a curated scenario's prerendered isochrones (metadata only, no result).
+      description: 'Public and cacheable: the ETag is derived from the response body, and a matching If-None-Match
+        answers 304. Owned scenarios read as 404. 503 when the API runs without a database.'
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The prerendered isochrones, without their results.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrerenderedResponse'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPrerenderedIsochrone
+      tags:
+      - isochrones
+      summary: Curate a prerendered isochrone on a curated scenario (admin only).
+      description: Snapshots the scenario's current service membership, so the created entry is never
+        outdated. The response carries no result. Owned scenarios read as 404. 503 when the API runs without
+        a database.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrerenderedCreateRequest'
+      responses:
+        '201':
+          description: The created prerendered isochrone (metadata only).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrerenderedResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/routes:
+    get:
+      operationId: listScenarioRoutes
+      tags:
+      - scenarios
+      summary: List a curated scenario's routes.
+      description: Public and cacheable (ETag per build and path, 304 on match). The array is null when
+        the scenario has no routes.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The scenario's routes.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                nullable: true
+                items:
+                  $ref: '#/components/schemas/Route'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/services:
+    get:
+      operationId: listScenarioServices
+      tags:
+      - scenarios
+      summary: List a curated scenario's active services, with their resolved boarding waits.
+      description: Public and cacheable (ETag per build and path, 304 on match).
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The scenario's active services.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/stations:
+    get:
+      operationId: listScenarioStations
+      tags:
+      - scenarios
+      summary: List a curated scenario's stations.
+      description: Public and cacheable (ETag per build and path, 304 on match). The array is null when
+        the scenario has no stations.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The scenario's stations.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                nullable: true
+                items:
+                  $ref: '#/components/schemas/Station'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/scenarios/{slug}/travel-times:
+    get:
+      operationId: getScenarioTravelTimes
+      tags:
+      - scenarios
+      summary: Get a curated scenario's segment run times.
+      description: Public and cacheable (ETag per build and path, 304 on match).
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        required: false
+        description: An ETag from an earlier 200; a match answers 304.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The scenario's travel times.
+          headers:
+            ETag:
+              description: Strong validator for conditional requests (Cache-Control is public, max-age=60).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TravelTimes'
+        '304':
+          description: Not modified.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services:
+    get:
+      operationId: listMyUserServices
+      tags:
+      - services
+      summary: List the caller's user services
+      security:
+      - session: []
+      responses:
+        '200':
+          description: The caller's services, newest update first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnerServiceView'
+        '401':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createService
+      tags:
+      - services
+      summary: Create a user service
+      description: Stops are snapped onto the named route. 422 carries code validation (detail.faults)
+        or stop_placement (detail with fault, route_slug, stops).
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserService'
+          headers:
+            Location:
+              description: Path of the created resource.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}:
+    get:
+      operationId: getService
+      tags:
+      - services
+      summary: Get one of the caller's user services
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserService'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateService
+      tags:
+      - services
+      summary: Replace a user service
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserService'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteService
+      tags:
+      - services
+      summary: Delete a user service
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/compile:
+    post:
+      operationId: compileUserService
+      tags:
+      - services
+      summary: Compile a user service
+      description: Starts an async compile and answers 202 with the queued job (no result yet).
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '202':
+          description: The queued compile job; poll GET /api/jobs/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/graph:
+    get:
+      operationId: getUserServiceGraph
+      tags:
+      - services
+      summary: Read a user service's latest compiled graph
+      description: 404 also when the service has no succeeded compile yet.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompiledGraphResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/handovers:
+    post:
+      operationId: offerHandover
+      tags:
+      - handovers
+      summary: Offer a service to another account by email
+      description: Answers 202 with the same body whether or not the address belongs to an active account,
+        so it cannot probe for accounts; an offer is only recorded for an active one and expires after
+        14 days. 404 when the service does not exist or the caller is neither its owner nor an admin;
+        409 when the service already has a pending offer; 422 when the address is the owner's own.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - to_email
+              properties:
+                to_email:
+                  type: string
+      responses:
+        '202':
+          description: The offer is accepted for delivery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferHandoverResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/isochrone:
+    post:
+      operationId: createUserServiceIsochrone
+      tags:
+      - services
+      summary: Plot an isochrone over a user service's compiled graph
+      description: Enqueues an isochrone over the latest compiled graph. Answers 202 with a new queued
+        routing job to poll at GET /api/routing-jobs/{id}, or 200 with an already-succeeded job that answers
+        the same request (no queue slot spent). 409 stale_graph when the graph no longer matches the drafts;
+        422 origin_out_of_range when the origin cannot reach a station within the budget; 429 from the
+        rate limiter or backlog_full from the shared isochrone backlog cap (with Retry-After); 502 publish_failed
+        when the broker refused the job; 503 when no broker is configured.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIsochroneRequest'
+      responses:
+        '200':
+          description: An already-succeeded routing job reused for this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '202':
+          description: A new queued routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/publication:
+    get:
+      operationId: getServicePublication
+      tags:
+      - publications
+      summary: Read a service's public publication
+      description: Public and identity-free. Publicly cacheable with an ETag; a matching If-None-Match
+        answers 304. 404 when unknown or unpublished.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationResponse'
+          headers:
+            ETag:
+              description: Entity tag for conditional revalidation (If-None-Match).
+              schema:
+                type: string
+        '304':
+          description: Not Modified (If-None-Match matched).
+          headers:
+            ETag:
+              description: Entity tag for conditional revalidation (If-None-Match).
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: publishService
+      tags:
+      - publications
+      summary: Publish a service's latest compile
+      description: Pins the latest non-stale compile and freezes the snapshot. 409 stale_graph when there
+        is no current compile.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicePublication'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: unpublishService
+      tags:
+      - publications
+      summary: Unpublish a service
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/services/{slug}/publication/isochrone:
+    post:
+      operationId: createPublicationIsochrone
+      tags:
+      - publications
+      summary: Plot an isochrone over a publication's pinned graph
+      description: Public; the routing job is ownerless so anyone holding its id can poll it. Answers
+        202 with a new queued routing job or 200 with a reused succeeded one. 422 origin_out_of_range;
+        429 rate limit or backlog_full (Retry-After); 502 publish_failed; 503 when no broker is configured.
+      security: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The service's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIsochroneRequest'
+      responses:
+        '200':
+          description: An already-succeeded routing job reused for this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '202':
+          description: A new queued routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/user-scenarios:
+    get:
+      operationId: listMyUserScenarios
+      tags:
+      - user-scenarios
+      summary: List the caller's user scenarios
+      security:
+      - session: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserScenario'
+        '401':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createUserScenario
+      tags:
+      - user-scenarios
+      summary: Create a user scenario
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserScenarioRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScenario'
+          headers:
+            Location:
+              description: Path of the created resource.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/user-scenarios/{slug}:
+    get:
+      operationId: getUserScenario
+      tags:
+      - user-scenarios
+      summary: Get one of the caller's user scenarios
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScenario'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateUserScenario
+      tags:
+      - user-scenarios
+      summary: Replace a user scenario
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserScenarioRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserScenario'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteUserScenario
+      tags:
+      - user-scenarios
+      summary: Delete a user scenario
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/user-scenarios/{slug}/compile:
+    post:
+      operationId: compileUserScenario
+      tags:
+      - user-scenarios
+      summary: Compile a user scenario
+      description: Starts an async compile and answers 202 with the queued job (no result yet).
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      responses:
+        '202':
+          description: The queued compile job; poll GET /api/jobs/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/user-scenarios/{slug}/graph:
+    get:
+      operationId: getUserScenarioGraph
+      tags:
+      - user-scenarios
+      summary: Read a user scenario's latest compiled graph
+      description: 404 also when the scenario has no succeeded compile yet.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompiledGraphResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/user-scenarios/{slug}/isochrone:
+    post:
+      operationId: createUserScenarioIsochrone
+      tags:
+      - user-scenarios
+      summary: Plot an isochrone over a user scenario's compiled graph
+      description: Enqueues an isochrone over the latest compiled graph. Answers 202 with a new queued
+        routing job to poll at GET /api/routing-jobs/{id}, or 200 with an already-succeeded job that answers
+        the same request (no queue slot spent). 409 stale_graph when the graph no longer matches the drafts;
+        422 origin_out_of_range when the origin cannot reach a station within the budget; 429 from the
+        rate limiter or backlog_full from the shared isochrone backlog cap (with Retry-After); 502 publish_failed
+        when the broker refused the job; 503 when no broker is configured.
+      security:
+      - session: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The user scenario's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIsochroneRequest'
+      responses:
+        '200':
+          description: An already-succeeded routing job reused for this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '202':
+          description: A new queued routing job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingJob'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /healthz:
+    get:
+      operationId: getHealth
+      tags:
+      - system
+      summary: Liveness probe.
+      security: []
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - ok
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /readyz:
+    get:
+      operationId: getReady
+      tags:
+      - system
+      summary: Readiness probe for the database and the message broker.
+      description: Pings Postgres and AMQP (one-second timeout). A component this deployment runs without
+        reads "disabled" and does not fail the check. Answers 503 with the same body when either component
+        is "unavailable".
+      security: []
+      responses:
+        '200':
+          description: Every configured component answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyStatus'
+        '503':
+          description: At least one configured component is unavailable. Same body as 200, not the Error
+            envelope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyStatus'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: The session token from POST /api/auth/login or a redeemed account token.
+    worker:
+      type: http
+      scheme: bearer
+      description: The deployment's WORKER_TOKEN. Only the routing worker holds it.
+  responses:
+    Error:
+      description: An error, in the API's one error envelope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    AccountTokenResponse:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - invite
+          - reset
+        email:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - purpose
+      - email
+      - expires_at
+    BoardingWaitOverride:
+      type: object
+      properties:
+        policy:
+          type: string
+          description: none, half_headway, full_headway or fixed.
+        secs:
+          type: integer
+      required:
+      - policy
+    CacheLookupEntry:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/IsochroneKey'
+        geometry:
+          description: GeoJSON geometry or FeatureCollection, stored verbatim.
+        tileset_at:
+          type: string
+          format: date-time
+          description: Omitted when the row has no tileset stamp.
+      required:
+      - key
+      - geometry
+    CacheLookupRequest:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/IsochroneKey'
+          nullable: true
+      required:
+      - keys
+    CacheLookupResponse:
+      type: object
+      description: The hits, in the order of the requested keys; misses are absent.
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CacheLookupEntry'
+      required:
+      - entries
+    CachePutRequest:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CachedIsochrone'
+          nullable: true
+      required:
+      - entries
+    CachedIsochrone:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/IsochroneKey'
+        geometry:
+          description: GeoJSON geometry or FeatureCollection, stored verbatim.
+        tileset_at:
+          type: string
+          format: date-time
+      required:
+      - key
+      - geometry
+    CompiledGraphResponse:
+      type: object
+      description: The latest succeeded compile's graph, flattened, plus the routes its member services
+        run over.
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGraph'
+          nullable: true
+        merge:
+          $ref: '#/components/schemas/MergeReport'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Route'
+      required:
+      - services
+      - merge
+      - routes
+    Edge:
+      type: object
+      properties:
+        from_slug:
+          type: string
+        to_slug:
+          type: string
+        seconds:
+          type: integer
+        dwell_s:
+          type: integer
+        route_id:
+          type: string
+        from_chainage_m:
+          type: number
+          format: double
+        to_chainage_m:
+          type: number
+          format: double
+      required:
+      - from_slug
+      - to_slug
+      - seconds
+    Error:
+      type: object
+      description: The envelope every error is written in. `code` is set when a client can act on the
+        kind of error (see CONTEXT.md's error codes), and `detail` carries code-specific data, such as
+        validation faults.
+      required:
+      - error
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        detail: {}
+    ForcedHandover:
+      type: object
+      properties:
+        id:
+          type: string
+        service_slug:
+          type: string
+        service_name:
+          type: string
+        from_user_id:
+          type: string
+        from_name:
+          type: string
+        to_user_id:
+          type: string
+        to_name:
+          type: string
+        status:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        forced_by:
+          type: string
+          nullable: true
+      required:
+      - id
+      - service_slug
+      - service_name
+      - from_user_id
+      - from_name
+      - to_user_id
+      - to_name
+      - status
+      - decided_at
+      - forced_by
+    FrequencyWindow:
+      type: object
+      properties:
+        start_time:
+          type: string
+        end_time:
+          type: string
+        headway_s:
+          type: integer
+      required:
+      - start_time
+      - end_time
+      - headway_s
+    GeoLineString:
+      type: object
+      properties:
+        type:
+          type: string
+        coordinates:
+          type: array
+          nullable: true
+          description: '[longitude, latitude] pairs'
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+      required:
+      - type
+      - coordinates
+    GeoPoint:
+      type: object
+      properties:
+        type:
+          type: string
+        coordinates:
+          type: array
+          description: '[longitude, latitude]'
+          items:
+            type: number
+            format: double
+      required:
+      - type
+      - coordinates
+    GraphNode:
+      type: object
+      properties:
+        slug:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        routing_lat:
+          type: number
+          format: double
+        routing_lng:
+          type: number
+          format: double
+        names:
+          type: array
+          nullable: true
+          items:
+            type: string
+      required:
+      - slug
+      - lat
+      - lng
+      - names
+    IncomingHandover:
+      type: object
+      properties:
+        id:
+          type: string
+        service_slug:
+          type: string
+        service_name:
+          type: string
+        from_name:
+          type: string
+        status:
+          type: string
+          description: One of pending, accepted, declined, cancelled, expired.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - service_slug
+      - service_name
+      - from_name
+      - status
+      - created_at
+      - expires_at
+    InterchangePair:
+      type: object
+      properties:
+        a:
+          $ref: '#/components/schemas/StopIdentity'
+        b:
+          $ref: '#/components/schemas/StopIdentity'
+      required:
+      - a
+      - b
+    InviteResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        url:
+          type: string
+          description: The website's set-password link carrying the invite token.
+      required:
+      - user
+      - url
+    IsochroneKey:
+      type: object
+      properties:
+        compile_job_id:
+          type: string
+        station_slug:
+          type: string
+        mode:
+          type: string
+        contour_mins:
+          type: integer
+        departs_on:
+          type: string
+        budget_mins:
+          type: integer
+      required:
+      - compile_job_id
+      - station_slug
+      - mode
+      - contour_mins
+    IsochroneRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+          minimum: 1
+          maximum: 300
+        mode:
+          type: string
+          enum:
+          - walk
+          - bike
+          - drive
+          - transit
+        scenario_slug:
+          type: string
+      required:
+      - budget_mins
+      - mode
+      - scenario_slug
+    Job:
+      description: A compile job (transit.Job).
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          description: compile_scenario, compile_user_scenario or compile_user_service for jobs this API
+            creates.
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        scenario_id:
+          type: string
+        user_scenario_id:
+          type: string
+        user_service_id:
+          type: string
+        owner_id:
+          type: string
+        error:
+          type: string
+        result:
+          $ref: '#/components/schemas/TransitGraph'
+        compiled_service_ids:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - kind
+      - status
+      - created_at
+      - updated_at
+    JobFailedBody:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error
+    JobSucceededBody:
+      type: object
+      properties:
+        result:
+          description: The isochrone result (GeoJSON) to store on the job.
+        tileset_at:
+          type: string
+          format: date-time
+        reusable_until:
+          type: string
+          format: date-time
+      required:
+      - result
+    LinkResponse:
+      type: object
+      properties:
+        url:
+          type: string
+          description: The website's set-password link carrying the reset token.
+      required:
+      - url
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Bearer session token.
+        expires_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - token
+      - expires_at
+      - user
+    MergeReport:
+      type: object
+      properties:
+        clusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/StopCluster'
+        near_misses:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearMiss'
+      description: Always present on a TransitGraph (omitempty has no effect on a struct); {} when there
+        is nothing to report.
+    MyHandoversResponse:
+      type: object
+      properties:
+        incoming:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncomingHandover'
+        outgoing:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutgoingHandover'
+      required:
+      - incoming
+      - outgoing
+    NearMiss:
+      type: object
+      properties:
+        a:
+          $ref: '#/components/schemas/StopRef'
+        b:
+          $ref: '#/components/schemas/StopRef'
+        distance_m:
+          type: number
+          format: double
+      required:
+      - a
+      - b
+      - distance_m
+    OfferHandoverResponse:
+      type: object
+      properties:
+        to_email:
+          type: string
+          description: The normalized (trimmed, lower-cased) address.
+      required:
+      - to_email
+    OutgoingHandover:
+      type: object
+      properties:
+        id:
+          type: string
+        service_slug:
+          type: string
+        service_name:
+          type: string
+        to_name:
+          type: string
+        status:
+          type: string
+          description: One of pending, accepted, declined, cancelled, expired.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - service_slug
+      - service_name
+      - to_name
+      - status
+      - created_at
+      - expires_at
+    OwnedScenarioRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Required non-blank (422 otherwise).
+        description:
+          type: string
+    OwnedServiceRequest:
+      type: object
+      properties:
+        scenario_slug:
+          type: string
+          description: A scenario the caller owns.
+        route_slug:
+          type: string
+          description: A curated route or one of the caller's own.
+        vehicle_type_id:
+          type: string
+        name:
+          type: string
+          description: Required non-blank (422 otherwise).
+        direction:
+          type: string
+        active:
+          type: boolean
+          nullable: true
+          description: Defaults to true.
+        boarding_wait:
+          type: object
+          allOf:
+          - $ref: '#/components/schemas/BoardingWaitOverride'
+          nullable: true
+          description: Omitted keeps the stored override (on update); null clears it.
+        stops:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/OwnedServiceStopIn'
+        frequency_windows:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+    OwnedServiceStopIn:
+      type: object
+      properties:
+        station_slug:
+          type: string
+          description: A station of the service's scenario.
+        sequence:
+          type: integer
+          description: Ordering key; stops are renumbered 1..n.
+        dwell_s:
+          type: integer
+          nullable: true
+          minimum: 0
+    OwnerServiceView:
+      type: object
+      description: A UserService in the owner's list, with its publication time.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        route_id:
+          type: string
+        route_slug:
+          type: string
+        route_name:
+          type: string
+        owner_id:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        vehicle:
+          $ref: '#/components/schemas/VehicleParams'
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceStopPoint'
+          nullable: true
+        frequency_windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        boarding_wait:
+          $ref: '#/components/schemas/BoardingWaitOverride'
+        boarding_wait_policy:
+          type: string
+          enum:
+          - none
+          - half_headway
+          - full_headway
+          - fixed
+          description: The resolved policy kind.
+        boarding_wait_secs:
+          type: integer
+          description: The resolved boarding wait in seconds.
+        boarding_wait_source:
+          type: string
+          enum:
+          - service
+          - scenario
+          - global
+          description: Where the resolved policy came from.
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the service's publication was made; null when unpublished.
+      required:
+      - id
+      - slug
+      - route_id
+      - route_slug
+      - route_name
+      - owner_id
+      - name
+      - vehicle
+      - stops
+      - frequency_windows
+      - created_at
+      - updated_at
+      - boarding_wait_secs
+      - published_at
+    PrerenderedCreateRequest:
+      type: object
+      properties:
+        label:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+          minimum: 1
+          maximum: 300
+        mode:
+          type: string
+          enum:
+          - walk
+          - bike
+          - drive
+          - transit
+        result:
+          description: The chain result to store (any JSON). Body capped at 2 MiB.
+      required:
+      - label
+      - budget_mins
+      - mode
+      - result
+    PrerenderedResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+        mode:
+          type: string
+        outdated:
+          type: boolean
+          description: True when the scenario's service membership has changed since this was rendered.
+        created_at:
+          type: string
+          format: date-time
+        result:
+          description: The stored chain result (raw JSON). Only on GET /api/prerendered-isochrones/{id}.
+      required:
+      - id
+      - label
+      - lat
+      - lng
+      - budget_mins
+      - mode
+      - outdated
+      - created_at
+    PublicationResponse:
+      type: object
+      description: A publication with its pinned compiled graph embedded flat.
+      properties:
+        user_service_id:
+          type: string
+        compile_job_id:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Route'
+        published_at:
+          type: string
+          format: date-time
+        author_name:
+          type: string
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGraph'
+          nullable: true
+        merge:
+          $ref: '#/components/schemas/MergeReport'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+      required:
+      - user_service_id
+      - compile_job_id
+      - name
+      - routes
+      - published_at
+      - author_name
+      - services
+      - merge
+    PublishedIndexPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishedServiceSummary'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Opaque cursor for the next page; null on the last page.
+      required:
+      - items
+      - next_cursor
+    PublishedServiceSummary:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        author_name:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+      required:
+      - slug
+      - name
+      - author_name
+      - published_at
+    ReadyStatus:
+      description: handler.Ready's map[string]string body.
+      type: object
+      properties:
+        postgres:
+          type: string
+          enum:
+          - ok
+          - disabled
+          - unavailable
+        amqp:
+          type: string
+          enum:
+          - ok
+          - disabled
+          - unavailable
+      required:
+      - postgres
+      - amqp
+    RetentionReport:
+      type: object
+      properties:
+        dry_run:
+          type: boolean
+        isochrone_cache_rows:
+          type: integer
+          format: int64
+        isochrone_cache_superseded:
+          type: integer
+          format: int64
+        isochrone_cache_stale_transit:
+          type: integer
+          format: int64
+        routing_job_results_cleared:
+          type: integer
+          format: int64
+      required:
+      - dry_run
+      - isochrone_cache_rows
+      - isochrone_cache_superseded
+      - isochrone_cache_stale_transit
+      - routing_job_results_cleared
+    Route:
+      type: object
+      properties:
+        id:
+          type: string
+        scenario_id:
+          type: string
+        owner_id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        mode:
+          type: string
+        geometry:
+          $ref: '#/components/schemas/GeoLineString'
+        bidirectional:
+          type: boolean
+        segments:
+          type: array
+          nullable: true
+          description: null in create and update answers when no physics were authored.
+          items:
+            $ref: '#/components/schemas/RouteSegment'
+      required:
+      - id
+      - slug
+      - name
+      - mode
+      - geometry
+      - bidirectional
+      - segments
+    RouteIngest:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - LineString
+        coordinates:
+          type: array
+          minItems: 2
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: number
+              format: double
+        properties:
+          $ref: '#/components/schemas/RouteProperties'
+        bbox:
+          type: array
+          items:
+            type: number
+            format: double
+      required:
+      - type
+      - coordinates
+      - properties
+    RouteIngestSegment:
+      type: object
+      additionalProperties: false
+      properties:
+        cant_mm:
+          type: number
+          format: double
+        curve_radius_m:
+          type: number
+          format: double
+        grade_pct:
+          type: number
+          format: double
+    RouteProperties:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Required non-blank.
+        description:
+          type: string
+        slug:
+          type: string
+          description: Validated for format but ignored; the slug is minted from name.
+        mode:
+          type: string
+        bidirectional:
+          type: boolean
+          nullable: true
+          description: Defaults to true.
+        scenario_slug:
+          type: string
+          description: Optional; must be a scenario the caller owns.
+        segments:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/RouteIngestSegment'
+          description: When given, exactly one per span (len(coordinates) - 1).
+      required:
+      - name
+    RouteSegment:
+      type: object
+      properties:
+        cant_mm:
+          type: number
+          format: double
+        curve_radius_m:
+          type: number
+          format: double
+        grade_pct:
+          type: number
+          format: double
+      required:
+      - cant_mm
+      - curve_radius_m
+      - grade_pct
+    RouteSummary:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        mode:
+          type: string
+      required:
+      - slug
+      - name
+      - mode
+    RoutingJob:
+      description: A routing (isochrone) job (transit.RoutingJob).
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        compile_job_id:
+          type: string
+        owner_id:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+        mode:
+          type: string
+          description: Travel mode (walk, bike, drive, transit for jobs this API creates).
+        result:
+          description: The worker's isochrone result, stored verbatim (raw JSON). Present once the job
+            has succeeded.
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      - compile_job_id
+      - lat
+      - lng
+      - budget_mins
+      - mode
+      - created_at
+      - updated_at
+    RoutingJobPoll:
+      description: handler.routingJobPoll, a transit.RoutingJob with its fields flattened in plus queue_position.
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        compile_job_id:
+          type: string
+        owner_id:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+        mode:
+          type: string
+          description: Travel mode (walk, bike, drive, transit for jobs this API creates).
+        result:
+          description: The worker's isochrone result, stored verbatim (raw JSON). Present once the job
+            has succeeded.
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        queue_position:
+          type: integer
+          description: In-flight jobs created before this one. Present only while the job is queued.
+      required:
+      - id
+      - status
+      - compile_job_id
+      - lat
+      - lng
+      - budget_mins
+      - mode
+      - created_at
+      - updated_at
+    RoutingStatusResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - offline
+        oldest_queued_secs:
+          type: integer
+        inflight:
+          type: integer
+      required:
+      - status
+      - oldest_queued_secs
+      - inflight
+    Scenario:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        plot_label:
+          type: string
+        description:
+          type: string
+        owner_id:
+          type: string
+      required:
+      - id
+      - slug
+      - name
+      - description
+    ScenarioDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        plot_label:
+          type: string
+        description:
+          type: string
+        routes:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Route'
+        stations:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Station'
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceSummary'
+      required:
+      - id
+      - slug
+      - name
+      - subtext
+      - description
+      - routes
+      - stations
+      - services
+    ScenarioListItem:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+      required:
+      - id
+      - slug
+      - name
+      - subtext
+      - description
+    SegmentTime:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        run_seconds:
+          type: integer
+        reverse_run_seconds:
+          type: integer
+        route_id:
+          type: string
+      required:
+      - from
+      - to
+      - run_seconds
+      - route_id
+    Service:
+      type: object
+      properties:
+        id:
+          type: string
+        scenario_id:
+          type: string
+        route_id:
+          type: string
+        vehicle_type_id:
+          type: string
+        name:
+          type: string
+        direction:
+          type: string
+        active:
+          type: boolean
+        provenance:
+          type: string
+        owner_id:
+          type: string
+        stops:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ServiceStop'
+        frequency_windows:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+        boarding_wait:
+          $ref: '#/components/schemas/BoardingWaitOverride'
+        boarding_wait_policy:
+          type: string
+          enum:
+          - none
+          - half_headway
+          - full_headway
+          - fixed
+          description: Resolved policy (response only).
+        boarding_wait_secs:
+          type: integer
+          description: Resolved wait in seconds (response only).
+        boarding_wait_source:
+          type: string
+          enum:
+          - service
+          - scenario
+          - global
+          description: Where the resolved policy came from (response only).
+      required:
+      - id
+      - scenario_id
+      - route_id
+      - vehicle_type_id
+      - name
+      - direction
+      - active
+      - provenance
+      - stops
+      - frequency_windows
+      - boarding_wait_secs
+    ServiceGraph:
+      type: object
+      properties:
+        service_id:
+          type: string
+        edges:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Edge'
+        wait_secs:
+          type: integer
+        wait_policy:
+          type: string
+      required:
+      - service_id
+      - edges
+      - wait_secs
+    ServicePublication:
+      type: object
+      description: A frozen publication snapshot of a user service.
+      properties:
+        user_service_id:
+          type: string
+        compile_job_id:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Route'
+        published_at:
+          type: string
+          format: date-time
+        author_name:
+          type: string
+      required:
+      - user_service_id
+      - compile_job_id
+      - name
+      - routes
+      - published_at
+      - author_name
+    ServiceRequest:
+      type: object
+      description: Create or replace a user service. A PUT replaces every client-writable field.
+      properties:
+        route_slug:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        vehicle:
+          $ref: '#/components/schemas/VehicleParams'
+        stops:
+          type: array
+          items:
+            type: object
+            description: slug, seq, chainage_m and offset_m are assigned by the server.
+            properties:
+              name:
+                type: string
+              slug:
+                type: string
+              lat:
+                type: number
+                format: double
+              lng:
+                type: number
+                format: double
+              seq:
+                type: integer
+              chainage_m:
+                type: number
+                format: double
+              offset_m:
+                type: number
+                format: double
+            required:
+            - name
+            - lat
+            - lng
+        frequency_windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+        boarding_wait:
+          type: object
+          nullable: true
+          description: Omit to keep the stored override (on update), null to clear it.
+          properties:
+            policy:
+              type: string
+              enum:
+              - none
+              - half_headway
+              - full_headway
+              - fixed
+            secs:
+              type: integer
+          required:
+          - policy
+      required:
+      - route_slug
+      - name
+      - vehicle
+      - stops
+    ServiceStop:
+      type: object
+      properties:
+        station_id:
+          type: string
+        sequence:
+          type: integer
+        dwell_s:
+          type: integer
+      required:
+      - station_id
+      - sequence
+    ServiceStopPoint:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        seq:
+          type: integer
+        chainage_m:
+          type: number
+          format: double
+        offset_m:
+          type: number
+          format: double
+      required:
+      - name
+      - slug
+      - lat
+      - lng
+      - seq
+      - chainage_m
+      - offset_m
+    ServiceSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        route_id:
+          type: string
+        name:
+          type: string
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeSummary'
+        direction:
+          type: string
+        provenance:
+          type: string
+        stop_count:
+          type: integer
+        frequency_windows:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+      required:
+      - id
+      - route_id
+      - name
+      - vehicle_type
+      - direction
+      - provenance
+      - stop_count
+      - frequency_windows
+    SnapCoord:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+      required:
+      - lat
+      - lng
+    SnapStopInput:
+      type: object
+      properties:
+        id:
+          type: string
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+    SnapStopsRequest:
+      type: object
+      properties:
+        stops:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SnapStopInput'
+      required:
+      - stops
+    SnapStopsResponse:
+      type: object
+      properties:
+        route_slug:
+          type: string
+        off_route_threshold_m:
+          type: number
+          format: double
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/SnappedStopResult'
+        chainage_order:
+          type: array
+          items:
+            type: integer
+        order_is_consistent:
+          type: boolean
+      required:
+      - route_slug
+      - off_route_threshold_m
+      - stops
+      - chainage_order
+      - order_is_consistent
+    SnappedStopResult:
+      type: object
+      properties:
+        id:
+          type: string
+        input:
+          $ref: '#/components/schemas/SnapCoord'
+        snapped:
+          $ref: '#/components/schemas/SnapCoord'
+        chainage_m:
+          type: number
+          format: double
+        offset_m:
+          type: number
+          format: double
+        off_route:
+          type: boolean
+      required:
+      - input
+      - snapped
+      - chainage_m
+      - offset_m
+      - off_route
+    Station:
+      type: object
+      properties:
+        id:
+          type: string
+        scenario_id:
+          type: string
+        owner_id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        location:
+          $ref: '#/components/schemas/GeoPoint'
+        routing_location:
+          $ref: '#/components/schemas/GeoPoint'
+        platform_height:
+          type: string
+      required:
+      - id
+      - scenario_id
+      - slug
+      - name
+      - location
+      - platform_height
+    StationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Required non-blank (422 otherwise).
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        routing_lat:
+          type: number
+          format: double
+          nullable: true
+          description: Given together with routing_lng, or neither.
+        routing_lng:
+          type: number
+          format: double
+          nullable: true
+        platform_height:
+          type: string
+    StopCluster:
+      type: object
+      properties:
+        key:
+          type: string
+        names:
+          type: array
+          nullable: true
+          items:
+            type: string
+        members:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/StopRef'
+      required:
+      - key
+      - names
+      - members
+    StopIdentity:
+      type: object
+      properties:
+        service_id:
+          type: string
+        slug:
+          type: string
+      required:
+      - service_id
+      - slug
+    StopRef:
+      type: object
+      properties:
+        service_id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+      required:
+      - service_id
+      - slug
+      - name
+    TransitGraph:
+      type: object
+      properties:
+        services:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/ServiceGraph'
+        merge:
+          $ref: '#/components/schemas/MergeReport'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphNode'
+      required:
+      - services
+      - merge
+    TravelMode:
+      type: string
+      enum:
+      - walk
+      - bike
+      - drive
+      - transit
+    TravelTimeSegmentIn:
+      type: object
+      properties:
+        from:
+          type: string
+          description: Station slug of this scenario.
+        to:
+          type: string
+          description: Station slug of this scenario.
+        run_seconds:
+          type: integer
+          description: Must be positive.
+        reverse_run_seconds:
+          type: integer
+          nullable: true
+          description: Positive when given.
+        route_slug:
+          type: string
+          description: A route of this scenario.
+    TravelTimes:
+      type: object
+      properties:
+        scenario_slug:
+          type: string
+        provenance:
+          type: string
+        source:
+          type: string
+        segments:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SegmentTime'
+      required:
+      - scenario_slug
+      - provenance
+      - source
+      - segments
+    TravelTimesRequest:
+      type: object
+      properties:
+        provenance:
+          type: string
+        source:
+          type: string
+        segments:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/TravelTimeSegmentIn'
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        disabled_at:
+          type: string
+          format: date-time
+          description: Present only for a disabled account.
+      required:
+      - id
+      - email
+      - name
+      - is_admin
+      - created_at
+      - updated_at
+    UserIsochroneRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        budget_mins:
+          type: integer
+          minimum: 1
+          maximum: 300
+        mode:
+          $ref: '#/components/schemas/TravelMode'
+      required:
+      - budget_mins
+      - mode
+    UserScenario:
+      type: object
+      description: 'A user-owned scenario: a curated set of the owner''s UserService ids.'
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        owner_id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        service_ids:
+          type: array
+          items:
+            type: string
+          nullable: true
+        interchange_pairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterchangePair'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        boarding_wait:
+          $ref: '#/components/schemas/BoardingWaitOverride'
+        boarding_wait_policy:
+          type: string
+          enum:
+          - none
+          - half_headway
+          - full_headway
+          - fixed
+          description: The resolved policy kind.
+        boarding_wait_secs:
+          type: integer
+          description: The resolved boarding wait in seconds.
+        boarding_wait_source:
+          type: string
+          enum:
+          - scenario
+          - global
+          description: Where the resolved policy came from.
+      required:
+      - id
+      - slug
+      - owner_id
+      - name
+      - service_ids
+      - created_at
+      - updated_at
+      - boarding_wait_secs
+    UserScenarioRequest:
+      type: object
+      description: Create or replace a user scenario.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        service_ids:
+          type: array
+          items:
+            type: string
+        interchange_pairs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterchangePair'
+        boarding_wait:
+          type: object
+          nullable: true
+          description: Omit to keep the stored override (on update), null to clear it.
+          properties:
+            policy:
+              type: string
+              enum:
+              - none
+              - half_headway
+              - full_headway
+              - fixed
+            secs:
+              type: integer
+          required:
+          - policy
+      required:
+      - name
+    UserService:
+      type: object
+      description: A user-authored service (draft), with its resolved boarding wait.
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        route_id:
+          type: string
+        route_slug:
+          type: string
+        route_name:
+          type: string
+        owner_id:
+          type: string
+        name:
+          type: string
+        subtext:
+          type: string
+        description:
+          type: string
+        vehicle:
+          $ref: '#/components/schemas/VehicleParams'
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceStopPoint'
+          nullable: true
+        frequency_windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FrequencyWindow'
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        boarding_wait:
+          $ref: '#/components/schemas/BoardingWaitOverride'
+        boarding_wait_policy:
+          type: string
+          enum:
+          - none
+          - half_headway
+          - full_headway
+          - fixed
+          description: The resolved policy kind.
+        boarding_wait_secs:
+          type: integer
+          description: The resolved boarding wait in seconds.
+        boarding_wait_source:
+          type: string
+          enum:
+          - service
+          - scenario
+          - global
+          description: Where the resolved policy came from.
+      required:
+      - id
+      - slug
+      - route_id
+      - route_slug
+      - route_name
+      - owner_id
+      - name
+      - vehicle
+      - stops
+      - frequency_windows
+      - created_at
+      - updated_at
+      - boarding_wait_secs
+    UserSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        disabled_at:
+          type: string
+          format: date-time
+          nullable: true
+        service_count:
+          type: integer
+        published_count:
+          type: integer
+      required:
+      - id
+      - email
+      - name
+      - is_admin
+      - created_at
+      - disabled_at
+      - service_count
+      - published_count
+    VehicleParams:
+      type: object
+      properties:
+        max_speed_kmh:
+          type: number
+          format: double
+        acceleration_ms2:
+          type: number
+          format: double
+        deceleration_ms2:
+          type: number
+          format: double
+        dwell_s:
+          type: integer
+      required:
+      - max_speed_kmh
+      - acceleration_ms2
+      - deceleration_ms2
+      - dwell_s
+    VehicleTypeSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        propulsion:
+          type: string
+        max_speed_kmh:
+          type: number
+          format: double
+      required:
+      - id
+      - name
+      - propulsion
+      - max_speed_kmh

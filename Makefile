@@ -10,7 +10,7 @@ SERVICES := api worker website
 
 .DEFAULT_GOAL := help
 
-.PHONY: help all build test lint check-contract prepush ci doctor \
+.PHONY: help all build test lint check-contract generate generate-check prepush ci doctor \
 	$(SERVICES:%=build-%) $(SERVICES:%=test-%) $(SERVICES:%=lint-%) $(SERVICES:%=prepush-%)
 
 help: ## List targets
@@ -39,6 +39,14 @@ $(SERVICES:%=lint-%): lint-%:
 check-contract: ## Fail if the API and worker contract fixtures differ
 	$(MAKE) -C api check-contract
 	$(MAKE) -C worker check-contract
+
+# The API's OpenAPI spec is the source of the code generated from it. Only the
+# API generates from it today; the website's types follow in SPA-575.
+generate: ## Regenerate code from api/openapi.yaml
+	$(MAKE) -C api generate
+
+generate-check: ## Fail if generated code differs from what api/openapi.yaml generates
+	$(MAKE) -C api generate-check
 
 # Each service's dev-workflow is its own pre-push check: lint, unit tests and
 # build (plus vet for the Go services and typecheck for the website).
