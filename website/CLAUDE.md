@@ -2,13 +2,20 @@
 
 Use the Makefile for all build/test tasks (npm project).
 
-- `make dev-workflow` — run before pushing: lint, test, build (non-interactive, no server)
+- `make dev-workflow` — run before pushing: lint, generate-check, typecheck, test, build (non-interactive, no server)
 - `make dev` — `npm run dev` (long-running Vite dev server with hot reload; avoid in automation)
 - `make build` — `npm run build` (output in `dist/`)
 - `make run` — build then `npm run preview` (long-running server; avoid in automation)
 - `make test` — `npm run test`
 - `make lint` — `npm run lint`
 - `make clean` — remove `node_modules` and `dist`
+- `make generate` — regenerate `src/api/openapi.gen.ts` from `../api/openapi.yaml`
+- `make generate-check` — fail if `src/api/openapi.gen.ts` is not what the spec generates
+
+The site's API types in `src/api/` are built from the generated schemas
+(`src/api/spec.ts`), never written by hand: `Pick` the fields the site reads,
+and `Narrow` a field only where the site relies on more than the spec promises.
+Never edit `openapi.gen.ts`; change `../api/openapi.yaml` and regenerate.
 
 Deps install automatically via `make install`; targets depend on it.
 

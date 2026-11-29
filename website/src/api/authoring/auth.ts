@@ -1,17 +1,11 @@
+import type { Schemas } from '../spec'
 import { apiRequest } from './client'
 
-export interface CurrentUser {
-  id: string
-  email?: string
-  name?: string
-  is_admin?: boolean
-}
+// The API always answers the whole record, but only the id is required here, so
+// the auth store can hold a session whose user it has not fetched yet.
+export type CurrentUser = Pick<Schemas['User'], 'id'> & Partial<Pick<Schemas['User'], 'email' | 'name' | 'is_admin'>>
 
-export interface LoginResponse {
-  token: string
-  expires_at: string
-  user: CurrentUser
-}
+export type LoginResponse = Omit<Schemas['LoginResponse'], 'user'> & { user: CurrentUser }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/auth/login', {
@@ -64,13 +58,9 @@ export async function revokeAllSessions(): Promise<void> {
   await apiRequest<void>('/api/auth/sessions/revoke-all', { method: 'POST' })
 }
 
-export type AccountTokenPurpose = 'invite' | 'reset'
+export type AccountToken = Schemas['AccountTokenResponse']
 
-export interface AccountToken {
-  purpose: AccountTokenPurpose
-  email: string
-  expires_at: string
-}
+export type AccountTokenPurpose = AccountToken['purpose']
 
 // A used, expired or unknown link, or one for a disabled account, all answer
 // the same 404, so the page cannot tell them apart and should not try.

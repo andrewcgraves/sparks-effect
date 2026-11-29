@@ -11,7 +11,7 @@ const stub: TravelTimes = {
   scenario_slug: 'ca-hsr',
   provenance: 'calibrated',
   source: 'seed',
-  segments: [{ from: 'sf', to: 'sj', run_seconds: 1800 }],
+  segments: [{ from: 'sf', to: 'sj', run_seconds: 1800, route_id: '' }],
 }
 
 describe('useScenarioTravelTimes', () => {

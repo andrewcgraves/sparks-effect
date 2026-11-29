@@ -16,15 +16,16 @@ const stubDetail: ScenarioDetail = {
   name: 'CA HSR',
   subtext: 'Electrified · High-speed rail · Greenfield',
   description: 'California High-Speed Rail',
-  status: 'active',
   routes: [
     {
       id: 'r1',
       scenario_id: 's1',
       name: 'Main Line',
+      slug: 'main-line',
       mode: 'hsr',
       geometry: { type: 'LineString', coordinates: [[-122.4, 37.7], [-121.9, 37.3]] },
       bidirectional: true,
+      segments: null,
     },
   ],
   stations: [
@@ -47,11 +48,12 @@ const stubDetail: ScenarioDetail = {
         propulsion: 'electric',
         max_speed_kmh: 320,
       },
+      route_id: '',
       direction: 'northbound',
       provenance: 'calibrated',
       stop_count: 2,
       frequency_windows: [
-        { id: 'fw1', service_id: 'svc1', start_time: '06:00', end_time: '22:00', headway_s: 3600 },
+        { start_time: '06:00', end_time: '22:00', headway_s: 3600 },
       ],
     },
   ],
@@ -163,7 +165,7 @@ describe('useScenario', () => {
   })
 
   it('reads a missing subtext as empty', async () => {
-    vi.mocked(fetchScenario).mockResolvedValueOnce({ ...stubDetail, subtext: undefined })
+    vi.mocked(fetchScenario).mockResolvedValueOnce({ ...stubDetail, subtext: undefined as unknown as string })
     const { subtext } = useScenario('ca-hsr')
     await flushPromises()
     expect(subtext.value).toBe('')

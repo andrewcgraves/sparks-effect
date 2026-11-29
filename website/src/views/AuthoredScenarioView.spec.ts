@@ -84,7 +84,7 @@ describe('AuthoredScenarioView', () => {
     vi.mocked(fetchScenarioGraph).mockReset().mockResolvedValue(graph)
     vi.mocked(compileScenario).mockReset()
     vi.mocked(fetchMyServices).mockReset().mockResolvedValue([
-      { id: 'svc2', slug: 'midtown-local', route_id: 'r1', name: 'Midtown Local', stops: [], vehicle: { max_speed_kmh: 100, acceleration_ms2: 1, deceleration_ms2: 1, dwell_s: 30 }, frequency_windows: [] },
+      { id: 'svc2', slug: 'midtown-local', route_id: 'r1', name: 'Midtown Local', stops: [], vehicle: { max_speed_kmh: 100, acceleration_ms2: 1, deceleration_ms2: 1, dwell_s: 30 }, frequency_windows: [], updated_at: '2026-01-01T00:00:00Z' },
     ])
     vi.mocked(fetchScenarioIsochrone).mockReset()
     vi.mocked(deleteScenario).mockReset().mockResolvedValue()
@@ -421,9 +421,10 @@ describe('AuthoredScenarioView joining near misses into interchanges', () => {
   function line(id: string, name: string, stops: [string, string][]): Service {
     return {
       id, slug: id, route_id: 'r1', name,
-      stops: stops.map(([slug, stopName], seq) => ({ slug, name: stopName, seq, lat: 0, lng: 0 })),
+      stops: stops.map(([slug, stopName], seq) => ({ slug, name: stopName, seq, lat: 0, lng: 0, chainage_m: 0, offset_m: 0 })),
       vehicle: { max_speed_kmh: 100, acceleration_ms2: 1, deceleration_ms2: 1, dwell_s: 30 },
       frequency_windows: [],
+      updated_at: '2026-01-01T00:00:00Z',
     }
   }
 
@@ -486,7 +487,7 @@ describe('AuthoredScenarioView joining near misses into interchanges', () => {
         faults: [{ field: 'interchange_pairs', index: outsider, rule: 'not_member' }],
       })
     }
-    return { ...network, ...input, slug }
+    return { ...network, ...input, boarding_wait: input.boarding_wait ?? undefined, slug }
   }
 
   beforeEach(() => {

@@ -41,15 +41,17 @@ const SCENARIO: ScenarioDetail = {
   id: 's1',
   slug: 'ca-hsr',
   name: 'California High-Speed Rail',
+  subtext: '',
   description: 'A line.',
-  status: 'active',
   routes: [{
     id: 'r1',
     scenario_id: 's1',
     name: 'Main Line',
+    slug: 'main-line',
     mode: 'hsr',
     geometry: { type: 'LineString', coordinates: [[-122.4, 37.7], [-121.9, 37.3]] },
     bidirectional: true,
+    segments: null,
   }],
   stations: [{
     id: 'st1',

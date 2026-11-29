@@ -49,6 +49,7 @@ function makeRouter() {
 }
 
 const stubService: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc1',
   slug: 'northbound-express',
   route_id: 'route-1',

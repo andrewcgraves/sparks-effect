@@ -1,36 +1,16 @@
 import { apiRequest } from './authoring/client'
 import type { CurrentUser } from './authoring/auth'
+import type { Narrow, RequestBody, Schemas } from './spec'
 
-export interface AdminUser {
-  id: string
-  email: string
-  name: string
-  is_admin: boolean
-  created_at: string
-  disabled_at: string | null
-  service_count: number
-  published_count: number
-}
+export type AdminUser = Schemas['UserSummary']
 
-export interface UserChange {
-  is_admin?: boolean
-  disabled?: boolean
-}
+export type UserChange = Narrow<RequestBody<'updateUser'>, { is_admin?: boolean; disabled?: boolean }>
 
-export interface InviteRequest {
-  email: string
-  name: string
-  is_admin: boolean
-}
+export type InviteRequest = Narrow<RequestBody<'createInvite'>, { name: string; is_admin: boolean }>
 
-export interface Invite {
-  user: CurrentUser
-  url: string
-}
+export type Invite = Omit<Schemas['InviteResponse'], 'user'> & { user: CurrentUser }
 
-export interface ResetLink {
-  url: string
-}
+export type ResetLink = Schemas['LinkResponse']
 
 // Neither answer carries its link's expiry; these are the API's fixed lifetimes
 // (sparks-effect-api README, "Invite and reset links").

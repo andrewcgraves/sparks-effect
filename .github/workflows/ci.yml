@@ -78,6 +78,9 @@ jobs:
             website:
               - 'website/**'
               - '.github/workflows/website.yml'
+              # The site's API types are generated from the spec, so a spec
+              # change runs the website's drift check and typecheck.
+              - 'api/openapi.yaml'
             # Any change to a migration or to the linter runs the lint job.
             migrations:
               - 'api/internal/persistence/postgres/migrations/**'

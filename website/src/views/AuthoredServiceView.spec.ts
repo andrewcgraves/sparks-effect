@@ -83,11 +83,12 @@ const stubService: Service = {
   name: 'Northbound Express',
   description: 'Runs the spine',
   stops: [
-    { name: 'Union', lat: 37.7, lng: -122.4, seq: 0 },
-    { name: 'Midtown', lat: 37.5, lng: -122.1, seq: 1 },
+    { name: 'Union', slug: 'union', lat: 37.7, lng: -122.4, seq: 0, chainage_m: 0, offset_m: 0 },
+    { name: 'Midtown', slug: 'midtown', lat: 37.5, lng: -122.1, seq: 1, chainage_m: 30000, offset_m: 0 },
   ],
   vehicle: { max_speed_kmh: 320, acceleration_ms2: 1.1, deceleration_ms2: 1.2, dwell_s: 30 },
   frequency_windows: [{ start_time: '06:00', end_time: '22:00', headway_s: 900 }],
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 function mountView(slug = 'northbound-express') {
@@ -211,8 +212,8 @@ describe('AuthoredServiceView', () => {
     vi.mocked(fetchService).mockResolvedValue({
       ...stubService,
       stops: [
-        { name: 'Midtown', lat: 37.5, lng: -122.1, seq: 1 },
-        { name: 'Union', lat: 37.7, lng: -122.4, seq: 0 },
+        { name: 'Midtown', slug: 'midtown', lat: 37.5, lng: -122.1, seq: 1, chainage_m: 30000, offset_m: 0 },
+        { name: 'Union', slug: 'union', lat: 37.7, lng: -122.4, seq: 0, chainage_m: 0, offset_m: 0 },
       ],
     })
     const wrapper = mountView()

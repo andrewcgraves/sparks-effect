@@ -1,20 +1,11 @@
 import { apiRequest } from './authoring/client'
 import type { ChainResponse } from '../fixtures/isochrone'
+import type { Narrow, Schemas } from './spec'
 
-export interface PrerenderedIsochroneSummary {
-  id: string
-  label: string
-  lat: number
-  lng: number
-  budget_mins: number
-  mode: string
-  outdated: boolean
-  created_at: string
-}
+// The list leaves each result out; fetching one by id answers it.
+export type PrerenderedIsochroneSummary = Omit<Schemas['PrerenderedResponse'], 'result'>
 
-export interface PrerenderedIsochrone extends PrerenderedIsochroneSummary {
-  result: ChainResponse
-}
+export type PrerenderedIsochrone = Narrow<Schemas['PrerenderedResponse'], { result: ChainResponse }>
 
 export function listPrerenderedIsochrones(
   scenarioSlug: string,

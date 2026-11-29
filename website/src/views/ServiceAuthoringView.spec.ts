@@ -60,6 +60,7 @@ function snapResponse(overrides: Partial<SnapStopsResponse> = {}): SnapStopsResp
 }
 
 const stubService: Service = {
+  updated_at: '2026-01-01T00:00:00Z',
   id: 'svc1',
   slug: 'northbound-express',
   route_id: 'rt1',
@@ -1562,11 +1563,12 @@ describe('ServiceAuthoringView', () => {
       subtext: 'Electrified · High-speed rail',
       description: 'Runs the spine.',
       stops: [
-        { name: 'SF', lat: 37.77, lng: -122.41, seq: 0 },
-        { name: 'SJ', lat: 37.33, lng: -121.88, seq: 1 },
+        { name: 'SF', slug: 'sf', lat: 37.77, lng: -122.41, seq: 0, chainage_m: 0, offset_m: 0 },
+        { name: 'SJ', slug: 'sj', lat: 37.33, lng: -121.88, seq: 1, chainage_m: 77000, offset_m: 0 },
       ],
       vehicle: { max_speed_kmh: 320, acceleration_ms2: 1.1, deceleration_ms2: 1.2, dwell_s: 45 },
       frequency_windows: [{ start_time: '06:00', end_time: '22:00', headway_s: 900 }],
+      updated_at: '2026-01-01T00:00:00Z',
     }
 
     const Stub = { template: '<div>stub</div>' }

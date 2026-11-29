@@ -1,78 +1,44 @@
 import { apiRequest } from './authoring/client'
 
+import type { GeoLineString } from './authoring/types'
+import type { Narrow, Schemas } from './spec'
+
 export type Provenance = 'computed' | 'calibrated' | 'frozen'
 
-export interface Route {
-  id: string
-  scenario_id: string
-  name: string
-  mode: string
-  geometry: { type: 'LineString'; coordinates: number[][] }
-  bidirectional: boolean
-}
+// A route as the site draws it on a map, from a curated scenario or an authored
+// graph alike.
+export type Route = Narrow<
+  Pick<Schemas['Route'], 'id' | 'scenario_id' | 'name' | 'mode' | 'geometry' | 'bidirectional'>,
+  { scenario_id: string; geometry: GeoLineString }
+>
 
-export interface Station {
-  id: string
-  scenario_id: string
-  slug: string
-  name: string
-  location: { type: 'Point'; coordinates: [number, number] }
-  platform_height: string
-}
+type CuratedRoute = Narrow<
+  Pick<Schemas['Route'], 'id' | 'scenario_id' | 'slug' | 'name' | 'mode' | 'geometry' | 'bidirectional' | 'segments'>,
+  { scenario_id: string; geometry: GeoLineString }
+>
 
-export interface VehicleTypeSummary {
-  id: string
-  name: string
-  propulsion: string
-  max_speed_kmh: number
-}
+export type Station = Narrow<
+  Pick<Schemas['Station'], 'id' | 'scenario_id' | 'slug' | 'name' | 'location' | 'platform_height'>,
+  { location: { type: 'Point'; coordinates: [number, number] } }
+>
 
-export interface FrequencyWindow {
-  id: string
-  service_id: string
-  start_time: string
-  end_time: string
-  headway_s: number
-}
+export type VehicleTypeSummary = Schemas['VehicleTypeSummary']
 
-export interface Service {
-  id: string
-  route_id?: string
-  name: string
-  vehicle_type: VehicleTypeSummary
-  direction: string
-  provenance: Provenance
-  stop_count: number
-  frequency_windows: FrequencyWindow[]
-}
+export type FrequencyWindow = Schemas['FrequencyWindow']
 
-export interface SegmentTime {
-  from: string
-  to: string
-  run_seconds: number
-  reverse_run_seconds?: number
-  route_id?: string
-}
+export type Service = Narrow<
+  Schemas['ServiceSummary'],
+  { provenance: Provenance; frequency_windows: FrequencyWindow[] }
+>
 
-export interface TravelTimes {
-  scenario_slug: string
-  provenance: Provenance
-  source: string
-  segments: SegmentTime[]
-}
+export type SegmentTime = Schemas['SegmentTime']
 
-export interface ScenarioDetail {
-  id: string
-  slug: string
-  name: string
-  subtext?: string
-  plot_label?: string
-  description: string
-  status: string
-  routes: Route[]
-  stations: Station[]
-  services: Service[]
-}
+export type TravelTimes = Narrow<Schemas['TravelTimes'], { provenance: Provenance; segments: SegmentTime[] }>
+
+export type ScenarioDetail = Narrow<
+  Schemas['ScenarioDetail'],
+  { routes: CuratedRoute[]; stations: Station[]; services: Service[] }
+>
 
 export function fetchScenario(scenarioSlug: string): Promise<ScenarioDetail> {
   return apiRequest<ScenarioDetail>(`/api/scenarios/${scenarioSlug}`)
@@ -82,12 +48,7 @@ export function fetchScenarioTravelTimes(scenarioSlug: string): Promise<TravelTi
   return apiRequest<TravelTimes>(`/api/scenarios/${scenarioSlug}/travel-times`)
 }
 
-export interface ScenarioSummary {
-  slug: string
-  name: string
-  subtext?: string
-  description: string
-}
+export type ScenarioSummary = Pick<Schemas['ScenarioListItem'], 'slug' | 'name' | 'subtext' | 'description'>
 
 // The curated list only: GET /api/scenarios never serves an owned scenario, and
 // a published service is a different model with its own index

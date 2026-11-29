@@ -35,6 +35,7 @@ import { busyRegion, visibleText } from '../test/loading'
 import { hopCells } from '../test/stationTimes'
 
 const publication: ServicePublication = {
+  merge: {},
   user_service_id: 'svc1',
   compile_job_id: 'job1',
   name: 'Northbound Express',

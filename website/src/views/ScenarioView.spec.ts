@@ -90,7 +90,7 @@ const stubTravelTimes: TravelTimes = {
   scenario_slug: 'ca-hsr',
   provenance: 'calibrated',
   source: 'seed',
-  segments: [{ from: 'sf', to: 'sj', run_seconds: 2445 }],
+  segments: [{ from: 'sf', to: 'sj', run_seconds: 2445, route_id: '' }],
 }
 
 const stubIsochrone: ChainResponse = {
@@ -618,8 +618,8 @@ describe('ScenarioView', () => {
     const corridor: TravelTimes = {
       ...stubTravelTimes,
       segments: [
-        { from: 'sf', to: 'sj', run_seconds: 2445 },
-        { from: 'sj', to: 'gilroy', run_seconds: 900, reverse_run_seconds: 960 },
+        { from: 'sf', to: 'sj', run_seconds: 2445, route_id: '' },
+        { from: 'sj', to: 'gilroy', run_seconds: 900, reverse_run_seconds: 960, route_id: '' },
       ],
     }
 

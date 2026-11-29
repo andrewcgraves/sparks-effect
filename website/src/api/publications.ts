@@ -2,19 +2,16 @@ import { apiRequest } from './authoring/client'
 import { enqueueIsochrone, type IsochroneProgressListener } from './routingJobs'
 import type { ChainResponse } from '../fixtures/isochrone'
 import type { AuthoredIsochroneRequest, Route, TransitGraph } from './authoring/types'
+import type { Schemas } from './spec'
 
 // The graph arrives flat beside the snapshot, exactly as GET
 // /api/services/{slug}/graph serves it, so anything that draws a compiled graph
 // draws a publication unchanged.
-export interface ServicePublication extends TransitGraph {
-  user_service_id: string
-  compile_job_id: string
-  name: string
-  subtext?: string
-  description?: string
-  routes: Route[]
-  published_at: string
-}
+export type ServicePublication = Omit<TransitGraph, 'routes'> &
+  Pick<
+    Schemas['PublicationResponse'],
+    'user_service_id' | 'compile_job_id' | 'name' | 'subtext' | 'description' | 'published_at'
+  > & { routes: Route[] }
 
 // What publishing answers with: the snapshot without the graph it pins.
 export type PublicationSnapshot = Pick<

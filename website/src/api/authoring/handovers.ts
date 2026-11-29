@@ -1,29 +1,16 @@
+import type { Narrow, Schemas } from '../spec'
 import { ApiError, apiRequest } from './client'
 
 export type HandoverStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired'
 
-interface HandoverBase {
-  id: string
-  service_slug: string
-  service_name: string
-  status: HandoverStatus
-  created_at: string
-  expires_at: string
-  decided_at?: string
-}
+export type IncomingHandover = Narrow<Schemas['IncomingHandover'], { status: HandoverStatus }>
 
-export interface IncomingHandover extends HandoverBase {
-  from_name: string
-}
+export type OutgoingHandover = Narrow<Schemas['OutgoingHandover'], { status: HandoverStatus }>
 
-export interface OutgoingHandover extends HandoverBase {
-  to_name: string
-}
-
-export interface MyHandovers {
-  incoming: IncomingHandover[]
-  outgoing: OutgoingHandover[]
-}
+export type MyHandovers = Narrow<
+  Schemas['MyHandoversResponse'],
+  { incoming: IncomingHandover[]; outgoing: OutgoingHandover[] }
+>
 
 export const SERVICE_IN_SCENARIOS_CODE = 'service_in_scenarios'
 

@@ -32,9 +32,13 @@ const stubService: Service = {
   slug: 'northbound-express',
   route_id: 'route-1',
   name: stubInput.name,
-  stops: stubInput.stops,
+  stops: [
+    { name: 'SF', slug: 'sf', lat: 37.77, lng: -122.41, seq: 0, chainage_m: 0, offset_m: 0 },
+    { name: 'SJ', slug: 'sj', lat: 37.33, lng: -121.88, seq: 1, chainage_m: 77000, offset_m: 0 },
+  ],
   vehicle: stubInput.vehicle,
   frequency_windows: stubInput.frequency_windows,
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 const stubChain = { type: 'FeatureCollection', features: [], metadata: {} } as unknown as ChainResponse

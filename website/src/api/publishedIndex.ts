@@ -1,15 +1,13 @@
 import { apiRequest } from './authoring/client'
+import type { Schemas } from './spec'
 
-export interface PublishedServiceSummary {
-  slug: string
-  name: string
-  subtext?: string
-  description?: string
-}
+export type PublishedServiceSummary = Pick<
+  Schemas['PublishedServiceSummary'],
+  'slug' | 'name' | 'subtext' | 'description'
+>
 
-export interface PublishedServicePage {
+export type PublishedServicePage = Omit<Schemas['PublishedIndexPage'], 'items'> & {
   items: PublishedServiceSummary[]
-  next_cursor: string | null
 }
 
 // By first publication, newest first; republishing keeps a service's place, so
