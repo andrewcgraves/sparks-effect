@@ -47,5 +47,9 @@ func OTLP(ctx context.Context, enabled bool) (slog.Handler, func(context.Context
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 		sdklog.WithResource(res),
 	)
-	return otelslog.NewHandler(serviceName, otelslog.WithLoggerProvider(provider)), provider.Shutdown, nil
+	return bridge(provider), provider.Shutdown, nil
+}
+
+func bridge(provider *sdklog.LoggerProvider) slog.Handler {
+	return plainValues{Handler: otelslog.NewHandler(serviceName, otelslog.WithLoggerProvider(provider))}
 }
