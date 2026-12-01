@@ -1,11 +1,6 @@
 package server
 
 import (
-	"bytes"
-	"compress/gzip"
-	"context"
-	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -15,14 +10,12 @@ import (
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/getkin/kin-openapi/openapi3filter"
-	"github.com/getkin/kin-openapi/routers"
-	"github.com/getkin/kin-openapi/routers/gorillamux"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/compile"
 	"github.com/andrewcgraves/sparks-effect-api/internal/config"
 	"github.com/andrewcgraves/sparks-effect-api/internal/logger"
 	"github.com/andrewcgraves/sparks-effect-api/internal/routing"
+	"github.com/andrewcgraves/sparks-effect-api/internal/specconform"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
 )
 
@@ -32,95 +25,34 @@ import (
 const specPath = "../../openapi.yaml"
 
 var (
-	specOnce   sync.Once
-	specDoc    *openapi3.T
-	specRouter routers.Router
-	specErr    error
+	specOnce    sync.Once
+	specChecker *specconform.Checker
+	specErr     error
 )
 
-func loadSpec(t *testing.T) (*openapi3.T, routers.Router) {
+func loadSpec(t *testing.T) (*openapi3.T, *specconform.Checker) {
 	t.Helper()
 	specOnce.Do(func() {
-		loader := openapi3.NewLoader()
-		specDoc, specErr = loader.LoadFromFile(specPath)
-		if specErr != nil {
-			return
-		}
-		if specErr = specDoc.Validate(loader.Context); specErr != nil {
-			return
-		}
-		closeObjectSchemas(specDoc)
-		specRouter, specErr = gorillamux.NewRouter(specDoc)
+		specChecker, specErr = specconform.Load(specPath)
 	})
 	if specErr != nil {
 		t.Fatalf("loading %s: %v", specPath, specErr)
 	}
-	return specDoc, specRouter
-}
-
-// The spec leaves additionalProperties unset, so generated types and readers
-// stay lenient. The check here is stricter than that: a field the API sends
-// and the spec does not list is a field the website's generated types would
-// not have, so every object that lists its properties is closed for the test.
-func closeObjectSchemas(doc *openapi3.T) {
-	seen := map[*openapi3.Schema]bool{}
-	var walk func(ref *openapi3.SchemaRef)
-	walk = func(ref *openapi3.SchemaRef) {
-		if ref == nil || ref.Value == nil || seen[ref.Value] {
-			return
-		}
-		s := ref.Value
-		seen[s] = true
-		if len(s.Properties) > 0 && s.AdditionalProperties.Has == nil && s.AdditionalProperties.Schema == nil {
-			s.AdditionalProperties = openapi3.AdditionalProperties{Has: openapi3.Ptr(false)}
-		}
-		for _, p := range s.Properties {
-			walk(p)
-		}
-		walk(s.Items)
-		walk(s.AdditionalProperties.Schema)
-		for _, group := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
-			for _, sub := range group {
-				walk(sub)
-			}
-		}
-	}
-	for _, ref := range doc.Components.Schemas {
-		walk(ref)
-	}
-	walkResponses := func(responses map[string]*openapi3.ResponseRef) {
-		for _, resp := range responses {
-			if resp == nil || resp.Value == nil {
-				continue
-			}
-			for _, media := range resp.Value.Content {
-				walk(media.Schema)
-			}
-		}
-	}
-	walkResponses(doc.Components.Responses)
-	for _, item := range doc.Paths.Map() {
-		for _, op := range item.Operations() {
-			walkResponses(op.Responses.Map())
-		}
-	}
+	return specChecker.Doc, specChecker
 }
 
 // conformsToSpec wraps a server so that every response it writes for an
-// operation in the spec is validated against that operation. Request bodies
-// are not checked: tests send malformed ones on purpose. A request the spec
-// has no operation for is let through unchecked; TestSpecCoversEveryRoute is
-// what holds the spec to the route table.
+// operation in the spec is validated against that operation.
 func conformsToSpec(t *testing.T, h http.Handler) http.Handler {
 	t.Helper()
-	_, router := loadSpec(t)
+	_, checker := loadSpec(t)
 	var mu sync.Mutex
 	reported := map[string]bool{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, r)
 
-		if problem := specProblem(r, rec, router); problem != "" {
+		if problem := checker.Problem(r, rec.Code, rec.Header(), rec.Body.Bytes()); problem != "" {
 			mu.Lock()
 			if !reported[problem] {
 				reported[problem] = true
@@ -135,49 +67,6 @@ func conformsToSpec(t *testing.T, h http.Handler) http.Handler {
 		w.WriteHeader(rec.Code)
 		_, _ = w.Write(rec.Body.Bytes())
 	})
-}
-
-func specProblem(r *http.Request, rec *httptest.ResponseRecorder, router routers.Router) string {
-	if r.Method == http.MethodHead || r.Method == http.MethodOptions {
-		return ""
-	}
-	route, params, err := router.FindRoute(r)
-	if err != nil {
-		return ""
-	}
-	body := rec.Body.Bytes()
-	if rec.Header().Get("Content-Encoding") == "gzip" {
-		zr, err := gzip.NewReader(bytes.NewReader(body))
-		if err != nil {
-			return fmt.Sprintf("%s %s: answered %d with a body that is not gzip: %v", r.Method, route.Path, rec.Code, err)
-		}
-		body, err = io.ReadAll(zr)
-		if err != nil {
-			return fmt.Sprintf("%s %s: answered %d with a truncated gzip body: %v", r.Method, route.Path, rec.Code, err)
-		}
-	}
-	input := &openapi3filter.ResponseValidationInput{
-		RequestValidationInput: &openapi3filter.RequestValidationInput{
-			Request:    r,
-			PathParams: params,
-			Route:      route,
-			Options:    &openapi3filter.Options{ExcludeRequestBody: true},
-		},
-		Status: rec.Code,
-		Header: rec.Header(),
-		Options: &openapi3filter.Options{
-			IncludeResponseStatus: true,
-			MultiError:            true,
-		},
-	}
-	input.SetBodyBytes(body)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := openapi3filter.ValidateResponse(ctx, input); err != nil {
-		return fmt.Sprintf("%s %s (%s) answered %d, which the spec does not allow: %v",
-			r.Method, route.Path, route.Operation.OperationID, rec.Code, err)
-	}
-	return ""
 }
 
 // Both directions: an operation the server does not route is a promise the

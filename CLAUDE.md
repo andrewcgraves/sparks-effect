@@ -29,6 +29,10 @@ everything under that directory. Run commands from the service directory
   Run it when a change touches code the integration tests cover: the API's
   Postgres persistence and migrations, and the RabbitMQ queue on either side.
 - `make doctor`: check that Go, Node and Docker match what the services ask for.
+- `make -C api verify` / `make -C website verify`: run the real API, or the
+  site in Chromium against it, and check what it answers. Use them to verify a
+  change before calling it done; the `verify-api` and `verify-website` skills
+  say how.
 
 ## Pull requests
 
