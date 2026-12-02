@@ -1,2 +1,5 @@
 export const ORIGIN_PICK_CUE = 'Click the map to set the starting point — Esc to cancel'
 export const STOP_PLACEMENT_CUE = 'Click the map to add a stop — Esc when done'
+export const ROUTE_DRAW_CUE = 'Click along the railway to add points — Undo takes back the last click — Esc when done'
+export const ROUTE_DRAW_FREE_CUE = 'Click to add points, Shift-click for a free point — Undo takes back the last change — Esc when done'
+export const ROUTE_ZOOM_IN_CUE = 'Zoom in to follow railways'
