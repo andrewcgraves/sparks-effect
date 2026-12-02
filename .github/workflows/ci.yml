@@ -46,6 +46,7 @@ jobs:
       worker: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.worker == 'true' }}
       website: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.website == 'true' }}
       migrations: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.migrations == 'true' }}
+      infra: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.infra == 'true' }}
       # A JSON list of the migration files the event added or modified, paths
       # from the repository root. Empty on a manual run.
       migration_files: ${{ steps.filter.outputs.migration_files_files }}
@@ -88,6 +89,9 @@ jobs:
               - 'api/scripts/lint-migrations.sh'
               - 'api/scripts/testdata/lint-migrations/**'
               - '.github/workflows/ci.yml'
+            infra:
+              - 'infra/**'
+              - '.github/workflows/infra.yml'
             # Only added or modified files are linted. The migrations that
             # predate the lint are never re-linted, and a deleted file has
             # nothing to lint.
@@ -125,6 +129,15 @@ jobs:
       contents: read
     uses: ./.github/workflows/website.yml
     secrets: inherit
+
+  # Terraform fmt and validate only. It never calls Railway; see infra.yml.
+  infra:
+    name: Infra
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/infra.yml
 
   # Squawk on the migrations the event added or modified (SPA-574). The rules
   # are under "Migrations" in api/CLAUDE.md. The self-test runs first, so a
@@ -175,6 +188,7 @@ jobs:
       - api
       - worker
       - website
+      - infra
       - migrations-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5

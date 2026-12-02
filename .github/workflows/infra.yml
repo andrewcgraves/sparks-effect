@@ -1,0 +1,49 @@
+name: Infra
+
+# Static checks for the Terraform in `infra/`. `ci.yml` calls it for changes
+# under `infra/` and to this file.
+#
+# Nothing here talks to Railway. There is no RAILWAY_TOKEN secret, `init` skips
+# the backend, and `fmt`, `validate` and `test` never call the provider's API:
+# the tests run against a mocked provider. A plan needs state and a token, and
+# runs on Andrew's machine.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: infra/railway
+
+jobs:
+  check:
+    name: Terraform fmt, validate and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          # The wrapper only matters for reading outputs in later steps.
+          terraform_wrapper: false
+
+      - name: Format
+        run: terraform fmt -check -recursive -diff
+
+      # Installs the provider pinned in .terraform.lock.hcl and fails if its
+      # checksum does not match.
+      - name: Init
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: terraform validate -no-color
+
+      - name: Test
+        run: terraform test -no-color

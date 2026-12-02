@@ -1,0 +1,24 @@
+# State holds every managed value in plain text, variable values included.
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+crash.*.log
+
+# Plan files embed the same values.
+*.tfplan
+tfplan
+
+# Variable values. Only the example is committed.
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.example.json
+
+# Local CLI overrides, such as a provider dev_overrides block.
+.terraformrc
+terraform.rc
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
