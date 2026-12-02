@@ -131,6 +131,21 @@ describe('owned routes', () => {
     expect(result).toEqual(stubRoute)
   })
 
+  // The API answers a create or update with `segments: null` when the route
+  // has no physics, though its reads say []. The site reads them as a list.
+  it.each([
+    ['createRoute', () => createRoute(stubInput), 201],
+    ['updateRoute', () => updateRoute('main-line', stubInput), 200],
+  ])('%s reads null segments as none', async (_name, call, status) => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status,
+      json: async () => ({ ...stubRoute, segments: null }),
+    } as Response)
+    const result = await call()
+    expect(result.segments).toEqual([])
+  })
+
   it('deleteRoute DELETEs and resolves void on a 204', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 204 } as Response)
     const result = await deleteRoute('main-line')

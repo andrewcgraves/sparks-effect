@@ -25,18 +25,31 @@ export async function fetchMyRoute(slug: string): Promise<OwnedRoute> {
   return apiRequest<OwnedRoute>(`/api/me/routes/${slug}`)
 }
 
+// A create or update answers `segments: null` for a route with no physics,
+// where the reads answer [] (the spec's Route.segments is nullable for this).
+// The site's Route reads them as a list, so the null stops here.
+type WrittenRoute = Omit<Route, 'segments'> & { segments: Route['segments'] | null }
+
+function asRoute(written: WrittenRoute): Route {
+  return { ...written, segments: written.segments ?? [] }
+}
+
 export async function createRoute(input: RouteInput): Promise<Route> {
-  return apiRequest<Route>('/api/me/routes', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  return asRoute(
+    await apiRequest<WrittenRoute>('/api/me/routes', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  )
 }
 
 export async function updateRoute(slug: string, input: RouteInput): Promise<Route> {
-  return apiRequest<Route>(`/api/me/routes/${slug}`, {
-    method: 'PUT',
-    body: JSON.stringify(input),
-  })
+  return asRoute(
+    await apiRequest<WrittenRoute>(`/api/me/routes/${slug}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  )
 }
 
 export async function deleteRoute(slug: string): Promise<void> {
