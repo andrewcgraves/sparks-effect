@@ -184,6 +184,97 @@ Stadia's terms ask for a credit wherever its results are used; the footer's
 "Search by Stadia Maps" links to its attribution page, which lists the data
 sources. `api.stadiamaps.com` is in the CSP's `connect-src`.
 
+## Route builder
+
+An author draws their own routes at `/authoring/routes/new` and edits them at
+`/authoring/routes/<slug>` (`RouteBuilderView.vue`, `useRouteDraft.ts`), against
+the API's `/api/me/routes`. The form takes a name, a mode, whether lines can
+run it in both directions, and a description. The shape is drawn on the map
+(below) or, in advanced mode, imported from a `.geojson`/`.json` file or
+pasted GeoJSON: a bare `LineString`, a `Feature` holding one, or a
+`FeatureCollection` holding exactly one (`normaliseImportedGeoJson` in
+`src/routeGeometry.ts`). Altitude and consecutive repeated points are dropped,
+since the API refuses a zero-length span; a `MultiLineString` is refused for
+now with "Only a single line can be imported." The page shows the point count
+and the length in km (the last chainage of `chainageAlong`).
+
+**Drawing: easy and advanced.** The builder's `MapView` carries two modules of
+its own (`modules` prop): `useRailOverlay` draws OSM railways from our own
+PMTiles, and `useRouteEditor` wraps one terra-draw instance
+(`terra-draw` 1.37 with `terra-draw-maplibre-gl-adapter` 1.5) configured two
+ways. In **easy mode** each click snaps to the nearest railway within 30 px and
+the railway itself is filled in between consecutive clicks (`RailGraph.walk`
+over the z14 tiles of the viewport, budget three times the straight run and
+at least 500 m). In **advanced mode** a click snaps but appends a straight
+span, Shift places a free point, and terra-draw's select mode lets the author
+drag a point, pull a midpoint out into a new one, or right-click a point to
+remove it; import and paste live here. Where easy mode finds no railway it
+draws the span straight, flags it and offers advanced mode. Switching mode
+keeps the shape. One point drawn in easy mode after another is the editor's
+own gesture, not terra-draw's drawing mode: terra-draw's line-string mode can
+only start lines of its own and resets its drawing state when a line it is
+drawing is rewritten, so the editor takes the click through the mode's
+`pointerEvents.leftClick` gate, snaps it through `snapping.toCustom`, and
+rewrites one committed feature with `updateFeatureGeometry`. Escape finishes
+drawing, as it does stop placement. **Undo** (or Ctrl+Z / Cmd+Z outside a text
+field) takes back the last action — an easy-mode click and the whole span it
+walked, a drag, a midpoint, a removed point, an import or a Clear — from a
+history of the last 50. A route that lines are built on is shown
+but cannot be drawn on. terra-draw, its adapter and `pmtiles` are imported
+inside the modules' `attach`, so they land in the builder's chunk and nowhere
+else.
+
+**Simplify on save.** A traced railway carries a point at every bend and the
+API splits physics per span, so a changed shape is simplified on save with
+Douglas–Peucker at 10 m (`simplifyRoute` in `src/routeGeometry.ts`); the page
+says "N points → M points on save" beforehand, and advanced mode has a
+checkbox to turn it off. A rename never re-vertexes a saved shape.
+
+**`VITE_RAIL_TILES_URL`.** The URL of a PMTiles file of OSM railways
+(source-layer `rail`, z4–14, `railway=rail|construction|proposed|…` with
+`name` and `maxspeed`, OSM way id as the feature id; building and hosting it
+is SPA-482). It is read with HTTP Range requests straight from wherever the
+file is hosted, never through the API, so the host must send `Accept-Ranges`
+and CORS headers. Unset, the overlay is inert, easy mode is disabled with
+"Railway snapping isn't configured here — drawing freely." and advanced mode
+works. For local development, point it at such a file served from a folder
+with CORS, for example:
+
+```sh
+npx serve --cors /path/to/folder-holding-canv-rail.pmtiles   # http://localhost:3000
+echo 'VITE_RAIL_TILES_URL=http://localhost:3000/canv-rail.pmtiles' >> .env.local
+```
+
+Its origin has to be in the CSP's `connect-src` as well (Security headers,
+below).
+
+The builder checks the same rules the API does before submitting
+(`validateRouteInput` mirrors `route.Validate` field for field), and words the
+faults through the same `authoringFault` table, so "The route needs at least
+two points." reads identically whether it was caught here or sent back as a
+422.
+
+**The in-use rule.** Every stop of a line is a chainage along its route, so
+moving a route under its lines would move their stops. A route the API reports
+as used by lines (`dependents.services + dependents.user_services > 0`) keeps
+its shape: the import controls are disabled with "Used by N lines — the shape
+can't change while lines are built on it. Name and details can.", and the body
+sent is always the shape as read, never the draft's. The API's own 409
+`route_in_use`, on a delete or on a PUT that changes the shape, is
+still worded ("Used by 2 lines. Move them to another route first."). A route
+whose `dependents` the API did not send reads as "Use unknown" on the authoring
+page and leaves the shape editable.
+
+**The picker and the round trip.** The line editor's route picker lists the
+author's own routes under "Your routes" above the curated ones under "Curated
+routes", omitting an empty group; one list failing only loses its group, and
+the error state appears only when both fail. "Draw a new route…" beside the
+picker opens the builder with `?return=<the editor's path>`. On a create the
+builder goes back to that path with `?route=<slug>` instead of on to the
+route's editor; the line editor picks that route once its draft has started
+and drops the query, so a reload or a shared link does not pick it again over
+whatever was chosen since. Only a path on this site is followed back.
+
 ## Legal pages
 
 `/privacy`, `/terms` and `/attribution` (SPA-420) are static Vue views
@@ -365,6 +456,12 @@ in both of `vercel.json`'s rules (the catch-all and `/embed/`). What guards the 
   `VERCEL` is set) and fails it when that variable's origin is not in the CSP's
   `connect-src`, so a misconfigured preview fails visibly instead of the
   enforced CSP silently blocking every API call. Local and CI builds skip it.
+- The rail tiles host comes from `VITE_RAIL_TILES_URL` the same way and gets
+  the same build-time check (`railTilesOriginMissingFromCsp`). The policy is
+  static, so the origin is added to `connect-src` by hand when the hosting
+  lands (SPA-482; nothing is listed until it exists): the PMTiles file is read with Range requests by the page's
+  `RailGraph` and by MapLibre's `pmtiles` protocol handler on the main thread,
+  so `connect-src` is the one directive it needs.
 
 Hosts still to add when they land: the error tracker's ingest host, plus its
 `report-uri` (SPA-380). MapLibre's RTL text

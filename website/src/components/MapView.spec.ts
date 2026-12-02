@@ -39,6 +39,7 @@ import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER } from '../fixtures/isochron
 import { staticIsochroneResponse } from '../test/sampleIsochrone'
 import type { ChainResponse, StarterWalk } from '../fixtures/isochrone'
 import type { Route, Station } from '../api/scenarios'
+import type { MapModule } from '../composables/mapLifecycle'
 
 const mockSetData = vi.fn()
 
@@ -790,19 +791,45 @@ describe('MapView', () => {
     )
   })
 
-  it('does not add route layer a second time when routes prop updates again', async () => {
+  // SPA-407: the service editor's picker and the route builder hand over a
+  // different route while the map is up, so the source is redrawn in place
+  // rather than added again.
+  it('redraws the route source, without adding it again, when the routes prop changes', async () => {
+    mockGetSource.mockReturnValue({ setData: mockSetData })
     const wrapper = mount(MapView, { props: { ...defaultProps, routes: [stubRoute], stations: [stubStation] } })
     await triggerMapLoad()
+    mockSetData.mockClear()
     const addSourceCallCount = mockAddSource.mock.calls.filter(
       (c: unknown[]) => c[0] === ROUTE_SOURCE_ID,
     ).length
     expect(addSourceCallCount).toBe(1)
 
-    await wrapper.setProps({ routes: [...stubRoute ? [stubRoute] : [], stubRoute] })
+    const branch: Route = { ...stubRoute, id: 'r2', name: 'Branch', geometry: { type: 'LineString', coordinates: [[-121, 37], [-120, 36]] } }
+    await wrapper.setProps({ routes: [stubRoute, branch] })
+
     const addSourceCallCountAfter = mockAddSource.mock.calls.filter(
       (c: unknown[]) => c[0] === ROUTE_SOURCE_ID,
     ).length
     expect(addSourceCallCountAfter).toBe(1)
+    const redrawn = mockSetData.mock.calls
+      .map((c) => c[0] as { features?: { properties: { id: string } }[] })
+      .find((data) => data.features?.some((f) => f.properties.id === 'r2'))
+    expect(redrawn?.features?.map((f) => f.properties.id)).toEqual(['r1', 'r2'])
+  })
+
+  it('does not redraw the route source when the same routes are handed over again', async () => {
+    mockGetSource.mockReturnValue({ setData: mockSetData })
+    const wrapper = mount(MapView, { props: { ...defaultProps, routes: [stubRoute], stations: [stubStation] } })
+    await triggerMapLoad()
+    mockSetData.mockClear()
+
+    await wrapper.setProps({ routes: [{ ...stubRoute }] })
+
+    const routeRedraws = mockSetData.mock.calls.filter((c) => {
+      const data = c[0] as { features?: { geometry: { type: string }; properties: { id?: string } }[] }
+      return data.features?.some((f) => f.properties.id === 'r1' && f.geometry.type === 'LineString')
+    })
+    expect(routeRedraws).toHaveLength(0)
   })
 
   it('still renders isochrone layer when routes prop is empty', async () => {
@@ -1949,6 +1976,39 @@ describe('MapView', () => {
 
       fireLayerEvent('mouseleave', STATION_DOTS_LAYER_ID, {})
       expect(mockCanvas.style.cursor).toBe('crosshair')
+    })
+  })
+
+  // SPA-90: the route builder draws its own shape through terra-draw, so it
+  // hands the map a module of its own and says what to frame instead of
+  // routes.
+  describe('a page\'s own modules', () => {
+    function fakeModule(log: string[]): MapModule {
+      return {
+        deps: () => null,
+        isReady: (styleLoaded) => styleLoaded,
+        attach: () => log.push('attach'),
+        sync: () => log.push('sync'),
+        detach: () => log.push('detach'),
+      }
+    }
+
+    it('attaches them once the style is up, and detaches them with the map', async () => {
+      const log: string[] = []
+      const wrapper = mount(MapView, { props: { ...defaultProps, modules: [fakeModule(log)] } })
+      expect(log).toEqual([])
+      await triggerMapLoad()
+      expect(log).toEqual(['attach'])
+      wrapper.unmount()
+      expect(log).toEqual(['attach', 'detach'])
+      expect(mockRemove).toHaveBeenCalled()
+    })
+
+    it('frames what the page asks for when it has no routes to frame', async () => {
+      mount(MapView, { props: { ...defaultProps, fitTo: stubRouteCorners } })
+      await triggerMapLoad()
+      expect(mockFitBounds).toHaveBeenCalledWith(stubRouteCorners, expect.objectContaining({ duration: 0, maxZoom: 11 }))
+      expect(mockFitBounds).not.toHaveBeenCalledWith(ISOCHRONE_BOUNDS_CORNERS, expect.anything())
     })
   })
 })

@@ -30,7 +30,9 @@ not renamed to match, and URLs are tidied separately (SPA-456).
 | --- | --- | --- |
 | **Line** | service | Everywhere a person reads about one stopping pattern: the cover page, a published line's page, authoring ("My lines", "+ New line", "Line name", "Delete line"), publication status, admin's published list, and errors and confirmations about one |
 | **Network** | scenario | A set of lines, curated or authored: the cover page, the network page, authoring ("My networks", "+ New network", "Network name"), the network builder's list of member lines, and errors and confirmations about one |
-| **Route** | route | The geometry a line runs along. Seen mostly by authors — picking a route for a line, stops sitting on or off the route — though public route pages exist (`/routes/:slug`, in the sitemap and link previews). Never use it for a line or a network, and never say *alignment* or *track* in copy |
+| **Route** | route | The geometry a line runs along — a drawn LineString. Seen mostly by authors — picking a route for a line, stops sitting on or off the route, authoring ("My routes", "+ New route", "Route name", "Delete route") — though public route pages exist (`/routes/:slug`, in the sitemap and link previews). Never use it for a line or a network, and never say *alignment* or *track* in copy. See [Routes an author draws](#routes-an-author-draws) |
+| **Point** | coordinate, vertex | One position along a route. The builder counts them ("2 points"), a fault names one ("Point 3"), and never says *vertex* or *coordinate* in copy |
+| **In use** | dependents | A route that lines are built on. Read "Used by N lines"; a route with none is "Not used yet". See [Routes an author draws](#routes-an-author-draws) |
 | **Travel zone** | isochrone | See [Travel zone](#travel-zone) |
 | **Transfer** | handover | Moving a line to another author: "Transfer…" on a line's page, "Incoming transfers" and the "Transfer pending" badge on My authoring, and the confirms and toasts about one. The API reserves *transfer* for a rider changing service, but copy never uses it that way (a rider's change reads "Changed from"), so the product word is free. Code, test ids and API calls say *handover* |
 | **Stop** | stop | A place *on a line*: what an author adds, names, orders and snaps ("Click the map to add a stop", "A line needs at least two stops"), a published line's Stops list, a dwell hint ("Longer than most stops"), and a count of a line's calls even where the places are stations (the Stations card's "3 stops · 1 h 11 min"). The API defines a stop as *a service calling at a place*, not a place; on the authored model each stop also carries its own name and coordinate, and that is what an author edits |
@@ -118,6 +120,31 @@ direction ridden, marked ↑ or ↓. The stop boarded from the starting point re
 "Boarded here"; a change of train reads "Changed from"; a station on several
 routes appears in each, with "Also on". With no run times to read a plot along,
 the page falls back to the time-remaining graph. Line pages keep both cards.
+
+## Routes an author draws
+
+A **route** is the shape a line runs along: an ordered list of points, drawn
+once and picked by any number of lines. It is the API's *route* (its
+`CONTEXT.md`), and this site adds only the words an author reads.
+
+| Term | Definition |
+| --- | --- |
+| **Your routes** | The routes the signed-in author drew. Only they can see, edit or delete them, and only they and the lines they author can pick them |
+| **Curated routes** | The routes the site ships with, which anyone's line may pick. An author cannot edit them |
+| **Point** | One position along a route, numbered from one in anything a person reads. A route needs at least two, and two in a row at the same place are one point |
+| **Length** | How far the route runs from its first point to its last, in km to one decimal |
+| **In use** | A route that lines are built on, counting curated and authored lines together. Every stop of such a line is a distance along the route, so the route's shape is frozen while it is in use: its name and details can still change, and it cannot be deleted. A route the API has not said anything about reads as *use unknown* and is treated as free |
+| **Importing** | Giving a route its shape from a GeoJSON line, as a file or pasted text. One line at a time, and only in advanced mode |
+| **Easy mode** | Drawing by clicking along a railway: each click becomes a snapped point, and the railway itself fills in the route between one click and the next. Existing railways count, and so do ones under construction or proposed, drawn in their own patterns. Where there is no railway near a click the span is drawn straight, flagged, and the builder offers advanced mode. There is no dragging or removing of points here |
+| **Advanced mode** | Drawing with every control: a click snaps to a railway but adds a straight span, Shift adds a free point, a point can be dragged, a new one pulled out of the middle of a span, a point removed, and a shape imported. Both modes are one editor; switching keeps the shape |
+| **Snapped point** | A point placed on the nearest railway to where the author clicked. The builder says which railway ("Snapped to BNSF Stockton Subdivision"), or its state when it has no name |
+| **Free point** | A point placed exactly where the author clicked, with no railway under it: by Shift in advanced mode, or because easy mode found none |
+| **Simplify on save** | Dropping, as a shape is saved, every point within 10 m of a straight run between its neighbours. On by default, since a traced railway carries a point at every bend and each point splits the physics; advanced mode can turn it off. The builder says "N points → M points on save" first. A rename never changes a saved shape |
+
+The point count and the length are what the builder tells an author about a
+shape before and after a save; nothing on the site shows a route's segments to
+an author, which stay the API's physics. Which railway each snapped span
+followed is kept by the editor for the session and not sent to the API.
 
 ## The time-remaining graph
 

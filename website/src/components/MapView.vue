@@ -10,6 +10,7 @@ import type { StopPreviewPair } from '../composables/useStopPreviewLayer'
 import { stopDragModule } from '../composables/useStopDrag'
 import { stationHighlightModule } from '../composables/useStationHighlight'
 import { mapModules } from '../composables/mapLifecycle'
+import type { MapModule } from '../composables/mapLifecycle'
 import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER, isochroneBoundsCorners } from '../fixtures/isochrone'
 import type { ChainResponse } from '../fixtures/isochrone'
 import type { Route, Station } from '../api/scenarios'
@@ -36,6 +37,8 @@ const props = defineProps<{
   placementCue?: string
   centerOn?: LatLng | null
   activeStation?: string | null
+  modules?: MapModule[]
+  fitTo?: [[number, number], [number, number]] | null
   label: string
   // For a phone page that gives the map the screen rather than a card.
   flush?: boolean
@@ -142,7 +145,11 @@ function recenterOnRoutes(): void {
 
 const canRecenter = computed(() => isMapLoaded.value && props.routes.length > 0)
 
+// A page whose shape is not in `routes` — the route builder draws its own
+// through a module — says what to frame instead; otherwise the routes, then
+// the fallback.
 function fitMapToDefaultView(): void {
+  if (props.fitTo && applyBoundsFit(props.fitTo)) return
   if (fitMapToRoutes()) return
   fitMapToStaticFallback()
 }
@@ -214,11 +221,14 @@ const stopDrag = stopDragModule(stopPreviewPairs, {
 })
 stopDrag.requires = [stopPreview]
 
+// A page's own modules go after the built-in ones. Read once: the list is
+// what the map is wired to for its whole life, as the built-in list is.
 const modules = mapModules([
   ...plotModules,
   stationHighlight,
   stopPreview,
   stopDrag,
+  ...(props.modules ?? []),
 ])
 
 function syncModules(): void {

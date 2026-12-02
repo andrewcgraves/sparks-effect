@@ -48,6 +48,7 @@ const HEX_ALLOWED: Record<string, string> = {
   'src/themeTokens.ts': 'fallbacks that mirror theme.css for code that reads tokens at runtime',
   'src/composables/useRouteLayer.ts': 'MapLibre paint takes literal colour strings, not CSS variables',
   'src/composables/useStopPreviewLayer.ts': 'MapLibre paint takes literal colour strings, not CSS variables',
+  'src/composables/useRouteEditor.ts': 'terra-draw styles take literal hex colours, and the theme has no white token',
   'src/components/KeySwatch.vue': 'an SVG pattern fill, which needs a literal colour',
 }
 
