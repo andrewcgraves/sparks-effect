@@ -115,3 +115,23 @@ import {
   to = railway_tcp_proxy.rabbitmq_amqp[each.key]
   id = "${local.service_ids.rabbitmq}:${local.environment_ids[each.key]}:${each.value}"
 }
+
+# Variable collections import by service ID, environment name and every
+# variable name in the collection, in the same sorted order as the config.
+import {
+  for_each = local.variable_collections
+
+  to = railway_variable_collection.service[each.key]
+  id = join(":", concat(
+    [local.service_ids[local.service_key_by_name[each.value.service]], each.value.environment],
+    each.value.names,
+  ))
+}
+
+# Shared variables import by project ID, environment name and variable name.
+import {
+  for_each = local.shared_variables
+
+  to = railway_shared_variable.this[each.key]
+  id = "${local.project_id}:${each.value.environment}:${each.value.name}"
+}

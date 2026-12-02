@@ -12,6 +12,7 @@ tfplan
 # Variable values. Only the example is committed.
 *.tfvars
 *.tfvars.json
+*.tfvars.json.*
 !*.tfvars.example
 !*.tfvars.example.json
 
