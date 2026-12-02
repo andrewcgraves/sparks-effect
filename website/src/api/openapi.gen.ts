@@ -534,7 +534,10 @@ export interface paths {
         };
         /** Get an owned route */
         get: operations["getOwnedRoute"];
-        /** Replace an owned route */
+        /**
+         * Replace an owned route
+         * @description 409 with code route_in_use and detail {services, user_services, segments} when the body changes coordinates or segments while anything is built on the route. Name, description, mode and bidirectional stay editable while in use.
+         */
         put: operations["updateOwnedRoute"];
         post?: never;
         /**
@@ -1547,6 +1550,32 @@ export interface components {
             /** Format: date-time */
             decided_at?: string;
         };
+        /** @description The curated Route shape plus what only its owner reads. */
+        OwnedRoute: {
+            id: string;
+            scenario_id?: string;
+            owner_id?: string;
+            slug: string;
+            name: string;
+            description?: string;
+            mode: string;
+            geometry: components["schemas"]["GeoLineString"];
+            bidirectional: boolean;
+            segments: components["schemas"]["RouteSegment"][] | null;
+            /** @description Metres along the LineString, by the planar chainage stops are placed with. */
+            length_m: number;
+            dependents: components["schemas"]["RouteDependents"];
+        };
+        OwnedRouteSummary: {
+            id: string;
+            slug: string;
+            name: string;
+            description?: string;
+            mode: string;
+            /** @description Metres along the LineString, by the planar chainage stops are placed with. */
+            length_m: number;
+            dependents: components["schemas"]["RouteDependents"];
+        };
         OwnedScenarioRequest: {
             /** @description Required non-blank (422 otherwise). */
             name?: string;
@@ -1699,6 +1728,12 @@ export interface components {
             bidirectional: boolean;
             /** @description null in create and update answers when no physics were authored. */
             segments: components["schemas"]["RouteSegment"][] | null;
+        };
+        /** @description What is built on a route. Any count above zero means the route is in use. */
+        RouteDependents: {
+            services: number;
+            user_services: number;
+            segments: number;
         };
         RouteIngest: {
             /** @enum {string} */
@@ -3038,13 +3073,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Summaries ordered by slug; [] when none. */
+            /** @description Summaries ordered by slug, each with its id, length and dependents; [] when none. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RouteSummary"][];
+                    "application/json": components["schemas"]["OwnedRouteSummary"][];
                 };
             };
             401: components["responses"]["Error"];
@@ -3097,13 +3132,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The route. */
+            /** @description The route, with its length and dependents. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Route"];
+                    "application/json": components["schemas"]["OwnedRoute"];
                 };
             };
             401: components["responses"]["Error"];
@@ -3141,6 +3176,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             413: components["responses"]["Error"];
             422: components["responses"]["Error"];
             503: components["responses"]["Error"];
