@@ -11,7 +11,7 @@ const FOOTER_PAGES = [
   { label: 'Report a problem', path: '/report' },
 ]
 
-const tileCredit = resolveTileCredit()
+const { name: tileCreditName, href: tileCreditHref } = resolveTileCredit()
 const buildVersion = __BUILD_VERSION__
 
 const links = useRoutedPages(FOOTER_PAGES)
@@ -49,11 +49,11 @@ const hasAttribution = useRoutedPath('/attribution')
         rel="noopener noreferrer"
       >ODbL</a> · Tiles via <a
         :class="INLINE_LINK_CLASS"
-        :href="tileCredit.href"
+        :href="tileCreditHref"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="tile-credit"
-      >{{ tileCredit.name }}</a> · <a
+      >{{ tileCreditName }}</a> · <a
         :class="INLINE_LINK_CLASS"
         href="https://www.511.org"
         target="_blank"
