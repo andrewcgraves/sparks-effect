@@ -3,6 +3,24 @@
 
 mock_provider "railway" {}
 
+# Fake values for every name in variable-names.json, so the plan has a value
+# for each variable without any real one being present.
+variables {
+  service_variable_values = {
+    for env, services in jsondecode(file("variable-names.json")).services : env => {
+      for service, names in services : service => {
+        for name in names : name => "test-value"
+      }
+    }
+  }
+
+  shared_variable_values = {
+    for env, names in jsondecode(file("variable-names.json")).shared : env => {
+      for name in names : name => "test-value"
+    }
+  }
+}
+
 # A mocked provider cannot import, so every resource that imports.tf adopts
 # gets an override. The assertions read planned values, which come from the
 # configuration. The IDs only need to look like Railway's.
@@ -78,6 +96,14 @@ override_resource {
   target = railway_tcp_proxy.rabbitmq_amqp
 }
 
+override_resource {
+  target = railway_variable_collection.service
+}
+
+override_resource {
+  target = railway_shared_variable.this
+}
+
 run "stateful_services_keep_their_volumes" {
   command = plan
 
@@ -148,4 +174,44 @@ run "domains_cover_both_environments" {
     condition     = railway_service_domain.api["production"].target_port == 8080
     error_message = "The API listens on 8080."
   }
+}
+
+run "every_listed_variable_is_managed" {
+  command = plan
+
+  assert {
+    condition = toset(keys(railway_variable_collection.service)) == toset(flatten([
+      for env, services in jsondecode(file("variable-names.json")).services :
+      [for service, _ in services : "${env}/${service}"]
+    ]))
+    error_message = "Every service in variable-names.json needs a variable collection."
+  }
+
+  assert {
+    condition     = length(railway_shared_variable.this) == 7
+    error_message = "Production has five shared variables and staging two."
+  }
+
+  # Postgres's variables belong to Railway's template. Managing them here
+  # would let a plan rewrite the database password.
+  assert {
+    condition = alltrue([
+      for c in railway_variable_collection.service :
+      c.service_id != railway_service.postgres.id
+    ])
+    error_message = "Postgres's variables stay with its template."
+  }
+}
+
+run "a_missing_value_fails_the_plan" {
+  command = plan
+
+  variables {
+    shared_variable_values = {
+      production = {}
+      staging    = {}
+    }
+  }
+
+  expect_failures = [var.shared_variable_values]
 }
