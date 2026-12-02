@@ -17,6 +17,9 @@ everything under that directory. Run commands from the service directory
   `CLAUDE.md`.
 - `.github/`: workflows, CODEOWNERS, the PR and issue templates, and the
   rulesets as JSON in `.github/rulesets/`.
+- `infra/railway/`: the Railway project in Terraform. Read its `README.md`
+  before changing it; `make -C infra/railway check` is the only target agents
+  run there.
 - `scripts/`: repository scripts, such as the import from the old repos.
 - `docs/`: the cutover from the old per-service repositories.
 
@@ -41,6 +44,8 @@ Say what changed and how it was checked; leave out process notes.
 - Create or push tags. Tags release to production.
 - Set repository variables or secrets, or change repository settings.
 - Run `railway` or `vercel` commands.
+- Run `terraform plan`, `apply` or `import` against Railway, or give CI a
+  Railway token.
 - Edit or apply rulesets.
 - Copy anything from `kustomize-config`.
 

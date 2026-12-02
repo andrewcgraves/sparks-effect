@@ -69,6 +69,17 @@ updates:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
 
+  # --- infra/ -------------------------------------------------------------
+  # The Railway provider is pre-1.0, so a minor bump can break the schema.
+  # Take patches in a PR; review anything bigger by hand.
+  - package-ecosystem: terraform
+    directory: /infra/railway
+    schedule:
+      interval: weekly
+    groups:
+      infra-terraform-patch:
+        update-types: [patch]
+
   # --- workflows, shared by all three services ----------------------------
   - package-ecosystem: github-actions
     directory: /
