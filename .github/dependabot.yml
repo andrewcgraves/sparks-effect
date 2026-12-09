@@ -1,7 +1,10 @@
 # Weekly update PRs (SPA-435). Minor and patch updates are grouped into one PR
 # per ecosystem and service; a major update gets a PR of its own, because that
-# is where breaking changes live. Nothing auto-merges: every PR goes through CI
-# and a human, the same as any other change to main.
+# is where breaking changes live. .github/workflows/dependabot-auto-merge.yml
+# lets a PR merge by itself once ci-ok passes only when every update in it is
+# a safe Go or npm patch or minor (see .github/scripts/dependabot_gate.py);
+# majors, 0.x minors, Actions, Docker images, toolchains and TypeScript always
+# wait for a human.
 #
 # Each service has its own entries so that an update PR only touches that
 # service's directory and only runs that service's workflow.
