@@ -8,7 +8,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/sparks-effect-routing-worker ./cmd/worker
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 appuser
 COPY --from=build /out/sparks-effect-routing-worker /usr/local/bin/sparks-effect-routing-worker
