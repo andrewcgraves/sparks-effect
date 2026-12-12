@@ -301,3 +301,10 @@ check-contract:
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+# migrations-sum appends each migration missing from
+# internal/persistence/postgres/migrations/migrations.sum. It never rewrites a
+# listed line, so `make test` keeps failing on an edit to a pinned migration.
+.PHONY: migrations-sum
+migrations-sum:
+	go test ./internal/persistence/postgres -run '^TestMigrationsSum$$' -count=1 -args -append-migrations-sum
