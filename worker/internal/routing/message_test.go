@@ -7,11 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/andrewcgraves/sparks-effect-routing-worker/internal/transit"
 )
 
-func goldenBytes(t *testing.T) []byte {
+func goldenBytes(t testing.TB) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "message.golden.json"))
 	if err != nil {
@@ -221,6 +222,21 @@ func TestDecodeRejectsUnusableMessages(t *testing.T) {
 			mutis: func(m map[string]any) { m["budget_mins"] = -5 },
 			want:  ErrMalformedMessage,
 		},
+		{
+			name:  "negative edge seconds",
+			mutis: func(m map[string]any) { goldenEdge(m)["seconds"] = -1 },
+			want:  ErrMalformedMessage,
+		},
+		{
+			name:  "negative dwell",
+			mutis: func(m map[string]any) { goldenEdge(m)["dwell_s"] = -1 },
+			want:  ErrMalformedMessage,
+		},
+		{
+			name:  "negative wait",
+			mutis: func(m map[string]any) { goldenService(m)["wait_secs"] = -1 },
+			want:  ErrMalformedMessage,
+		},
 	}
 
 	for _, tc := range tests {
@@ -246,4 +262,90 @@ func TestDecodeRejectsGarbage(t *testing.T) {
 	if _, err := Decode([]byte("not json")); !errors.Is(err, ErrMalformedMessage) {
 		t.Errorf("Decode(garbage) error = %v, want %v", err, ErrMalformedMessage)
 	}
+}
+
+func goldenService(m map[string]any) map[string]any {
+	return m["graph"].(map[string]any)["services"].([]any)[0].(map[string]any)
+}
+
+func goldenEdge(m map[string]any) map[string]any {
+	return goldenService(m)["edges"].([]any)[0].(map[string]any)
+}
+
+// a→b 60, b→c −120, c→b 30: the b→c→b cycle costs −90 s, so Dijkstra
+// relaxes it forever.
+func negativeCycleMessage(t testing.TB) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(goldenBytes(t), &m); err != nil {
+		t.Fatalf("unmarshalling golden fixture: %v", err)
+	}
+	goldenService(m)["edges"] = []any{
+		map[string]any{"from_slug": "a", "to_slug": "b", "seconds": 60},
+		map[string]any{"from_slug": "b", "to_slug": "c", "seconds": -120},
+		map[string]any{"from_slug": "c", "to_slug": "b", "seconds": 30},
+	}
+	body, err := json.Marshal(m)
+	if err != nil {
+		t.Fatalf("re-marshalling: %v", err)
+	}
+	return body
+}
+
+const searchDeadline = 5 * time.Second
+
+// searchEveryOrigin runs Search from every edge's origin and fails the test if
+// it does not return within searchDeadline. A search that never returns leaks
+// its goroutine, but the test fails instead of hanging the suite.
+func searchEveryOrigin(t *testing.T, g *transit.TransitGraph) (map[string]int, map[string]transit.Reached) {
+	t.Helper()
+	access := map[string]int{}
+	for _, sg := range g.Services {
+		for _, e := range sg.Edges {
+			if _, ok := access[e.FromSlug]; !ok {
+				access[e.FromSlug] = len(access) * 60
+			}
+		}
+	}
+	done := make(chan map[string]transit.Reached, 1)
+	go func() { done <- transit.CompiledGraph{Graph: g}.Search(access) }()
+	select {
+	case reached := <-done:
+		return access, reached
+	case <-time.After(searchDeadline):
+		t.Fatalf("Search from %v did not return within %s", access, searchDeadline)
+		return nil, nil
+	}
+}
+
+func TestDecodedGraphSearchTerminatesOnANegativeCycle(t *testing.T) {
+	msg, err := Decode(negativeCycleMessage(t))
+	if err == nil {
+		searchEveryOrigin(t, msg.Graph)
+		t.Fatal("Decode accepted a graph with a negative cycle, want ErrMalformedMessage")
+	}
+	if !errors.Is(err, ErrMalformedMessage) {
+		t.Errorf("Decode() error = %v, want %v", err, ErrMalformedMessage)
+	}
+}
+
+func FuzzDecode(f *testing.F) {
+	f.Add(goldenBytes(f))
+	f.Add(negativeCycleMessage(f))
+	f.Fuzz(func(t *testing.T, body []byte) {
+		msg, err := Decode(body)
+		if err != nil {
+			if !errors.Is(err, ErrMalformedMessage) && !errors.Is(err, ErrUnsupportedSchema) {
+				t.Fatalf("Decode() error = %v, want a routing sentinel", err)
+			}
+			return
+		}
+		access, reached := searchEveryOrigin(t, msg.Graph)
+		for slug, r := range reached {
+			if r.TotalSecs < access[r.SourceSlug] {
+				t.Errorf("%q reached at %d s from %q, before its %d s access leg ends",
+					slug, r.TotalSecs, r.SourceSlug, access[r.SourceSlug])
+			}
+		}
+	})
 }
