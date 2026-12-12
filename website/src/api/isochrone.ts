@@ -1,5 +1,5 @@
 import { enqueueIsochrone, type IsochroneProgressListener } from './routingJobs'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 import type { Narrow, Schemas } from './spec'
 
 export type IsochroneRequest = Narrow<Schemas['IsochroneRequest'], { lat: number; lng: number }>

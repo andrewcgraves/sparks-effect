@@ -1,6 +1,6 @@
 import { apiRequest } from './authoring/client'
 import { enqueueIsochrone, type IsochroneProgressListener } from './routingJobs'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 import type { AuthoredIsochroneRequest, Route, TransitGraph } from './authoring/types'
 import type { Schemas } from './spec'
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import ScenarioPreviewPanel from './ScenarioPreviewPanel.vue'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import type { Station } from '../api/scenarios'
 import type { NearMiss } from '../api/authoring/types'
 

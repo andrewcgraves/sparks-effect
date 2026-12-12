@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchIsochrone, type IsochroneRequest } from './isochrone'
 import { ApiError } from './authoring/client'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 
 const validRequest: IsochroneRequest = {
   lat: 37.3382,

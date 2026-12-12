@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map } from 'maplibre-gl'
 import type { FeatureCollection, LineString } from 'geojson'
 import type { MapModule } from './mapLifecycle'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import { readThemeToken } from '../themeTokens'
 import { addLayerInStack } from './layerStack'
 

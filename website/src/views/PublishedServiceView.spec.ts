@@ -6,7 +6,7 @@ import type { Router } from 'vue-router'
 import { testRouter, testRouterAt } from '../test/router'
 import { ApiError } from '../api/authoring/client'
 import type { ServicePublication } from '../api/publications'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 
 vi.mock('../api/routingStatus', () => ({ fetchRoutingStatus: vi.fn().mockResolvedValue('ok') }))
 

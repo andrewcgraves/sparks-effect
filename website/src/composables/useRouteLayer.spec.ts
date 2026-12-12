@@ -28,7 +28,7 @@ import {
   type TripProgressLines,
 } from './useRouteLayer'
 import type { Route, Station } from '../api/scenarios'
-import type { ChainResponse, TripProgress } from '../fixtures/isochrone'
+import type { ChainResponse, TripProgress } from '../api/chain'
 
 const route: Route = {
   id: 'r1',

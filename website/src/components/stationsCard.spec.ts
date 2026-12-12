@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Route, SegmentTime, Station } from '../api/scenarios'
-import type { ChainMetadata } from '../fixtures/isochrone'
+import type { ChainMetadata } from '../api/chain'
 import { buildTimeRemainingGraph } from './timeRemaining'
 import { hasReturnTimes, reachedCount, readPlot, stationLines, stationNames, stationRows } from './stationsCard'
 import type { StationLine } from './stationsCard'

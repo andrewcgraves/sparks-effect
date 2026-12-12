@@ -13,7 +13,7 @@ import {
   fetchServiceIsochrone,
 } from './services'
 import { ApiError } from './client'
-import type { ChainResponse } from '../../fixtures/isochrone'
+import type { ChainResponse } from '../chain'
 import type { Job, Service, ServiceInput } from './types'
 
 const stubInput: ServiceInput = {

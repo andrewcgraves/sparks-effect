@@ -42,4 +42,18 @@ export default defineConfig([
       'vue/multiline-html-element-content-newline': ['warn', { ignores: [...INLINE_ELEMENTS, ...INLINE_COMPONENTS] }],
     },
   },
+  // The How it works tour shows visitors a frozen plot, so the tour sample is
+  // the one fixture app code may import.
+  {
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/**/*.spec.ts', 'src/test/**', 'src/fixtures/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/fixtures/**', '!**/fixtures/tourSample'],
+          message: 'Fixtures are test data. Import API response types from src/api.',
+        }],
+      }],
+    },
+  },
 ])
