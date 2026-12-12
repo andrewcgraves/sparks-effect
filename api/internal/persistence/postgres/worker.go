@@ -21,9 +21,8 @@ func (r *Repo) MarkRoutingJobRunning(ctx context.Context, id string) error {
 	return r.execRoutingJob(ctx, "MarkRoutingJobRunning", id,
 		`UPDATE routing_jobs
 		    SET status = $2, updated_at = now()
-		  WHERE id = $1
-		    AND status NOT IN ($3, $4)`,
-		id, transit.JobStatusRunning, transit.JobStatusSucceeded, transit.JobStatusFailed)
+		  WHERE id = $1 AND status = ANY($3)`,
+		id, transit.JobStatusRunning, statusesThatMayBecome(transit.JobStatusRunning))
 }
 
 func (r *Repo) SucceedRoutingJob(ctx context.Context, id string, done handler.JobSucceededBody) error {
@@ -31,9 +30,10 @@ func (r *Repo) SucceedRoutingJob(ctx context.Context, id string, done handler.Jo
 		`UPDATE routing_jobs
 		    SET status = $2, result = $3, error = '', updated_at = now(),
 		        tileset_at = $4, reusable_until = $5
-		  WHERE id = $1`,
+		  WHERE id = $1 AND status = ANY($6)`,
 		id, transit.JobStatusSucceeded, []byte(done.Result),
-		nullTime(done.TilesetAt), nullTime(done.ReusableUntil))
+		nullTime(done.TilesetAt), nullTime(done.ReusableUntil),
+		statusesThatMayBecome(transit.JobStatusSucceeded))
 }
 
 func nullTime(t time.Time) *time.Time {
@@ -63,6 +63,8 @@ func (r *Repo) RoutingQueueSnapshot(ctx context.Context, within time.Duration) (
 	return q, nil
 }
 
+// A job that exists but is already terminal is refused as not found too: the
+// worker discards a message on 404, which is right for a job the API failed.
 func (r *Repo) execRoutingJob(ctx context.Context, op, id, sql string, args ...any) error {
 	tag, err := r.pool.Exec(ctx, sql, args...)
 	if err != nil {

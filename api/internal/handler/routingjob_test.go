@@ -293,6 +293,23 @@ func TestRoutingJobStatus_staleJobLeftUnchangedWhenTheFailWriteFails(t *testing.
 	}
 }
 
+func TestRoutingJobStatus_staleJobTheWorkerFinishedFirstAnswersWithItsResult(t *testing.T) {
+	result := json.RawMessage(`{"type":"FeatureCollection","features":[]}`)
+	stale := transit.RoutingJob{
+		ID: "job-raced", Status: transit.JobStatusRunning,
+		CreatedAt: time.Now().Add(-2 * handler.RoutingJobStaleAfter),
+	}
+	succeeded := stale
+	succeeded.Status, succeeded.Result = transit.JobStatusSucceeded, result
+	store := &fakeRoutingStore{finishedFirst: &succeeded}
+	store.put(stale)
+
+	got := decodeRoutingJob(t, pollAs(t, store, "job-raced", account.User{}))
+	if got.Status != transit.JobStatusSucceeded || got.Error != "" {
+		t.Errorf("poll = %s/%q, want the succeeded job the worker wrote", got.Status, got.Error)
+	}
+}
+
 // --- the queue position (SPA-437) ---
 
 func pollFields(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {

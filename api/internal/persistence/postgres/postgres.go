@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
@@ -809,6 +810,28 @@ func (r *Repo) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 
 // --- Jobs ---
 
+// The job status machine, shared by compile and routing jobs (CONTEXT.md, Job
+// status). Every UPDATE that writes a status is guarded in SQL by
+// statusesThatMayBecome, so a terminal job keeps its status, result and error
+// whichever writer reaches it last.
+var jobTransitions = map[string][]string{
+	transit.JobStatusQueued:    {transit.JobStatusRunning, transit.JobStatusSucceeded, transit.JobStatusFailed},
+	transit.JobStatusRunning:   {transit.JobStatusRunning, transit.JobStatusSucceeded, transit.JobStatusFailed},
+	transit.JobStatusSucceeded: nil,
+	transit.JobStatusFailed:    nil,
+}
+
+func statusesThatMayBecome(to string) []string {
+	var from []string
+	for status, next := range jobTransitions {
+		if slices.Contains(next, to) {
+			from = append(from, status)
+		}
+	}
+	slices.Sort(from)
+	return from
+}
+
 func (r *Repo) CreateJob(ctx context.Context, j transit.Job) error {
 	_, err := r.pool.Exec(ctx,
 		`INSERT INTO jobs (id, kind, status, scenario_id, user_scenario_id, user_service_id, owner_id, error)
@@ -829,26 +852,29 @@ func (r *Repo) GetJobByID(ctx context.Context, id string) (transit.Job, bool, er
 
 func (r *Repo) UpdateJobStatus(ctx context.Context, id, status, errMsg string) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE jobs SET status = $2, error = $3, updated_at = now() WHERE id = $1`,
-		id, status, errMsg)
+		`UPDATE jobs SET status = $2, error = $3, updated_at = now()
+		 WHERE id = $1 AND status = ANY($4)`,
+		id, status, errMsg, statusesThatMayBecome(status))
 	if err != nil {
 		return wrap("UpdateJobStatus", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("postgres: UpdateJobStatus: job %q not found", id)
+		return fmt.Errorf("postgres: UpdateJobStatus: job %q not found or already finished", id)
 	}
 	return nil
 }
 
 func (r *Repo) CompleteJob(ctx context.Context, id string, result transit.TransitGraph, compiledServiceIDs []string) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE jobs SET status = $2, error = '', result = $3, compiled_service_ids = $4, updated_at = now() WHERE id = $1`,
-		id, transit.JobStatusSucceeded, result, compiledServiceIDs)
+		`UPDATE jobs SET status = $2, error = '', result = $3, compiled_service_ids = $4, updated_at = now()
+		 WHERE id = $1 AND status = ANY($5)`,
+		id, transit.JobStatusSucceeded, result, compiledServiceIDs,
+		statusesThatMayBecome(transit.JobStatusSucceeded))
 	if err != nil {
 		return wrap("CompleteJob", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("postgres: CompleteJob: job %q not found", id)
+		return fmt.Errorf("postgres: CompleteJob: job %q not found or already finished", id)
 	}
 	return nil
 }
@@ -865,7 +891,7 @@ func (r *Repo) FailInterruptedJobs(ctx context.Context) (int64, error) {
 		`UPDATE jobs SET status = $1, error = $2, updated_at = now()
 		 WHERE status = ANY($3)`,
 		transit.JobStatusFailed, interruptedByRestart,
-		[]string{transit.JobStatusQueued, transit.JobStatusRunning})
+		statusesThatMayBecome(transit.JobStatusFailed))
 	if err != nil {
 		return 0, wrap("FailInterruptedJobs", err)
 	}
@@ -879,7 +905,7 @@ func (r *Repo) FailInterruptedJob(ctx context.Context, id, errMsg string) (bool,
 		`UPDATE jobs SET status = $2, error = $3, updated_at = now()
 		 WHERE id = $1 AND status = ANY($4)`,
 		id, transit.JobStatusFailed, errMsg,
-		[]string{transit.JobStatusQueued, transit.JobStatusRunning})
+		statusesThatMayBecome(transit.JobStatusFailed))
 	if err != nil {
 		return false, wrap("FailInterruptedJob", err)
 	}
@@ -1031,8 +1057,9 @@ func (r *Repo) countInFlightRoutingJobs(ctx context.Context, op string, within t
 
 func (r *Repo) FailRoutingJob(ctx context.Context, id, errMsg string) error {
 	return r.execRoutingJob(ctx, "FailRoutingJob", id,
-		`UPDATE routing_jobs SET status = $2, error = $3, updated_at = now() WHERE id = $1`,
-		id, transit.JobStatusFailed, errMsg)
+		`UPDATE routing_jobs SET status = $2, error = $3, updated_at = now()
+		 WHERE id = $1 AND status = ANY($4)`,
+		id, transit.JobStatusFailed, errMsg, statusesThatMayBecome(transit.JobStatusFailed))
 }
 
 func wrap(op string, err error) error {

@@ -2,9 +2,11 @@ package handler_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
+	"github.com/andrewcgraves/sparks-effect-api/internal/handler"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
 )
 
@@ -14,6 +16,10 @@ type fakeRoutingStore struct {
 	createErr   error
 	failErr     error
 	lookupErr   error
+
+	// A write that lands between the poll's read and its fail write, as the
+	// worker's succeeded does when it races the stale sweep.
+	finishedFirst *transit.RoutingJob
 
 	// What FindReusableRoutingJob answers. The rules that decide it are the
 	// postgres repo's and tested there; this only records what it was asked.
@@ -86,9 +92,15 @@ func (f *fakeRoutingStore) FailRoutingJob(_ context.Context, id, errMsg string) 
 	if f.failErr != nil {
 		return f.failErr
 	}
+	if f.finishedFirst != nil {
+		f.routingJobs[id] = *f.finishedFirst
+	}
 	j, ok := f.routingJobs[id]
 	if !ok {
 		return nil
+	}
+	if j.Status == transit.JobStatusSucceeded || j.Status == transit.JobStatusFailed {
+		return fmt.Errorf("%w: %s", handler.ErrJobNotFound, id)
 	}
 	j.Status = transit.JobStatusFailed
 	j.Error = errMsg
