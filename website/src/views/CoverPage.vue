@@ -39,14 +39,14 @@ fetchCoverIndex()
         starting point. The colored-in area is your travel zone: everywhere you can get in the time
         you have, whether you walk, bike, drive or ride local transit to the station.
       </p>
-      <router-link
+      <RouterLink
         to="/how-it-works"
         :class="ACTION_LINK_CLASS"
         class="mt-4 inline-block"
         data-testid="cover-how-it-works"
       >
         How it works →
-      </router-link>
+      </RouterLink>
 
       <section class="mt-12">
         <h2 class="font-display text-h2 text-ink-true">
@@ -93,7 +93,7 @@ fetchCoverIndex()
               v-for="card in cards"
               :key="`${card.kind}:${card.slug}`"
             >
-              <router-link
+              <RouterLink
                 :to="card.to"
                 :class="LIST_CARD_LINK_CLASS"
                 :data-testid="`${card.kind}-link`"
@@ -103,7 +103,7 @@ fetchCoverIndex()
                   v-if="card.caption"
                   class="t-meta text-ink-muted"
                 >{{ card.caption }}</span>
-              </router-link>
+              </RouterLink>
             </li>
           </ul>
         </template>

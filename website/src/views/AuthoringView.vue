@@ -127,13 +127,13 @@ const nothingYet = computed(() =>
         {{ LINE_DEFINITION }}
         A network combines lines so riders can change between them.
       </p>
-      <router-link
+      <RouterLink
         to="/authoring/services/new"
         :class="[PRIMARY_BUTTON_CLASS, 'mt-6 inline-block']"
         data-testid="first-service-link"
       >
         Create your first line
-      </router-link>
+      </RouterLink>
     </section>
 
     <div
@@ -145,13 +145,13 @@ const nothingYet = computed(() =>
           <h2 class="font-display text-h2 text-ink-true">
             My lines
           </h2>
-          <router-link
+          <RouterLink
             to="/authoring/services/new"
             :class="ACTION_LINK_CLASS"
             data-testid="new-service-link"
           >
             + New line
-          </router-link>
+          </RouterLink>
         </div>
         <ListSkeleton
           v-if="servicesLoading"
@@ -182,7 +182,7 @@ const nothingYet = computed(() =>
             v-for="service in services"
             :key="service.id"
           >
-            <router-link
+            <RouterLink
               :to="`/authoring/services/${service.slug}`"
               :class="LIST_CARD_LINK_CLASS"
               data-testid="service-link"
@@ -195,7 +195,7 @@ const nothingYet = computed(() =>
                 class="self-start"
                 data-testid="handover-pending"
               >Transfer pending</Tag>
-            </router-link>
+            </RouterLink>
           </li>
         </ul>
       </section>
@@ -205,13 +205,13 @@ const nothingYet = computed(() =>
           <h2 class="font-display text-h2 text-ink-true">
             My networks
           </h2>
-          <router-link
+          <RouterLink
             to="/authoring/scenarios/new"
             :class="ACTION_LINK_CLASS"
             data-testid="new-scenario-link"
           >
             + New network
-          </router-link>
+          </RouterLink>
         </div>
         <ListSkeleton
           v-if="scenariosLoading"
@@ -244,14 +244,14 @@ const nothingYet = computed(() =>
           >
             A network combines lines so riders can change between them.
           </p>
-          <router-link
+          <RouterLink
             v-if="hasLines"
             to="/authoring/scenarios/new"
             :class="PRIMARY_BUTTON_CLASS"
             data-testid="first-scenario-link"
           >
             Create a network
-          </router-link>
+          </RouterLink>
         </div>
         <ul
           v-else
@@ -261,14 +261,14 @@ const nothingYet = computed(() =>
             v-for="scenario in scenarios"
             :key="scenario.id"
           >
-            <router-link
+            <RouterLink
               :to="`/authoring/scenarios/${scenario.slug}`"
               :class="LIST_CARD_LINK_CLASS"
               data-testid="scenario-link"
             >
               {{ scenario.name }}
               <span class="t-meta text-ink-muted">{{ scenario.slug }}</span>
-            </router-link>
+            </RouterLink>
           </li>
         </ul>
       </section>

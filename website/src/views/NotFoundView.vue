@@ -11,13 +11,13 @@ import PageHeader from '../components/PageHeader.vue'
     </p>
     <!-- Home is where the lines and networks are listed until an Explore page
          exists (SPA-202); then this gains a link there. -->
-    <router-link
+    <RouterLink
       to="/"
       :class="ACTION_LINK_CLASS"
       class="mt-8 inline-block"
       data-testid="not-found-home"
     >
       ← Home: browse the lines and networks
-    </router-link>
+    </RouterLink>
   </main>
 </template>

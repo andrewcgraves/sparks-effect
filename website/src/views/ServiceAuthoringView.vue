@@ -474,13 +474,13 @@ watch(createdSlug, (created) => {
       >
         This line now belongs to someone else. Your unsaved changes can't be saved.
       </p>
-      <router-link
+      <RouterLink
         to="/authoring"
         :class="ACTION_LINK_CLASS"
         data-testid="back-to-authoring"
       >
         Back to My authoring
-      </router-link>
+      </RouterLink>
     </div>
     <p
       v-else-if="editNotFound"
@@ -1014,13 +1014,13 @@ watch(createdSlug, (created) => {
                 <StatusDot tone="error" />
                 Saved, but compiling failed: {{ compileError }}
               </p>
-              <router-link
+              <RouterLink
                 :to="servicePath"
                 :class="ACTION_LINK_CLASS"
                 data-testid="view-service"
               >
                 View line
-              </router-link>
+              </RouterLink>
             </div>
             <p
               v-else

@@ -128,13 +128,13 @@ watch(service, (loaded) => {
         :slug="service.slug"
       >
         <template #actions>
-          <router-link
+          <RouterLink
             :to="`/authoring/services/${service.slug}/edit`"
             :class="ACTION_LINK_CLASS"
             data-testid="edit-service"
           >
             Edit
-          </router-link>
+          </RouterLink>
           <button
             v-if="!pendingHandover"
             type="button"
