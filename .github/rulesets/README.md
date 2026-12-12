@@ -12,8 +12,7 @@ resolved), and the `ci-ok` check must pass. `ci-ok` is the aggregate job in
 Let `ci-ok` run once on `main` before importing, so GitHub knows the check.
 
 Merge commits and squash are both allowed, and linear history is off, because
-`scripts/import-from-old-repo.sh` brings the old repositories' history in as
-merge commits.
+the old repositories' history was brought in as merge commits.
 
 GitHub does not let you approve your own pull request, so
 `required_approving_review_count` is `0` while there is one maintainer. Set it
