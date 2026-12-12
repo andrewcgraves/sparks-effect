@@ -1,6 +1,6 @@
 module github.com/andrewcgraves/sparks-effect-api
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/andrewcgraves/sparks-effect-contract v0.0.0
