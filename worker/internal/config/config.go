@@ -189,11 +189,10 @@ func isServiceLinkEnv(key string) bool {
 	if strings.HasSuffix(key, "_SERVICE_HOST") || strings.HasSuffix(key, "_SERVICE_PORT") {
 		return true
 	}
-	idx := strings.Index(key, "_PORT")
-	if idx < 0 {
+	_, rest, ok := strings.Cut(key, "_PORT")
+	if !ok {
 		return false
 	}
-	rest := key[idx+len("_PORT"):]
 	return rest == "" || strings.HasPrefix(rest, "_")
 }
 

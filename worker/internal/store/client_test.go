@@ -587,8 +587,7 @@ func TestHeartbeatReportsAFailedBeatAndKeepsGoing(t *testing.T) {
 		t.Fatalf("Connect: %v", err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	failures := make(chan error, 16)
 	go func() {
 		_ = client.Heartbeat(ctx, 5*time.Millisecond, func(err error) {

@@ -7,6 +7,45 @@ linters:
     - staticcheck
     - unused
     - errcheck
+    - depguard
+    - errorlint
+    - exhaustive
+    - modernize
+  settings:
+    depguard:
+      rules:
+        no-database:
+          deny:
+            - pkg: database/sql
+              desc: the worker holds no database connection; job writes go through the API
+            - pkg: github.com/jackc/pgx
+              desc: the worker holds no database connection; job writes go through the API
+            - pkg: github.com/lib/pq
+              desc: the worker holds no database connection; job writes go through the API
+            - pkg: github.com/pressly/goose
+              desc: the API's migration sequence owns the schema; the worker runs no migrations
+  exclusions:
+    rules:
+      # Switches over slog.Kind and reflect.Kind handle a few kinds and default the rest.
+      - path: internal/logger/plain\.go
+        linters: [exhaustive]
+      # A zero tileset_at goes on the wire today; omitzero would drop it.
+      # Changing it is a contract change on both sides.
+      - path: internal/store/store\.go
+        linters: [modernize]
+        text: "omitzero:"
+      # Files other PRs are rewriting. Drop these once they land.
+      - path: internal/routing/message\.go
+        linters: [errorlint]
+      - path: internal/worker/consumer\.go
+        linters: [modernize]
+        text: "(stringscut|mapsloop):"
+      - path: internal/worker/consumer_integration_test\.go
+        linters: [modernize]
+        text: "waitgroupgo:"
+      - path: internal/transit/graph_test\.go
+        linters: [modernize]
+        text: "rangeint:"
 
 formatters:
   enable:

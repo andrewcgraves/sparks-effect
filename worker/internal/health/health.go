@@ -108,7 +108,7 @@ func (m *Monitor) checkValhalla(ctx context.Context) error {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return fmt.Errorf("valhalla did not answer /status within %s", m.valhallaTimeout)
 	default:
-		return fmt.Errorf("valhalla /status failed: %v", err)
+		return fmt.Errorf("valhalla /status failed: %w", err)
 	}
 }
 

@@ -32,10 +32,7 @@ func tripProgress(nodes []transit.Node, reached map[string]transit.Reached, budg
 			continue
 		}
 
-		rideSecs := to.HopSecs - to.HopDwellS
-		if rideSecs < 0 {
-			rideSecs = 0
-		}
+		rideSecs := max(to.HopSecs-to.HopDwellS, 0)
 		fraction := 1.0
 		if rideSecs > 0 && avail < rideSecs {
 			fraction = float64(avail) / float64(rideSecs)

@@ -51,7 +51,7 @@ func ringAreaKm2(ring [][]float64) float64 {
 	}
 	var area float64
 	n := len(ring) - 1
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if len(ring[i]) < 2 || len(ring[i+1]) < 2 {
 			return 0
 		}
