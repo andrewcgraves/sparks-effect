@@ -13,8 +13,26 @@ vi.mock('./analytics/index', () => ({
   trackEmbedLoad: vi.fn(),
 }))
 
+// The pages read an API that has nothing yet: no curated scenarios, no published
+// services, and an account with no authored work and no handovers.
+const emptyApi: Record<string, unknown> = {
+  '/api/scenarios': [],
+  '/api/published-services?cursor=': { items: [], next_cursor: null },
+  '/api/user-scenarios': [],
+  '/api/services': [],
+  '/api/me/handovers': { incoming: [], outgoing: [] },
+}
+
+function answerEmpty(input: RequestInfo | URL): Promise<Response> {
+  const url = new URL(String(input))
+  const body = emptyApi[url.pathname + url.search]
+  if (body === undefined) return Promise.reject(new Error(`no answer for ${url}`))
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
 describe('App routing', () => {
   beforeEach(async () => {
+    vi.stubGlobal('fetch', answerEmpty)
     window.localStorage.clear()
     setActivePinia(createPinia())
     await router.push('/')

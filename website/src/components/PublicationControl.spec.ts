@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createRouter } from 'vue-router'
 import { ApiError } from '../api/authoring/client'
 import type { PublicationSnapshot, ServicePublication } from '../api/publications'
 
@@ -14,6 +14,7 @@ import PublicationControl from './PublicationControl.vue'
 import { fetchServicePublication, publishService, unpublishService } from '../api/publications'
 import { PUBLISH_COMPILE_FAILED } from '../composables/usePublication'
 import { mountSharedHosts } from '../test/sharedHosts'
+import { historyAt } from '../test/router'
 
 const Stub = { template: '<div>stub</div>' }
 
@@ -27,8 +28,11 @@ function snapshot(publishedAt = PUBLISHED_AT): PublicationSnapshot {
 
 function mountControl(props: { updatedAt?: string, compiling?: boolean, recompile?: (slug: string) => Promise<boolean> } = {}) {
   const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/services/:slug', name: 'published-service', component: Stub }],
+    history: historyAt('/authoring/services/northbound-express'),
+    routes: [
+      { path: '/authoring/services/:slug', name: 'service-detail', component: Stub },
+      { path: '/services/:slug', name: 'published-service', component: Stub },
+    ],
   })
   return mount(PublicationControl, {
     props: {
@@ -277,8 +281,11 @@ describe('PublicationControl', () => {
   describe('focus', () => {
     function mountAttached() {
       const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: '/services/:slug', name: 'published-service', component: Stub }],
+        history: historyAt('/authoring/services/northbound-express'),
+        routes: [
+          { path: '/authoring/services/:slug', name: 'service-detail', component: Stub },
+          { path: '/services/:slug', name: 'published-service', component: Stub },
+        ],
       })
       return mount(PublicationControl, {
         props: { slug: 'northbound-express', updatedAt: BEFORE, compiling: false, recompile: vi.fn().mockResolvedValue(true) },
