@@ -56,19 +56,27 @@ func Decode(body []byte) (Message, error) {
 	return msg, nil
 }
 
-// The search is Dijkstra, which never finishes on a negative cycle, so a
-// negative duration must not get past decode.
+// The search is Dijkstra: a negative duration can make a cycle it relaxes
+// forever, and a huge one overflows the running total into a negative. A week
+// is far past any hop or boarding wait and far below overflow.
+const maxDurationSecs = 7 * 24 * 60 * 60
+
 func checkDurations(g *transit.TransitGraph) error {
 	for _, sg := range g.Services {
-		if sg.WaitSecs < 0 {
-			return fmt.Errorf("%w: service %q has negative wait_secs %d", ErrMalformedMessage, sg.ServiceID, sg.WaitSecs)
+		if !validDuration(sg.WaitSecs) {
+			return fmt.Errorf("%w: service %q wait_secs %d outside [0, %d]",
+				ErrMalformedMessage, sg.ServiceID, sg.WaitSecs, maxDurationSecs)
 		}
 		for _, e := range sg.Edges {
-			if e.Seconds < 0 || e.DwellS < 0 {
-				return fmt.Errorf("%w: service %q edge %s→%s has negative seconds %d or dwell_s %d",
-					ErrMalformedMessage, sg.ServiceID, e.FromSlug, e.ToSlug, e.Seconds, e.DwellS)
+			if !validDuration(e.Seconds) || !validDuration(e.DwellS) {
+				return fmt.Errorf("%w: service %q edge %s→%s seconds %d or dwell_s %d outside [0, %d]",
+					ErrMalformedMessage, sg.ServiceID, e.FromSlug, e.ToSlug, e.Seconds, e.DwellS, maxDurationSecs)
 			}
 		}
 	}
 	return nil
+}
+
+func validDuration(secs int) bool {
+	return secs >= 0 && secs <= maxDurationSecs
 }

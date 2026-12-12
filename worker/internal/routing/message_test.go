@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -237,6 +238,16 @@ func TestDecodeRejectsUnusableMessages(t *testing.T) {
 			mutis: func(m map[string]any) { goldenService(m)["wait_secs"] = -1 },
 			want:  ErrMalformedMessage,
 		},
+		{
+			name:  "edge seconds that overflow the search",
+			mutis: func(m map[string]any) { goldenEdge(m)["seconds"] = math.MaxInt },
+			want:  ErrMalformedMessage,
+		},
+		{
+			name:  "wait that overflows the search",
+			mutis: func(m map[string]any) { goldenService(m)["wait_secs"] = math.MaxInt },
+			want:  ErrMalformedMessage,
+		},
 	}
 
 	for _, tc := range tests {
@@ -272,18 +283,19 @@ func goldenEdge(m map[string]any) map[string]any {
 	return goldenService(m)["edges"].([]any)[0].(map[string]any)
 }
 
-// a→b 60, b→c −120, c→b 30: the b→c→b cycle costs −90 s, so Dijkstra
-// relaxes it forever.
-func negativeCycleMessage(t testing.TB) []byte {
+// The golden message routed over a→b, b→c and c→b, so a negative bc+cb makes
+// a cycle Dijkstra relaxes forever.
+func graphMessage(t testing.TB, ab, bc, cb, dwell, wait int) []byte {
 	t.Helper()
 	var m map[string]any
 	if err := json.Unmarshal(goldenBytes(t), &m); err != nil {
 		t.Fatalf("unmarshalling golden fixture: %v", err)
 	}
+	goldenService(m)["wait_secs"] = wait
 	goldenService(m)["edges"] = []any{
-		map[string]any{"from_slug": "a", "to_slug": "b", "seconds": 60},
-		map[string]any{"from_slug": "b", "to_slug": "c", "seconds": -120},
-		map[string]any{"from_slug": "c", "to_slug": "b", "seconds": 30},
+		map[string]any{"from_slug": "a", "to_slug": "b", "seconds": ab, "dwell_s": dwell},
+		map[string]any{"from_slug": "b", "to_slug": "c", "seconds": bc},
+		map[string]any{"from_slug": "c", "to_slug": "b", "seconds": cb},
 	}
 	body, err := json.Marshal(m)
 	if err != nil {
@@ -294,9 +306,8 @@ func negativeCycleMessage(t testing.TB) []byte {
 
 const searchDeadline = 5 * time.Second
 
-// searchEveryOrigin runs Search from every edge's origin and fails the test if
-// it does not return within searchDeadline. A search that never returns leaks
-// its goroutine, but the test fails instead of hanging the suite.
+// A search that never returns leaks its goroutine, but the test fails instead
+// of hanging the suite.
 func searchEveryOrigin(t *testing.T, g *transit.TransitGraph) (map[string]int, map[string]transit.Reached) {
 	t.Helper()
 	access := map[string]int{}
@@ -318,25 +329,19 @@ func searchEveryOrigin(t *testing.T, g *transit.TransitGraph) (map[string]int, m
 	}
 }
 
-func TestDecodedGraphSearchTerminatesOnANegativeCycle(t *testing.T) {
-	msg, err := Decode(negativeCycleMessage(t))
-	if err == nil {
-		searchEveryOrigin(t, msg.Graph)
-		t.Fatal("Decode accepted a graph with a negative cycle, want ErrMalformedMessage")
-	}
-	if !errors.Is(err, ErrMalformedMessage) {
-		t.Errorf("Decode() error = %v, want %v", err, ErrMalformedMessage)
-	}
-}
-
+// Whatever Decode accepts, Search must finish on, and nothing is reached
+// before its access leg ends. The second seed is a negative cycle; the last
+// overflows the running total.
 func FuzzDecode(f *testing.F) {
-	f.Add(goldenBytes(f))
-	f.Add(negativeCycleMessage(f))
-	f.Fuzz(func(t *testing.T, body []byte) {
-		msg, err := Decode(body)
+	f.Add(1800, 600, 600, 45, 300)
+	f.Add(60, -120, 30, 0, 0)
+	f.Add(0, 0, 0, 0, 0)
+	f.Add(math.MaxInt, 0, 0, 0, 1)
+	f.Fuzz(func(t *testing.T, ab, bc, cb, dwell, wait int) {
+		msg, err := Decode(graphMessage(t, ab, bc, cb, dwell, wait))
 		if err != nil {
-			if !errors.Is(err, ErrMalformedMessage) && !errors.Is(err, ErrUnsupportedSchema) {
-				t.Fatalf("Decode() error = %v, want a routing sentinel", err)
+			if !errors.Is(err, ErrMalformedMessage) {
+				t.Fatalf("Decode() error = %v, want %v", err, ErrMalformedMessage)
 			}
 			return
 		}
