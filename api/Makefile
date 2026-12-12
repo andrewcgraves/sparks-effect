@@ -2,6 +2,11 @@ BINARY_NAME := sparks-effect-api
 BUILD_DIR := ./bin
 CMD_DIR := ./cmd/api
 
+# Every go command here runs the Go that go.mod names, as CI does, whatever Go
+# is on PATH: golangci-lint cannot read the export data of a newer Go. Read with
+# awk so that check-contract still never runs go.
+export GOTOOLCHAIN ?= go$(shell awk '$$1 == "go" {print $$2; exit}' go.mod)
+
 GOLANGCI_LINT_VERSION := v2.12.2
 # Recursive so `make check-contract` does not invoke `go` (and, on a
 # runner without the module's toolchain, download it) just to expand
@@ -42,7 +47,7 @@ TEST_MQ_PORT     := 5672
 TEST_AMQP_URL    := amqp://guest:guest@localhost:$(TEST_MQ_PORT)/
 
 .PHONY: all deps build run test test-race test-integration itest \
-	db-up db-wait db-down mq-up mq-wait mq-down vet lint vulncheck tidy clean \
+	db-up db-wait db-down mq-up mq-wait mq-down vet lint golangci-lint vulncheck tidy clean \
 	dev-workflow check-contract lint-migrations test-lint-migrations \
 	generate generate-check openapi-lint
 
@@ -208,7 +213,7 @@ vet: deps
 	go vet ./...
 	go vet -C contract ./...
 
-lint: $(GOLANGCI_LINT)
+lint: golangci-lint
 	$(GOLANGCI_LINT) run ./...
 	cd contract && $(GOLANGCI_LINT) run ./...
 
@@ -225,17 +230,18 @@ lint-migrations:
 test-lint-migrations:
 	scripts/lint-migrations.sh --self-test
 
-$(GOLANGCI_LINT):
-	GOBIN=$(GOBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+# golangci-lint installs the linter unless GOBIN already holds
+# $(GOLANGCI_LINT_VERSION), so a bump here reaches every checkout.
+golangci-lint:
+	@[ "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" = "$(GOLANGCI_LINT_VERSION:v%=%)" ] || \
+		GOBIN=$(GOBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
 # vulncheck fails on a known vulnerability that this code actually calls, in
 # either module. Not part of `dev-workflow`: it needs the network
 # (vuln.go.dev). CI runs it in the check job.
 #
-# Standard-library findings are reported against the `go` on PATH, not the
-# version in go.mod, so a local run on an older toolchain can fail where CI,
-# on GO_VERSION, passes. GOTOOLCHAIN=go<patch> make
-# vulncheck reproduces CI's answer.
+# Standard-library findings are reported against the Go that GOTOOLCHAIN
+# names: go.mod's version, as in CI, unless the environment sets GOTOOLCHAIN.
 vulncheck: $(GOVULNCHECK)
 	$(GOVULNCHECK) ./...
 	cd contract && $(GOVULNCHECK) ./...
