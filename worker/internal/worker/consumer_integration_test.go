@@ -431,6 +431,60 @@ func TestEndToEnd_hungHandlerFailsTheLivenessProbeAndItsMessageIsRedelivered(t *
 	})
 }
 
+func TestEndToEnd_messageThatHangsEveryWorkerIsDeadLettered(t *testing.T) {
+	const maxRetries = 1
+
+	h := newHarness(t, nil)
+	h.api.SeedRoutingJob(goldenJobID)
+
+	blocked := make(chan struct{})
+	defer close(blocked)
+	var routed atomic.Int32
+	entered := make(chan struct{}, 1)
+	h.client = &valhalla.StubClient{
+		IsochroneFn: func(valhalla.IsochroneRequest) (*valhalla.IsochroneResponse, error) {
+			routed.Add(1)
+			select {
+			case entered <- struct{}{}:
+			default:
+			}
+			<-blocked
+			return nil, valhalla.ErrUpstream
+		},
+	}
+
+	testsupport.Publish(t, h.ch, testQueue, goldenMessage(t))
+	for i := range maxRetries + 1 {
+		_, kill := h.run(t, maxRetries)
+		select {
+		case <-entered:
+		case <-time.After(15 * time.Second):
+			kill()
+			t.Fatalf("worker %d never started a routing call", i+1)
+		}
+		kill()
+		testsupport.WaitFor(t, 15*time.Second, "the unacked message to be redelivered to the queue", func() bool {
+			return testsupport.QueueDepth(t, h.ch, testQueue) == 1
+		})
+	}
+	calls := routed.Load()
+
+	// kill, not stop: a worker that wrongly routes the message again blocks
+	// until the test returns, and stop would wait for it.
+	_, kill := h.run(t, maxRetries)
+	defer kill()
+
+	testsupport.WaitFor(t, 15*time.Second, "the message to reach the dead-letter queue", func() bool {
+		return testsupport.QueueDepth(t, h.ch, testDeadLetter) == 1
+	})
+	if got := testsupport.QueueDepth(t, h.ch, testQueue); got != 0 {
+		t.Errorf("live queue depth = %d, want 0", got)
+	}
+	if got := routed.Load(); got != calls {
+		t.Errorf("the last worker made %d routing calls, want 0: it should dead-letter the message unrun", got-calls)
+	}
+}
+
 func TestEndToEnd_messageForAMissingJobIsDiscarded(t *testing.T) {
 	h := newHarness(t, valhalla.NewSyntheticClient())
 
