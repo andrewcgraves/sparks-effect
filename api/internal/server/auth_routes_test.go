@@ -5,9 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
@@ -321,66 +324,61 @@ func request(t *testing.T, h http.Handler, method, path, token string, body ...s
 	return rec
 }
 
-func TestProtectedRoutesRejectAnonymousCallers(t *testing.T) {
+// The spec's security is the route table's auth contract. Every operation
+// states it, so a new route cannot inherit one by accident, and each caller a
+// declaration turns away must get 401: an anonymous one unless an alternative
+// is {} or the list is empty, a user session unless one alternative is session
+// alone, the worker token unless one is worker alone. A public or optional
+// operation must not answer an anonymous caller 401.
+func TestSpecSecurityIsEnforced(t *testing.T) {
+	doc, _ := loadSpec(t)
 	h := newTestServer(t, newStubDeps())
-
-	protected := []struct{ method, path string }{
-		{http.MethodGet, "/api/auth/me"},
-		{http.MethodPost, "/api/auth/logout"},
-		{http.MethodPatch, "/api/auth/me"},
-		{http.MethodPost, "/api/auth/password"},
-		{http.MethodPost, "/api/auth/sessions/revoke-all"},
-		{http.MethodGet, "/api/me/scenarios"},
-		{http.MethodGet, "/api/me/services"},
-		{http.MethodPost, "/api/admin/users"},
-		{http.MethodGet, "/api/admin/users"},
-		{http.MethodPatch, "/api/admin/users/some-id"},
-		{http.MethodPost, "/api/admin/invites"},
-		{http.MethodPost, "/api/admin/users/some-id/reset-link"},
-		{http.MethodPost, "/api/admin/routes"},
-		{http.MethodPost, "/api/admin/retention"},
-		{http.MethodPut, "/api/admin/services/some-slug/owner"},
-		{http.MethodPost, "/api/scenarios/ca-hsr/compile"},
-		{http.MethodGet, "/api/jobs/some-id"},
-		// The authored draft surface. GET .../publication and POST
-		// .../publication/isochrone are the public routes under /api/services;
-		// everything else here stays behind the gate.
-		{http.MethodPost, "/api/services"},
-		{http.MethodGet, "/api/services"},
-		{http.MethodGet, "/api/services/some-slug"},
-		{http.MethodPut, "/api/services/some-slug"},
-		{http.MethodDelete, "/api/services/some-slug"},
-		{http.MethodPost, "/api/services/some-slug/compile"},
-		{http.MethodGet, "/api/services/some-slug/graph"},
-		{http.MethodPost, "/api/services/some-slug/isochrone"},
-		{http.MethodPut, "/api/services/some-slug/publication"},
-		{http.MethodDelete, "/api/services/some-slug/publication"},
-		{http.MethodPost, "/api/services/some-slug/handovers"},
-		{http.MethodGet, "/api/me/handovers"},
-		{http.MethodPost, "/api/handovers/some-id/cancel"},
-		{http.MethodPost, "/api/handovers/some-id/decline"},
-		{http.MethodPost, "/api/handovers/some-id/accept"},
-		{http.MethodPost, "/api/user-scenarios"},
-		{http.MethodGet, "/api/user-scenarios"},
-		{http.MethodGet, "/api/user-scenarios/some-slug"},
-		{http.MethodPut, "/api/user-scenarios/some-slug"},
-		{http.MethodDelete, "/api/user-scenarios/some-slug"},
-		{http.MethodPost, "/api/user-scenarios/some-slug/compile"},
-		{http.MethodGet, "/api/user-scenarios/some-slug/graph"},
-		// Curating a prerendered isochrone is admin-only even though it hangs
-		// off the public /api/scenarios path, so an anonymous caller must be
-		// stopped at the gate rather than reaching the handler.
-		{http.MethodPost, "/api/scenarios/ca-hsr/prerendered-isochrones"},
+	callers := []struct{ scheme, token string }{
+		{"", ""},
+		{"session", userToken},
+		{"worker", workerToken},
 	}
 
-	for _, p := range protected {
-		t.Run(p.method+" "+p.path, func(t *testing.T) {
-			rec := request(t, h, p.method, p.path, "")
-			if rec.Code != http.StatusUnauthorized {
-				t.Errorf("status = %d, want 401 for an unauthenticated caller", rec.Code)
-			}
-		})
+	for path, item := range doc.Paths.Map() {
+		url := pathParam.ReplaceAllString(path, "x")
+		for method, op := range item.Operations() {
+			t.Run(method+" "+path, func(t *testing.T) {
+				if op.Security == nil {
+					t.Fatalf("declares no security in %s; give it session, worker or [] for public", specPath)
+				}
+				for _, c := range callers {
+					admitted := admits(*op.Security, c.scheme)
+					if admitted && c.scheme != "" {
+						continue
+					}
+					rec := request(t, h, method, url, c.token)
+					if !admitted && rec.Code != http.StatusUnauthorized {
+						t.Errorf("caller %q: status = %d, want 401", c.scheme, rec.Code)
+					}
+					if admitted && rec.Code == http.StatusUnauthorized {
+						t.Errorf("anonymous caller: status = 401, but the operation admits one")
+					}
+				}
+			})
+		}
 	}
+}
+
+var pathParam = regexp.MustCompile(`\{[^}]+\}`)
+
+func admits(security openapi3.SecurityRequirements, scheme string) bool {
+	if len(security) == 0 {
+		return true
+	}
+	for _, req := range security {
+		if len(req) == 0 {
+			return true
+		}
+		if _, ok := req[scheme]; ok && len(req) == 1 {
+			return true
+		}
+	}
+	return false
 }
 
 func TestAdminRoutesRejectNonAdmins(t *testing.T) {
@@ -674,7 +672,7 @@ func TestAuthRoutesReportUnavailableWithoutADatabase(t *testing.T) {
 	}
 }
 
-func TestWorkerRoutesRequireTheWorkerToken(t *testing.T) {
+func TestWorkerRoutesAdmitTheWorkerToken(t *testing.T) {
 	h := newTestServer(t, newStubDeps())
 
 	paths := []struct{ method, path, body string }{
@@ -687,19 +685,7 @@ func TestWorkerRoutesRequireTheWorkerToken(t *testing.T) {
 	}
 
 	for _, p := range paths {
-		t.Run("no token "+p.method+" "+p.path, func(t *testing.T) {
-			rec := request(t, h, p.method, p.path, "", p.body)
-			if rec.Code != http.StatusUnauthorized {
-				t.Errorf("status = %d, want 401 without a token", rec.Code)
-			}
-		})
-		t.Run("user token "+p.method+" "+p.path, func(t *testing.T) {
-			rec := request(t, h, p.method, p.path, userToken, p.body)
-			if rec.Code != http.StatusUnauthorized {
-				t.Errorf("status = %d, want 401 with a user session token", rec.Code)
-			}
-		})
-		t.Run("worker token "+p.method+" "+p.path, func(t *testing.T) {
+		t.Run(p.method+" "+p.path, func(t *testing.T) {
 			rec := request(t, h, p.method, p.path, workerToken, p.body)
 			if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden {
 				t.Errorf("status = %d, the worker token must be accepted", rec.Code)
