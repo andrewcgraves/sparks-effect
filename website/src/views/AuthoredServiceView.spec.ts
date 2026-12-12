@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createRouter, createMemoryHistory } from 'vue-router'
+import { createRouter } from 'vue-router'
 import type { Service, TransitGraph } from '../api/authoring/types'
 import { ApiError } from '../api/authoring/client'
 
@@ -54,6 +54,7 @@ import { fetchServicePublication, publishService, type ServicePublication } from
 import { PUBLISH_COMPILE_FAILED } from '../composables/usePublication'
 import { busyRegion, visibleText } from '../test/loading'
 import { hopCells } from '../test/stationTimes'
+import { historyAt } from '../test/router'
 
 const Stub = { template: '<div>stub</div>' }
 
@@ -93,7 +94,7 @@ const stubService: Service = {
 
 function mountView(slug = 'northbound-express') {
   const router = createRouter({
-    history: createMemoryHistory(),
+    history: historyAt(`/authoring/services/${slug}`),
     routes: [
       { path: '/authoring', name: 'authoring', component: Stub },
       { path: '/authoring/services/:slug', name: 'service-detail', component: AuthoredServiceView, props: true },
@@ -133,7 +134,7 @@ describe('AuthoredServiceView', () => {
   it('has no serious or critical accessibility violations once loaded', async () => {
     vi.mocked(fetchService).mockResolvedValue(stubService)
     const router = createRouter({
-      history: createMemoryHistory(),
+      history: historyAt('/authoring/services/northbound-express'),
       routes: [
         { path: '/authoring', name: 'authoring', component: Stub },
         { path: '/authoring/services/:slug', name: 'service-detail', component: AuthoredServiceView, props: true },

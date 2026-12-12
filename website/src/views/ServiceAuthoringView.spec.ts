@@ -20,6 +20,7 @@ vi.mock('../api/authoring/services', () => ({
 import ServiceAuthoringView from './ServiceAuthoringView.vue'
 import { seriousA11yViolations } from '../test/axe'
 import { breadcrumbTrail } from '../test/breadcrumbs'
+import { testRouter } from '../test/router'
 import { busyRegion, visibleText } from '../test/loading'
 import { listRoutes, fetchRoute, snapStops } from '../api/authoring/routes'
 import {
@@ -72,7 +73,7 @@ const stubService: Service = {
 
 function mountView(attachTo?: HTMLElement) {
   return mount(ServiceAuthoringView, {
-    global: { stubs: { MapView: true } },
+    global: { plugins: [testRouter()], stubs: { MapView: true } },
     attachTo,
   })
 }
@@ -276,7 +277,7 @@ describe('ServiceAuthoringView', () => {
     // Attached so a node still in the document reports isConnected.
     const wrapper = mount(ServiceAuthoringView, {
       attachTo: document.body,
-      global: { stubs: { MapView: true } },
+      global: { plugins: [testRouter()], stubs: { MapView: true } },
     })
     try {
       await flushPromises()
@@ -331,7 +332,7 @@ describe('ServiceAuthoringView', () => {
     ['the stop that took its place', 0, 'stop-actions-0'],
     ['the stop before it, when it was last', 1, 'stop-actions-0'],
   ])('moves focus to the menu of %s once a stop is removed', async (_, removed, focused) => {
-    const wrapper = mount(ServiceAuthoringView, { global: { stubs: { MapView: true } }, attachTo: document.body })
+    const wrapper = mountView(document.body)
     await flushPromises()
     await addStop(wrapper, 'A', 1, 1)
     await addStop(wrapper, 'B', 2, 2)
@@ -344,7 +345,7 @@ describe('ServiceAuthoringView', () => {
   })
 
   it('moves focus to the way to place a stop once the last stop is removed', async () => {
-    const wrapper = mount(ServiceAuthoringView, { global: { stubs: { MapView: true } }, attachTo: document.body })
+    const wrapper = mountView(document.body)
     await flushPromises()
     await addStop(wrapper, 'A', 1, 1)
 
@@ -356,7 +357,7 @@ describe('ServiceAuthoringView', () => {
   })
 
   it('returns focus to the stop\'s menu when removing it is backed out of', async () => {
-    const wrapper = mount(ServiceAuthoringView, { global: { stubs: { MapView: true } }, attachTo: document.body })
+    const wrapper = mountView(document.body)
     await flushPromises()
     await addStop(wrapper, 'A', 1, 1)
 
@@ -409,7 +410,7 @@ describe('ServiceAuthoringView', () => {
 
     async function mountWithStops(names: string[], { attach = false } = {}) {
       const wrapper = mount(ServiceAuthoringView, {
-        global: { stubs: { MapView: true } },
+        global: { plugins: [testRouter()], stubs: { MapView: true } },
         ...(attach ? { attachTo: document.body } : {}),
       })
       await flushPromises()
