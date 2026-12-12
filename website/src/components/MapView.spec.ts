@@ -35,9 +35,9 @@ import {
   ORIGIN_WALK_SOURCE_ID,
 } from '../composables/useOriginWalkLayer'
 import { THEME_TOKEN_FALLBACKS } from '../themeTokens'
-import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER } from '../fixtures/isochrone'
+import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER } from '../isochroneBounds'
 import { staticIsochroneResponse } from '../test/sampleIsochrone'
-import type { ChainResponse, StarterWalk } from '../fixtures/isochrone'
+import type { ChainResponse, StarterWalk } from '../api/chain'
 import type { Route, Station } from '../api/scenarios'
 
 const mockSetData = vi.fn()

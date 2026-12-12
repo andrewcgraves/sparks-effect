@@ -1,5 +1,5 @@
 import { apiRequest } from './authoring/client'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 import type { Narrow, Schemas } from './spec'
 
 // The list leaves each result out; fetching one by id answers it.

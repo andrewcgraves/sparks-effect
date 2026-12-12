@@ -8,7 +8,7 @@ import type { IsochroneRequest } from '../api/isochrone'
 import { ApiError } from '../api/authoring/client'
 import { JobFailedError } from '../api/polling'
 import type { Station } from '../api/scenarios'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 
 vi.mock('../api/isochrone', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/isochrone')>()

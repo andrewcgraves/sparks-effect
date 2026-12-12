@@ -1,5 +1,5 @@
 import raw from './tourSample.json'
-import type { ChainResponse, ReachableStation } from './isochrone'
+import type { ChainResponse, ReachableStation } from '../api/chain'
 import type { Route, Station } from '../api/scenarios'
 
 export interface TourSample {

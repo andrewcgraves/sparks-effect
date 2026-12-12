@@ -1,5 +1,5 @@
 import type { Route, SegmentTime, Station } from '../api/scenarios'
-import type { ChainMetadata, JourneyLeg, ReachableStation, TripProgress } from '../fixtures/isochrone'
+import type { ChainMetadata, JourneyLeg, ReachableStation, TripProgress } from '../api/chain'
 import { UNNAMED_STATION } from '../copy/names'
 import type { RowDetail, TimeRemainingGraph } from './timeRemaining'
 import { remainingSecsBySlug, remainingSecsOf, shortLineName } from './timeRemaining'

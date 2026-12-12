@@ -18,7 +18,7 @@ import {
   GRAPH_COLUMN_PX,
 } from './timeRemaining'
 import type { TimeRemainingView } from './timeRemaining'
-import type { ChainMetadata, ReachableStation } from '../fixtures/isochrone'
+import type { ChainMetadata, ReachableStation } from '../api/chain'
 
 function metadata(stations: ReachableStation[], budgetMins = 120): ChainMetadata {
   return {

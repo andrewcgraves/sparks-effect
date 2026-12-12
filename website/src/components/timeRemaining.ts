@@ -1,4 +1,4 @@
-import type { ChainMetadata, JourneyLeg, ReachableStation, TripProgress } from '../fixtures/isochrone'
+import type { ChainMetadata, JourneyLeg, ReachableStation, TripProgress } from '../api/chain'
 import { MODE_LABELS, modeLabel } from '../copy/modes'
 import { UNNAMED_LINE } from '../copy/names'
 import type { Route, Service } from '../api/scenarios'
