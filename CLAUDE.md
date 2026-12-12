@@ -17,8 +17,6 @@ everything under that directory. Run commands from the service directory
   `CLAUDE.md`.
 - `.github/`: workflows, CODEOWNERS, the PR and issue templates, and the
   rulesets as JSON in `.github/rulesets/`.
-- `scripts/`: repository scripts, such as the import from the old repos.
-- `docs/`: the cutover from the old per-service repositories.
 
 ## Commands
 
