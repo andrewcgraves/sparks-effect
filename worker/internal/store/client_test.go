@@ -102,7 +102,7 @@ func TestMarkRunningIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestMarkRunningWillNotReopenATerminalJob(t *testing.T) {
+func TestNoTransitionChangesATerminalJob(t *testing.T) {
 	api := testsupport.StartFakeAPI(t)
 	client := connect(t, api)
 	ctx := context.Background()
@@ -123,36 +123,22 @@ func TestMarkRunningWillNotReopenATerminalJob(t *testing.T) {
 				t.Fatalf("closing job: %v", err)
 			}
 
-			if err := client.MarkRunning(ctx, testJobID); !errors.Is(err, store.ErrJobNotFound) {
-				t.Errorf("MarkRunning on a %s job = %v, want ErrJobNotFound", tc.want, err)
+			_, wantErr, wantResult := api.JobStatus(t, testJobID)
+			for name, write := range map[string]func() error{
+				"MarkRunning": func() error { return client.MarkRunning(ctx, testJobID) },
+				"MarkSucceeded": func() error {
+					return client.MarkSucceeded(ctx, testJobID, store.Succeeded{Result: json.RawMessage(`{"late":true}`)})
+				},
+				"MarkFailed": func() error { return client.MarkFailed(ctx, testJobID, "late") },
+			} {
+				if err := write(); !errors.Is(err, store.ErrJobNotFound) {
+					t.Errorf("%s on a %s job = %v, want ErrJobNotFound", name, tc.want, err)
+				}
 			}
-			if status, _, _ := api.JobStatus(t, testJobID); status != tc.want {
-				t.Errorf("status = %q, want it to stay %q", status, tc.want)
+			if status, errMsg, result := api.JobStatus(t, testJobID); status != tc.want || errMsg != wantErr || string(result) != string(wantResult) {
+				t.Errorf("job = %s/%q/%s, want it to stay %s/%q/%s", status, errMsg, result, tc.want, wantErr, wantResult)
 			}
 		})
-	}
-}
-
-func TestMarkSucceededOverwrites(t *testing.T) {
-	api := testsupport.StartFakeAPI(t)
-	api.SeedRoutingJob(testJobID)
-	client := connect(t, api)
-	ctx := context.Background()
-
-	if err := client.MarkSucceeded(ctx, testJobID, store.Succeeded{Result: json.RawMessage(`{"attempt":1}`)}); err != nil {
-		t.Fatalf("first MarkSucceeded: %v", err)
-	}
-	if err := client.MarkSucceeded(ctx, testJobID, store.Succeeded{Result: json.RawMessage(`{"attempt":2}`)}); err != nil {
-		t.Fatalf("second MarkSucceeded: %v", err)
-	}
-
-	_, _, result := api.JobStatus(t, testJobID)
-	var got map[string]any
-	if err := json.Unmarshal(result, &got); err != nil {
-		t.Fatalf("result is not valid JSON: %v", err)
-	}
-	if got["attempt"] != float64(2) {
-		t.Errorf("result = %v, want the second write to have won", got)
 	}
 }
 

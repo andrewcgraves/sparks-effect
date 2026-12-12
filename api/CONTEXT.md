@@ -378,10 +378,14 @@ The four values of `transit.JobStatus*`, shared by compile jobs and routing jobs
 
 `queued` → `running` → `succeeded` | `failed`
 
-`succeeded` and `failed` are terminal. The worker's `running` transition
-(`POST /api/internal/routing-jobs/{id}/running`) answers 404 for a job that is
-missing *or* already terminal — which is how a job the API gave up on and failed
-stops a late worker from reviving it.
+`succeeded` and `failed` are terminal. `jobTransitions` in
+`internal/persistence/postgres` guards every status write in its SQL, so a
+write that reaches a terminal job changes nothing, whichever writer it comes
+from. The worker's transitions
+(`POST /api/internal/routing-jobs/{id}/running`, `/succeeded`, `/failed`)
+answer 404 for a job that is missing *or* already terminal, which is how a job
+the API gave up on and failed stops a late worker from reviving it, and how a
+stale sweep that loses the race to the worker leaves its result alone.
 
 An **interrupted** compile job is one left `queued` or `running` with no
 goroutine left to finish it, because compiles run inside the API process and

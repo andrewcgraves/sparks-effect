@@ -173,7 +173,7 @@ func (f *FakeAPI) markSucceeded(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	j, ok := f.jobs[id]
-	if !ok {
+	if !ok || j.status == statusSucceeded || j.status == statusFailed {
 		http.Error(w, `{"error":"routing job not found"}`, http.StatusNotFound)
 		return
 	}
@@ -196,7 +196,7 @@ func (f *FakeAPI) markFailed(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	j, ok := f.jobs[id]
-	if !ok {
+	if !ok || j.status == statusSucceeded || j.status == statusFailed {
 		http.Error(w, `{"error":"routing job not found"}`, http.StatusNotFound)
 		return
 	}
