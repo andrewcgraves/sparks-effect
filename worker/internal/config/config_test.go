@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -245,12 +246,7 @@ func TestUnrecognizedEnvIgnoresEmptyValues(t *testing.T) {
 }
 
 func containsName(names []string, want string) bool {
-	for _, n := range names {
-		if n == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(names, want)
 }
 
 func TestAPICredentialsHaveNoDefault(t *testing.T) {

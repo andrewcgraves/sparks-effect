@@ -888,14 +888,14 @@ func TestNonMultimodalNeverSendsADeparture(t *testing.T) {
 }
 
 func routeWithModes(shape string, modes ...string) string {
-	maneuvers := ""
+	var maneuvers strings.Builder
 	for i, m := range modes {
 		if i > 0 {
-			maneuvers += ","
+			maneuvers.WriteString(",")
 		}
-		maneuvers += `{"travel_mode":"` + m + `"}`
+		maneuvers.WriteString(`{"travel_mode":"` + m + `"}`)
 	}
-	return `{"trip":{"legs":[{"shape":"` + shape + `","maneuvers":[` + maneuvers +
+	return `{"trip":{"legs":[{"shape":"` + shape + `","maneuvers":[` + maneuvers.String() +
 		`]}],"summary":{"time":420,"length":0.5}}}`
 }
 
@@ -1345,9 +1345,9 @@ func TestRoute_namesTheOperatorsItRode(t *testing.T) {
 }
 
 func TestMatrix_multimodalIsRejectedWithoutACall(t *testing.T) {
-	var called int32
+	var called atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		atomic.AddInt32(&called, 1)
+		called.Add(1)
 	}))
 	defer srv.Close()
 
@@ -1362,7 +1362,7 @@ func TestMatrix_multimodalIsRejectedWithoutACall(t *testing.T) {
 	if !strings.Contains(err.Error(), "multimodal") {
 		t.Errorf("error %q does not mention multimodal", err)
 	}
-	if atomic.LoadInt32(&called) != 0 {
+	if called.Load() != 0 {
 		t.Error("Matrix hit the server for multimodal costing; it must refuse locally")
 	}
 }

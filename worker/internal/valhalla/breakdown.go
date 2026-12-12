@@ -67,7 +67,7 @@ func (b routeBody) departureClock(departAt time.Time) (time.Time, error) {
 	if len(b.Trip.Locations) > 0 && b.Trip.Locations[0].DateTime != "" {
 		at, err := parseClock(b.Trip.Locations[0].DateTime)
 		if err != nil {
-			return time.Time{}, fmt.Errorf("%w: origin date_time %q: %v", ErrUnreconciled, b.Trip.Locations[0].DateTime, err)
+			return time.Time{}, fmt.Errorf("%w: origin date_time %q: %w", ErrUnreconciled, b.Trip.Locations[0].DateTime, err)
 		}
 		return at, nil
 	}
@@ -147,12 +147,12 @@ func (m maneuver) waitAndRide(platform time.Time) (wait, ride float64, err error
 	}
 	board, err := parseClock(stops[0].DepartureDateTime)
 	if err != nil {
-		return 0, 0, fmt.Errorf("%w: boarding departure_date_time %q: %v", ErrUnreconciled, stops[0].DepartureDateTime, err)
+		return 0, 0, fmt.Errorf("%w: boarding departure_date_time %q: %w", ErrUnreconciled, stops[0].DepartureDateTime, err)
 	}
 	last := stops[len(stops)-1]
 	alight, err := parseClock(last.ArrivalDateTime)
 	if err != nil {
-		return 0, 0, fmt.Errorf("%w: alighting arrival_date_time %q: %v", ErrUnreconciled, last.ArrivalDateTime, err)
+		return 0, 0, fmt.Errorf("%w: alighting arrival_date_time %q: %w", ErrUnreconciled, last.ArrivalDateTime, err)
 	}
 	if alight.Before(board) {
 		return 0, 0, fmt.Errorf("%w: alights %s before it boards %s", ErrUnreconciled,

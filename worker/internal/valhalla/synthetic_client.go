@@ -61,7 +61,7 @@ func (c *SyntheticClient) Isochrone(_ context.Context, req IsochroneRequest) (*I
 	}
 	raw, err := json.Marshal(feature)
 	if err != nil {
-		return nil, fmt.Errorf("%w: marshal synthetic feature: %v", ErrUpstream, err)
+		return nil, fmt.Errorf("%w: marshal synthetic feature: %w", ErrUpstream, err)
 	}
 
 	return &IsochroneResponse{Type: "FeatureCollection", Features: []json.RawMessage{raw}}, nil
@@ -121,7 +121,7 @@ func circleRing(origin LatLng, radiusKm float64) [][]float64 {
 	lngDelta := latDelta / cosLat
 
 	ring := make([][]float64, 0, syntheticPolygonPoints+1)
-	for i := 0; i < syntheticPolygonPoints; i++ {
+	for i := range syntheticPolygonPoints {
 		theta := 2 * math.Pi * float64(i) / syntheticPolygonPoints
 		ring = append(ring, []float64{
 			origin.Lng + lngDelta*math.Cos(theta),
