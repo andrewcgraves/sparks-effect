@@ -63,9 +63,9 @@ ci: prepush ## prepush plus the API and worker Docker integration tests (needs D
 	$(MAKE) -C worker itest
 
 # Go, Node and npm are required: a missing one fails. Docker is only needed by
-# `make ci`, so a missing Docker is a warning. The Go check runs `go version`
-# inside each module, which is the toolchain the build really uses (with
-# GOTOOLCHAIN=auto, go downloads the go.mod version if PATH has an older one).
+# `make ci`, so a missing Docker is a warning. The Go check asks each module for
+# the Go its Makefile runs: GOTOOLCHAIN set to go.mod's version unless the
+# environment sets it, and go downloads that version if PATH has another.
 doctor: ## Check Go, Node, npm and Docker against go.mod and package.json
 	@fail=0; \
 	ok()   { printf '  ok    %s\n' "$$1"; }; \
@@ -75,13 +75,14 @@ doctor: ## Check Go, Node, npm and Docker against go.mod and package.json
 	if command -v go >/dev/null 2>&1; then \
 		for mod in api worker; do \
 			want=$$(awk '$$1 == "go" {print $$2; exit}' $$mod/go.mod); \
-			have=$$(cd $$mod && go env GOVERSION 2>/dev/null | sed 's/^go//'); \
+			toolchain=$${GOTOOLCHAIN:-go$$want}; \
+			have=$$(cd $$mod && GOTOOLCHAIN=$$toolchain go env GOVERSION 2>/dev/null | sed 's/^go//'); \
 			if [ -z "$$have" ]; then \
-				bad "go: cannot run Go $$want for $$mod/ (GOTOOLCHAIN=$$(go env GOTOOLCHAIN)); install Go $$want or allow the toolchain download"; \
-			elif atleast "$$have" "$$want"; then \
+				bad "go: cannot run GOTOOLCHAIN=$$toolchain for $$mod/; let go download it once (needs the network) or install Go $$want"; \
+			elif [ "$${have%.*}" = "$${want%.*}" ]; then \
 				ok "go $$have for $$mod/ (go.mod wants $$want)"; \
 			else \
-				bad "go $$have for $$mod/, but $$mod/go.mod wants $$want; install Go $$want or set GOTOOLCHAIN=auto"; \
+				bad "go $$have for $$mod/, but $$mod/go.mod wants $$want, and lint fails across Go versions; unset GOTOOLCHAIN"; \
 			fi; \
 		done; \
 	else \

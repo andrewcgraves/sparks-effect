@@ -77,7 +77,11 @@ if [ "$#" -eq 0 ]; then
     exit 1
   fi
   base=$(git merge-base origin/main HEAD 2>/dev/null || echo origin/main)
-  mapfile -t files < <(
+  # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile.
+  files=()
+  while IFS= read -r file; do
+    files+=("$file")
+  done < <(
     {
       git diff --name-only --diff-filter=AM "$base" -- "$MIGRATIONS_DIR/*.sql"
       git ls-files --others --exclude-standard -- "$MIGRATIONS_DIR/*.sql"

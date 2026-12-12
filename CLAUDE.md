@@ -22,7 +22,8 @@ everything under that directory. Run commands from the service directory
 
 - `make help` (or `make`): list the root targets.
 - `make prepush`: run before every push. Lint, unit tests and build for every
-  service, plus `make check-contract`. No Docker; a few minutes.
+  service, plus `make check-contract`. No Docker; about a minute in a fresh
+  checkout, about 30 seconds after that.
 - `make ci`: `make prepush` plus the API and worker Docker integration tests.
   Run it when a change touches code the integration tests cover: the API's
   Postgres persistence and migrations, and the RabbitMQ queue on either side.
