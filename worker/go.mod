@@ -1,6 +1,6 @@
 module github.com/andrewcgraves/sparks-effect-routing-worker
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/joho/godotenv v1.5.1
