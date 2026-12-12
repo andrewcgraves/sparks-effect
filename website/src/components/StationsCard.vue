@@ -85,7 +85,8 @@ function railClass(state: HopState | undefined): string {
       return 'w-0 border-l-2 border-dashed border-ink'
     case 'unridden':
       return 'w-px bg-ink-faint'
-    default:
+    case 'timetable':
+    case undefined:
       return 'w-px bg-border'
   }
 }

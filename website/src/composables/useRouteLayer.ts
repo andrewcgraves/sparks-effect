@@ -403,13 +403,14 @@ export function routeLayerModule(
       // back to none returns it to ink.
       map.setPaintProperty(ROUTE_LINE_LAYER_ID, 'line-color', routeLineColor(plot !== null))
 
-      ;(map.getSource(RIDDEN_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+      // setData never rejects (a failure fires the map's error event), and nothing reads the source back.
+      void (map.getSource(RIDDEN_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
         riddenLines(routes, stations, riddenLegs(plot)),
       )
 
       const stubs = tripProgressLines(routes, plot?.metadata.trip_progress ?? [])
-      ;(map.getSource(PROGRESS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(stubs)
-      ;(map.getSource(PROGRESS_CAP_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+      void (map.getSource(PROGRESS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(stubs)
+      void (map.getSource(PROGRESS_CAP_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
         tripProgressCaps(stubs),
       )
     },

@@ -114,7 +114,8 @@ export function useStopPreviewLayer(map: Map): { update: (pairs: StopPreviewPair
     if (drawn && samePairs(drawn, pairs)) return
 
     const rawSource = map.getSource(RAW_STOP_SOURCE_ID) as GeoJSONSource
-    rawSource.setData({
+    // setData never rejects (a failure fires the map's error event), and nothing reads the source back.
+    void rawSource.setData({
       type: 'FeatureCollection',
       features: pairs.map((p) => ({
         type: 'Feature' as const,
@@ -126,7 +127,7 @@ export function useStopPreviewLayer(map: Map): { update: (pairs: StopPreviewPair
     const snapped = pairs.filter((p): p is StopPreviewPair & { snapped: LatLng } => !!p.snapped)
 
     const snappedSource = map.getSource(SNAPPED_STOP_SOURCE_ID) as GeoJSONSource
-    snappedSource.setData({
+    void snappedSource.setData({
       type: 'FeatureCollection',
       features: snapped.map((p) => ({
         type: 'Feature' as const,
@@ -136,7 +137,7 @@ export function useStopPreviewLayer(map: Map): { update: (pairs: StopPreviewPair
     })
 
     const leaderSource = map.getSource(LEADER_SOURCE_ID) as GeoJSONSource
-    leaderSource.setData({
+    void leaderSource.setData({
       type: 'FeatureCollection',
       features: snapped.map((p) => ({
         type: 'Feature' as const,

@@ -280,13 +280,13 @@ async function handleSave(): Promise<void> {
       >
         Your changes are saved, but the recompile failed. {{ compileError }}
       </p>
-      <router-link
+      <RouterLink
         :to="scenarioPath"
         :class="ACTION_LINK_CLASS"
         data-testid="go-to-scenario"
       >
         Go to the network
-      </router-link>
+      </RouterLink>
     </section>
 
     <form
@@ -342,13 +342,13 @@ async function handleSave(): Promise<void> {
           <p class="t-note text-ink-muted">
             A network is made of lines, and you haven't created one yet.
           </p>
-          <router-link
+          <RouterLink
             to="/authoring/services/new"
             :class="ACTION_LINK_CLASS"
             data-testid="first-service-link"
           >
             Create a line first
-          </router-link>
+          </RouterLink>
         </div>
         <ul
           v-else

@@ -17,7 +17,7 @@ const INLINE_ELEMENTS = [
 // lines of its own puts a space inside the link, which running prose (the
 // legal pages, the footer's credits) shows as an underlined gap. A Tag is as
 // inline as its <span>, and the same space would sit inside its border.
-const INLINE_COMPONENTS = ['RouterLink', 'router-link', 'ExternalLink', 'Tag']
+const INLINE_COMPONENTS = ['RouterLink', 'ExternalLink', 'Tag']
 
 // The rule guards against names HTML may one day take. Notice and Tag name
 // the design system's own parts and are not elements, so they keep one word.
@@ -34,9 +34,17 @@ export default defineConfig([
       globals: { ...globals.browser, __BUILD_VERSION__: 'readonly' },
       parserOptions: {
         parser: tseslint.parser,
+        projectService: { allowDefaultProject: ['eslint.config.ts'] },
+        tsconfigRootDir: import.meta.dirname,
+        extraFileExtensions: ['.vue'],
       },
     },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      'vue/component-name-in-template-casing': ['error', 'PascalCase', { registeredComponentsOnly: false }],
       'vue/multi-word-component-names': ['error', { ignores: ONE_WORD_COMPONENTS }],
       'vue/singleline-html-element-content-newline': ['warn', { ignores: [...INLINE_ELEMENTS, ...INLINE_COMPONENTS] }],
       'vue/multiline-html-element-content-newline': ['warn', { ignores: [...INLINE_ELEMENTS, ...INLINE_COMPONENTS] }],

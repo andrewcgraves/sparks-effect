@@ -90,7 +90,8 @@ export function originWalkModule(inputs: OriginWalkInputs, color: string): MapMo
     attach: (map) => useOriginWalkLayer(map, line() ?? emptyLine(), color),
     sync: (map) => {
       const source = map.getSource(ORIGIN_WALK_SOURCE_ID) as GeoJSONSource | undefined
-      source?.setData(line() ?? emptyLine())
+      // setData never rejects (a failure fires the map's error event), and nothing reads the source back.
+      void source?.setData(line() ?? emptyLine())
     },
     detach: () => {},
   }

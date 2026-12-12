@@ -134,7 +134,8 @@ export function showIsochroneHighlight(map: Map, slug: string | null): void {
   // source instead makes MapLibre rebuild every splash-zone tile on each
   // hover (SPA-524).
   const source = map.getSource(ISOCHRONE_HIGHLIGHT_SOURCE_ID) as GeoJSONSource | undefined
-  source?.setData(isochroneHighlightData(state.data, slug))
+  // setData never rejects (a failure fires the map's error event), and nothing reads the source back.
+  void source?.setData(isochroneHighlightData(state.data, slug))
 }
 
 export function useIsochroneLayer(
@@ -219,7 +220,7 @@ export function isochroneLayerModule(
       const geojson = data()
       if (!geojson) return
       const source = map.getSource(ISOCHRONE_SOURCE_ID) as GeoJSONSource | undefined
-      source?.setData(flattenEgress(geojson))
+      void source?.setData(flattenEgress(geojson))
       // A new plot can redraw the highlighted station's polygon, or drop it.
       const state = plotted.get(map)
       if (!state) return

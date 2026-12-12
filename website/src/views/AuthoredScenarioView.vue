@@ -215,13 +215,13 @@ async function recompileForInterchanges(): Promise<void> {
         :slug="scenario.slug"
       >
         <template #actions>
-          <router-link
+          <RouterLink
             :to="`/authoring/scenarios/${scenario.slug}/edit`"
             :class="ACTION_LINK_CLASS"
             data-testid="edit-scenario"
           >
             Edit
-          </router-link>
+          </RouterLink>
           <DeleteMenu
             noun="scenario"
             :deleting="deleting"
