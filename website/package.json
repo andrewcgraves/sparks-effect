@@ -15,26 +15,26 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/open-sans": "^5.3.0",
-    "@grafana/faro-web-sdk": "^2.16.0",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/open-sans": "^5.3.1",
+    "@grafana/faro-web-sdk": "^2.18.0",
     "@vercel/analytics": "^2.0.1",
-    "maplibre-gl": "^6.21.0",
-    "pinia": "^4.1.0",
+    "maplibre-gl": "^6.22.0",
+    "pinia": "^4.1.1",
     "polygon-clipping": "^0.15.7",
     "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.7.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@grafana/faro-rollup-plugin": "^0.13.2",
+    "@grafana/faro-rollup-plugin": "^0.13.3",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "axe-core": "^4.14.1",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
@@ -42,10 +42,10 @@
     "openapi-typescript": "7.13.0",
     "tailwindcss": "^4.3.2",
     "typescript": "~6.0.2",
-    "typescript-eslint": "^8.74.0",
-    "vite": "^8.4.1",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.0"
+    "vue-tsc": "^3.4.3"
   },
   "overrides": {
     "@vercel/analytics": {
