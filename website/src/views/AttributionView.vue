@@ -13,7 +13,7 @@ import { resolveTileCredit } from '../mapStyle'
 
 const UPDATED = '2026-10-10'
 
-const tileCredit = resolveTileCredit()
+const { name: tileCreditName, href: tileCreditHref } = resolveTileCredit()
 
 const ODBL = 'https://opendatacommons.org/licenses/odbl/1-0/'
 const ODC_BY = 'https://opendatacommons.org/licenses/by/1-0/'
@@ -71,9 +71,9 @@ const CC_BY_4_FEEDS = inProse([
       Map data © <ExternalLink href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</ExternalLink>,
       available under the <ExternalLink :href="ODBL">Open Database License (ODbL)</ExternalLink>.
       Tiles by <ExternalLink
-        :href="tileCredit.href"
+        :href="tileCreditHref"
         data-testid="tile-credit"
-      >{{ tileCredit.name }}</ExternalLink>, using the
+      >{{ tileCreditName }}</ExternalLink>, using the
       <ExternalLink href="https://openmaptiles.org/">OpenMapTiles</ExternalLink> schema, © OpenMapTiles
       (<ExternalLink :href="CC_BY_4">CC BY 4.0</ExternalLink>). Style: Positron, © MapTiler &amp;
       OpenMapTiles contributors (<ExternalLink :href="CC_BY_4">CC BY 4.0</ExternalLink>), derived from

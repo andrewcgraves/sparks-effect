@@ -91,7 +91,8 @@ CI's Migration lint job (part of `ci-ok`) runs Squawk
   `-- squawk-ignore <rule>` on the line above it and say why in the file's
   header.
 - The migrations that predate the lint (00001 to 00041) are never re-linted.
-  Do not edit a migration that has shipped; add a new one.
+- `migrations/migrations.sum` pins each migration by hash; `make test` fails on
+  an edit, and `make migrations-sum` appends a new file.
 - Settings are in `.squawk.toml`. `make test-lint-migrations` checks the
   linter against `scripts/testdata/lint-migrations/`.
 
