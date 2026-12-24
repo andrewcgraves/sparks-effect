@@ -1,4 +1,5 @@
 import { addProtocol } from 'maplibre-gl'
+import { isDemoRailUrl } from '../rail/demoRailUrl'
 import type { Map } from 'maplibre-gl'
 import type { MapModule } from './mapLifecycle'
 import { addLayerInStack } from './layerStack'
@@ -26,9 +27,14 @@ let protocolRegistration: Promise<void> | null = null
 // MapLibre protocols are registered once per page, not per map, and the
 // pmtiles package is only pulled in here so the builder's route is the one
 // chunk that carries it.
-export function registerPmtilesProtocol(): Promise<void> {
-  return (protocolRegistration ??= import('pmtiles').then(({ Protocol }) => {
-    addProtocol(PMTILES_PROTOCOL, new Protocol().tile)
+export function registerPmtilesProtocol(url: string): Promise<void> {
+  return (protocolRegistration ??= import('pmtiles').then(async ({ PMTiles, Protocol }) => {
+    const protocol = new Protocol()
+    if (isDemoRailUrl(url)) {
+      const { DemoRailSource } = await import('../rail/demoRailSource')
+      protocol.add(new PMTiles(new DemoRailSource(url)))
+    }
+    addProtocol(PMTILES_PROTOCOL, protocol.tile)
   }))
 }
 
@@ -88,7 +94,7 @@ export function railOverlayModule(url: string | null = railTilesUrl()): RailOver
     attach: (map) => {
       if (url === null) return
       const mine = ++generation
-      void registerPmtilesProtocol().then(() => {
+      void registerPmtilesProtocol(url).then(() => {
         if (mine === generation) addRailLayers(map, url)
       })
     },

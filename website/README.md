@@ -241,8 +241,9 @@ repository, `public/rail/ca-nv.pmtiles` (z8–14, California and Nevada), set in
 `vite.config.ts`. The demo is cut from the Overture Maps 2026-12-16.0 release,
 which is OpenStreetMap data under the ODbL; it has existing railways and the
 California High-Speed Rail sections under construction, but no proposed lines, no
-Brightline West and no `maxspeed`. Delete the file and the default when SPA-482
-lands. The hosted file is read with HTTP Range requests straight from wherever the
+Brightline West and no `maxspeed`. If the site's host does not answer Range requests, `DemoRailSource` reads
+the demo whole instead. Delete the file, the default and
+`src/rail/demoRail*.ts` when SPA-482 lands. The hosted file is read with HTTP Range requests straight from wherever the
 file is hosted, never through the API, so the host must send `Accept-Ranges`
 and CORS headers. With no URL at all, as in the unit tests, the overlay is inert, easy mode is disabled with
 "Railway snapping isn't configured here — drawing freely." and advanced mode

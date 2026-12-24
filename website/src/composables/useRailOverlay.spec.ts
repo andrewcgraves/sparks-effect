@@ -2,13 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import type { Map } from 'maplibre-gl'
 
-const { mockAddProtocol, mockTile } = vi.hoisted(() => ({ mockAddProtocol: vi.fn(), mockTile: vi.fn() }))
+const { mockAddProtocol, mockAddArchive, mockTile } = vi.hoisted(() => ({
+  mockAddProtocol: vi.fn(),
+  mockAddArchive: vi.fn(),
+  mockTile: vi.fn(),
+}))
 
 vi.mock('maplibre-gl', () => ({ addProtocol: mockAddProtocol }))
 vi.mock('pmtiles', () => ({
   Protocol: class {
     tile = mockTile
+    add = mockAddArchive
   },
+  PMTiles: class {
+    source: unknown
+    constructor(source: unknown) {
+      this.source = source
+    }
+  },
+  FetchSource: class {},
 }))
 
 import {
