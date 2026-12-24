@@ -142,7 +142,14 @@ const { fakes, tileSources, tileFailures, tileOverride } = vi.hoisted(() => {
 })
 
 vi.mock('maplibre-gl', () => ({ addProtocol: vi.fn() }))
-vi.mock('pmtiles', () => ({ Protocol: class { tile = vi.fn() } }))
+vi.mock('pmtiles', () => ({
+  PMTiles: class {},
+  FetchSource: class {},
+  Protocol: class {
+    add = vi.fn()
+    tile = vi.fn()
+  },
+}))
 
 vi.mock('terra-draw', () => ({
   TerraDraw: fakes.FakeTerraDraw,
