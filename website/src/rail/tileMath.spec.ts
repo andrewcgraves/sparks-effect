@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { lngLatToPixel, lngLatToTile, metresPerPixel, pixelToLngLat, tileRange, worldSize } from './tileMath'
+import { corridorTiles, lngLatToPixel, lngLatToTile, metresPerPixel, pixelToLngLat, tileRange, worldSize } from './tileMath'
 
 const EXTENT = 4096
 
@@ -37,6 +37,23 @@ describe('tileMath', () => {
     // Corner tiles checked against the spike's tilecoords.py formula.
     expect(range).toEqual({ x0: 2738, y0: 6391, x1: 2740, y1: 6394 })
     expect(tileRange([-119.79, 36.74, -119.79, 36.74], 14)).toEqual({ x0: 2740, y0: 6391, x1: 2740, y1: 6391 })
+  })
+
+  it('covers a run between two points with the tiles near the line, not the whole box', () => {
+    const a: [number, number] = [-120.08, 37.03]
+    const b: [number, number] = [-119.3, 35.52]
+    const tiles = corridorTiles(a, b, 4000, 14)
+    const has = ([x, y]: [number, number]) => tiles.some(([tx, ty]) => tx === x && ty === y)
+    expect(has(lngLatToTile(a, 14))).toBe(true)
+    expect(has(lngLatToTile(b, 14))).toBe(true)
+    expect(has(lngLatToTile([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 14))).toBe(true)
+    expect(has(lngLatToTile([a[0], b[1]], 14))).toBe(false)
+    const { x0, y0, x1, y1 } = tileRange([a[0], b[1], b[0], a[1]], 14)
+    expect(tiles.length).toBeLessThan(((x1 - x0 + 1) * (y1 - y0 + 1)) / 2)
+  })
+
+  it('covers a point with the tiles around it', () => {
+    expect(corridorTiles([-119.79, 36.74], [-119.79, 36.74], 0, 14)).toContainEqual([2740, 6391])
   })
 
   it('scales a z14 pixel to ground metres by the cosine of the latitude', () => {

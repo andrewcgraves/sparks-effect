@@ -221,9 +221,14 @@ function makeMap(zoom = 14, bbox = FRESNO_BBOX) {
     else layers.splice(at, 0, id)
     fire('styledata')
   }
+  let shown = bbox
   return {
     zoom,
     layers,
+    moveTo(next: typeof bbox) {
+      shown = next
+      fire('moveend')
+    },
     getLayersOrder: () => [...layers],
     addSource: vi.fn(),
     addLayer: (spec: { id: string }, before?: string) => place(spec.id, before),
@@ -234,7 +239,7 @@ function makeMap(zoom = 14, bbox = FRESNO_BBOX) {
     getZoom() {
       return this.zoom
     },
-    getBounds: () => ({ getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }),
+    getBounds: () => ({ getWest: () => shown[0], getSouth: () => shown[1], getEast: () => shown[2], getNorth: () => shown[3] }),
     getLayer: (id: string) => (layers.includes(id) ? { id } : undefined),
     on: vi.fn((type: string, handler: () => void) => {
       ;(handlers[type] ??= []).push(handler)
@@ -251,7 +256,7 @@ async function tilesLoaded(): Promise<void> {
   await flushPromises()
 }
 
-async function setUp(options: { tilesUrl?: string | null; readOnly?: boolean; initial?: LngLat[]; zoom?: number } = {}) {
+async function setUp(options: { tilesUrl?: string | null; readOnly?: boolean; initial?: LngLat[]; zoom?: number; bbox?: typeof FRESNO_BBOX } = {}) {
   const coordinates = ref<LngLat[]>(options.initial ?? [])
   const setCoordinates = vi.fn((points: number[][]) => {
     coordinates.value = points.map(([lng, lat]) => [lng, lat])
@@ -263,7 +268,7 @@ async function setUp(options: { tilesUrl?: string | null; readOnly?: boolean; in
     readOnly: () => readOnly,
     tilesUrl: 'tilesUrl' in options ? options.tilesUrl : TILES,
   })
-  const map = makeMap(options.zoom)
+  const map = makeMap(options.zoom, options.bbox)
   editor.module.attach(map as unknown as MapLibreMap)
   await flushPromises()
   const draw = fakes.instances[fakes.instances.length - 1]
@@ -523,6 +528,60 @@ describe('useRouteEditor', () => {
       expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to BNSF Stockton Subdivision' })
     })
 
+    describe('two clicks with unseen railway between them', () => {
+      // One straight railway over ten tiles; the map is only ever shown its
+      // west end, then its east end.
+      const X = 2740
+      const line = { id: 31, props: { railway: 'rail', name: 'Long Line' }, pixels: Array.from({ length: 41 }, (_, i): [number, number] => [X * 4096 + 500 + i * 1000, 6391 * 4096 + 2000]) }
+      const at = (px: number): LngLat => onDraw(pixelToLngLat([X * 4096 + px, 6391 * 4096 + 2000], 14, 4096))
+      const box = (px: number): [number, number, number, number] => {
+        const [lng, lat] = at(px)
+        return [lng - 0.001, lat - 0.001, lng + 0.001, lat + 0.001]
+      }
+      const tiles = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`14/${X + i}/6391`, encodeTile(X + i, 6391, [line])]))
+
+      async function atFarEnd() {
+        tileOverride.source = syntheticSource(tiles)
+        const rig = await setUp({ bbox: box(1000) })
+        rig.editor.start()
+        click(rig.draw, at(1000))
+        rig.map.moveTo(box(39_000))
+        await tilesLoaded()
+        return rig
+      }
+
+      it('loads the railway between them and follows it', async () => {
+        const { editor, draw, coordinates } = await atFarEnd()
+        click(draw, at(39_000))
+        expect(editor.following.value).toBe(true)
+        expect(coordinates.value).toHaveLength(1)
+        await flushPromises()
+        expect(editor.following.value).toBe(false)
+        expect(coordinates.value.length).toBeGreaterThan(30)
+        expect(editor.freeSpanCount.value).toBe(0)
+        expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to Long Line' })
+      })
+
+      it('drops the click when the shape is cleared while it is out', async () => {
+        const { editor, draw, coordinates } = await atFarEnd()
+        click(draw, at(39_000))
+        editor.clear()
+        await flushPromises()
+        expect(coordinates.value).toEqual([])
+        expect(editor.following.value).toBe(false)
+      })
+
+      it('draws the span straight, flagged, when the tiles between will not load', async () => {
+        const { editor, draw, coordinates } = await atFarEnd()
+        tileFailures.remaining = 1
+        click(draw, at(39_000))
+        await flushPromises()
+        expect(coordinates.value).toHaveLength(2)
+        expect(editor.freeSpanCount.value).toBe(1)
+        expect(editor.following.value).toBe(false)
+      })
+    })
+
     it('snaps a click to the railway the route can reach when one it cannot is nearer', async () => {
       // Two tracks 40 px (≈19 m) apart, too far to be linked, never meeting.
       const g = (x: number, y: number): [number, number] => [2740 * 4096 + x, 6391 * 4096 + y]
@@ -751,6 +810,7 @@ describe('useRouteEditor', () => {
       expect(editor.lastSnap.value).toBeNull()
 
       click(draw, bnsfSouth)
+      await tilesLoaded()
       expect(coordinates.value).toHaveLength(4)
       expect(coordinates.value.slice(0, 3)).toEqual([[-120, 36], [-120.5, 36.5], [-121, 37]])
     })

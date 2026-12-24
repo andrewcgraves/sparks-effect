@@ -5,6 +5,7 @@ import {
   GeocoderUnavailableError,
   fetchSuggestions,
   lookupPlace,
+  placeNameAt,
   reverseGeocode,
   type AddressMatch,
   type GeocodingSuggestion,
@@ -234,5 +235,35 @@ describe('reverseGeocode', () => {
 
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
     expect(await reverseGeocode(37.3297, -121.9024)).toBeNull()
+  })
+})
+
+describe('placeNameAt', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function placeIn(coarse_location: string | undefined) {
+    const [place] = diridonPlace.features
+    return jsonResponse({ ...diridonPlace, features: [{ ...place, properties: { ...place.properties, coarse_location } }] })
+  }
+
+  it('gives the town, not the address or the state', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(placeIn('San Jose, CA, USA'))
+    expect(await placeNameAt(37.3297, -121.9024)).toBe('San Jose')
+  })
+
+  it.each([['CA, USA'], [undefined]])('gives nothing where there is no town: %s', async (coarse) => {
+    vi.mocked(fetch).mockResolvedValueOnce(placeIn(coarse))
+    expect(await placeNameAt(37.3297, -121.9024)).toBeNull()
+  })
+
+  it('gives nothing when the provider fails', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ error: 'nope' }, 429))
+    expect(await placeNameAt(37.3297, -121.9024)).toBeNull()
   })
 })

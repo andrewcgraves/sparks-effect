@@ -370,6 +370,32 @@ describe('RouteBuilderView', () => {
       expect(wrapper.get('[data-testid="snap-note"]').text()).toBe('Placed a free point.')
     })
 
+    it('says it is following the railway while the tiles between two clicks load', async () => {
+      tiles.url = RAIL
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      editors[0].following.value = true
+      await flushPromises()
+      expect(wrapper.get('[data-testid="rail-following"]').text()).toBe('Following the railway…')
+      expect(wrapper.find('[data-testid="mode-hint"]').exists()).toBe(false)
+    })
+
+    it('holds validation back while drawing: one point is a start, not a mistake', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
+      await pasteLine(wrapper, JSON.stringify({ type: 'LineString', coordinates: [sfToSj[0]] }))
+      expect(wrapper.find('[data-testid="validation-error"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
+      expect(wrapper.find('[data-testid="validation-error"]').exists()).toBe(true)
+    })
+
+    it('asks for a name once there is a shape and nothing else is missing', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      await pasteLine(wrapper)
+      expect(wrapper.get('[data-testid="save-status"]').text()).toBe('Name this route to create it')
+      await wrapper.get('[data-testid="route-name"]').setValue('Main Line')
+      expect(wrapper.get('[data-testid="save-status"]').text()).toBe('Not created yet')
+    })
+
     it('clears the shape', async () => {
       const { wrapper } = await mountAt('/authoring/routes/new')
       expect(wrapper.get('[data-testid="clear-route"]').attributes('disabled')).toBeDefined()

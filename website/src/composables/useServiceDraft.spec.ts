@@ -18,6 +18,9 @@ vi.mock('../api/authoring/services', () => ({
   compileService: vi.fn(),
 }))
 
+vi.mock('../api/geocoding', () => ({ placeNameAt: vi.fn() }))
+
+import { placeNameAt } from '../api/geocoding'
 import { PREVIEW_DEBOUNCE_MS, useServiceDraft } from './useServiceDraft'
 import { fetchMyRoutes, fetchRoute, listRoutes, snapStops } from '../api/authoring/routes'
 import {
@@ -738,6 +741,68 @@ describe('useServiceDraft', () => {
       draft.addStopAt({ lat: 3, lng: 3 })
 
       expect(draft.stops.value.map((s) => s.name)).toEqual(['Stop 1', 'Stop 3'])
+    })
+  })
+
+  describe('naming a placed stop', () => {
+    const names = (draft: ReturnType<typeof useServiceDraft>) => draft.stops.value.map((s) => s.name)
+
+    beforeEach(() => {
+      vi.mocked(placeNameAt).mockReset().mockResolvedValue('Fresno')
+    })
+
+    async function withStop() {
+      const draft = useServiceDraft()
+      await draft.start()
+      draft.addStopAt({ lat: 36.7, lng: -119.8 })
+      return draft
+    }
+
+    it('places it at once as Stop N, then names it after its town, asking once', async () => {
+      const draft = useServiceDraft()
+      await draft.start()
+      draft.addStopAt({ lat: 36.7, lng: -119.8 })
+      expect(names(draft)).toEqual(['Stop 1'])
+      await flushPromises()
+      expect(names(draft)).toEqual(['Fresno'])
+      expect(placeNameAt).toHaveBeenCalledTimes(1)
+    })
+
+    it('numbers a second stop in the same town', async () => {
+      const draft = await withStop()
+      draft.addStopAt({ lat: 36.8, lng: -119.8 })
+      await flushPromises()
+      expect(names(draft)).toEqual(['Fresno', 'Fresno 2'])
+    })
+
+    it('never overwrites a name the author typed, then or on a later drop', async () => {
+      const draft = await withStop()
+      draft.updateStop(0, { name: 'Tower District' })
+      await flushPromises()
+      draft.dropStop(0, { lat: 37.3, lng: -121.9 })
+      await flushPromises()
+      expect(names(draft)).toEqual(['Tower District'])
+      expect(placeNameAt).toHaveBeenCalledTimes(1)
+    })
+
+    it('names it again where it is dropped, not while it is dragged', async () => {
+      const draft = await withStop()
+      await flushPromises()
+      vi.mocked(placeNameAt).mockClear().mockResolvedValue('Madera')
+      draft.dragStop(0, { lat: 36.9, lng: -120 })
+      expect(placeNameAt).not.toHaveBeenCalled()
+      draft.dropStop(0, { lat: 36.96, lng: -120.06 })
+      await flushPromises()
+      expect(names(draft)).toEqual(['Madera'])
+      expect(placeNameAt).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves Stop N, and says nothing, when there is no name to give', async () => {
+      vi.mocked(placeNameAt).mockResolvedValue(null)
+      const draft = await withStop()
+      await flushPromises()
+      expect(names(draft)).toEqual(['Stop 1'])
+      expect(draft.submitError.value).toBe('')
     })
   })
 

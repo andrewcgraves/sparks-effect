@@ -205,7 +205,10 @@ PMTiles, and `useRouteEditor` wraps one terra-draw instance
 ways. In **easy mode** each click snaps to the nearest railway within 30 px and
 the railway itself is filled in between consecutive clicks (`RailGraph.walk`
 over the z14 tiles of the viewport, budget three times the straight run and
-at least 500 m). In **advanced mode** a click snaps but appends a straight
+at least 500 m). When the two clicks are too far apart for the viewport to hold
+the track between them, the editor loads the tiles in a corridor from one click
+to the other (4 km either side, then 15 km, for clicks up to 250 km apart) and
+walks again before giving up; the next click waits until that one has landed. In **advanced mode** a click snaps but appends a straight
 span, Shift places a free point, and terra-draw's select mode lets the author
 drag a point, pull a midpoint out into a new one, or right-click a point to
 remove it; import and paste live here. Where easy mode finds no railway it
@@ -233,11 +236,17 @@ checkbox to turn it off. A rename never re-vertexes a saved shape.
 **`VITE_RAIL_TILES_URL`.** The URL of a PMTiles file of OSM railways
 (source-layer `rail`, z4–14, `railway=rail|construction|proposed|…` with
 `name` and `maxspeed`, OSM way id as the feature id; building and hosting it
-is SPA-482). It is read with HTTP Range requests straight from wherever the
+is SPA-482). Until then, dev and build default it to a demo file in this
+repository, `public/rail/ca-nv.pmtiles` (z8–14, California and Nevada), set in
+`vite.config.ts`. The demo is cut from the Overture Maps 2026-12-16.0 release,
+which is OpenStreetMap data under the ODbL; it has existing railways and the
+California High-Speed Rail sections under construction, but no proposed lines, no
+Brightline West and no `maxspeed`. Delete the file and the default when SPA-482
+lands. The hosted file is read with HTTP Range requests straight from wherever the
 file is hosted, never through the API, so the host must send `Accept-Ranges`
-and CORS headers. Unset, the overlay is inert, easy mode is disabled with
+and CORS headers. With no URL at all, as in the unit tests, the overlay is inert, easy mode is disabled with
 "Railway snapping isn't configured here — drawing freely." and advanced mode
-works. For local development, point it at such a file served from a folder
+works. To try another file locally, serve it from a folder
 with CORS, for example:
 
 ```sh
@@ -459,7 +468,7 @@ in both of `vercel.json`'s rules (the catch-all and `/embed/`). What guards the 
 - The rail tiles host comes from `VITE_RAIL_TILES_URL` the same way and gets
   the same build-time check (`railTilesOriginMissingFromCsp`). The policy is
   static, so the origin is added to `connect-src` by hand when the hosting
-  lands (SPA-482; nothing is listed until it exists): the PMTiles file is read with Range requests by the page's
+  lands (SPA-482; the demo file is same-origin and needs nothing): the PMTiles file is read with Range requests by the page's
   `RailGraph` and by MapLibre's `pmtiles` protocol handler on the main thread,
   so `connect-src` is the one directive it needs.
 

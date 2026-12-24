@@ -69,7 +69,7 @@ const editor = useRouteEditor({
   setCoordinates,
   readOnly: () => geometryLocked.value,
 })
-const { mode: editorMode, drawing, railAvailable, lastSnap, zoomedOut, canUndo } = editor
+const { mode: editorMode, drawing, following, railAvailable, lastSnap, zoomedOut, canUndo } = editor
 const mapModules = [railOverlayModule(), editor.module]
 const fitCorners = computed(() => routeBoundsCorners(mapRoutes.value))
 
@@ -152,9 +152,14 @@ const stats = computed(() => {
   return pointCount.value < 2 ? points : `${points} · ${formatKm(lengthM.value)}`
 })
 
+// The name field is below the map, so a shape that is ready to save says what
+// it is waiting for rather than leaving the button off without a reason.
+const nameMissing = computed(() => !props.slug && pointCount.value >= 2 && !name.value.trim())
+
 const saveStatus = computed<{ label: string; tone: 'quiet' | 'dirty' | 'busy' | 'error' }>(() => {
   if (submitting.value) return { label: props.slug ? 'Saving…' : 'Creating…', tone: 'busy' }
   if (submitError.value) return { label: "Couldn't save", tone: 'error' }
+  if (nameMissing.value) return { label: 'Name this route to create it', tone: 'dirty' }
   if (hasChanges.value) return { label: props.slug ? 'Unsaved changes' : 'Not created yet', tone: 'dirty' }
   return { label: props.slug ? 'No changes' : 'Nothing here yet', tone: 'quiet' }
 })
@@ -242,51 +247,77 @@ watch(savedCount, () => toast('Changes saved'))
         data-testid="form-body"
       >
         <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
-            Identity
-          </h2>
-          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
-            <label :class="FIELD_LABEL_CLASS">
-              Route name
-              <input
-                v-model="name"
-                :class="FIELD_INPUT_CLASS"
-                data-testid="route-name"
-                type="text"
-                @blur="touchName"
-              >
-            </label>
-            <label :class="FIELD_LABEL_CLASS">
-              Mode
-              <select
-                v-model="mode"
-                :class="FIELD_INPUT_CLASS"
-                data-testid="route-mode"
-              >
-                <option
-                  v-for="option in ROUTE_MODES"
-                  :key="option"
-                  :value="option"
-                >
-                  {{ option }}
-                </option>
-              </select>
-            </label>
-          </div>
-          <label class="t-meta mt-3 flex items-center gap-2 text-ink">
-            <input
-              v-model="bidirectional"
-              type="checkbox"
-              data-testid="route-bidirectional"
-            >
-            Lines can run it in both directions
-          </label>
-        </section>
-
-        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
+          <h2 class="sr-only">
             Shape
           </h2>
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <template v-if="!geometryLocked">
+              <div
+                class="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Drawing mode"
+                data-testid="editor-mode"
+              >
+                <button
+                  type="button"
+                  :class="TOGGLE_BUTTON_CLASS"
+                  :aria-pressed="editorMode === 'easy'"
+                  :disabled="!railAvailable"
+                  data-testid="mode-easy"
+                  @click="editor.setMode('easy')"
+                >
+                  Easy · follows railways
+                </button>
+                <button
+                  type="button"
+                  :class="TOGGLE_BUTTON_CLASS"
+                  :aria-pressed="editorMode === 'advanced'"
+                  data-testid="mode-advanced"
+                  @click="editor.setMode('advanced')"
+                >
+                  Advanced
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  :class="TOGGLE_BUTTON_CLASS"
+                  :aria-pressed="drawing"
+                  data-testid="toggle-draw"
+                  @click="toggleDrawing"
+                >
+                  {{ drawLabel }}
+                </button>
+                <button
+                  type="button"
+                  :class="SECONDARY_BUTTON_CLASS"
+                  data-testid="route-undo"
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                  :disabled="!canUndo"
+                  @click="editor.undo()"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  :class="SECONDARY_BUTTON_CLASS"
+                  data-testid="clear-route"
+                  :disabled="pointCount === 0"
+                  @click="editor.clear()"
+                >
+                  Clear
+                </button>
+              </div>
+            </template>
+            <p class="t-meta flex flex-wrap gap-x-3 text-ink lg:ml-auto">
+              <span data-testid="route-stats">{{ stats }}</span>
+              <span
+                v-if="simplifyNote"
+                class="text-ink-muted"
+                data-testid="simplify-note"
+              >{{ simplifyNote }}</span>
+            </p>
+          </div>
           <p
             v-if="geometryLocked"
             class="t-meta mt-2 flex items-center gap-2 text-ink"
@@ -300,32 +331,6 @@ watch(savedCount, () => toast('Changes saved'))
             {{ geometryLockMessage }}
           </p>
           <template v-else>
-            <div
-              class="mt-3 flex flex-wrap gap-2"
-              role="group"
-              aria-label="Drawing mode"
-              data-testid="editor-mode"
-            >
-              <button
-                type="button"
-                :class="TOGGLE_BUTTON_CLASS"
-                :aria-pressed="editorMode === 'easy'"
-                :disabled="!railAvailable"
-                data-testid="mode-easy"
-                @click="editor.setMode('easy')"
-              >
-                Easy · follows railways
-              </button>
-              <button
-                type="button"
-                :class="TOGGLE_BUTTON_CLASS"
-                :aria-pressed="editorMode === 'advanced'"
-                data-testid="mode-advanced"
-                @click="editor.setMode('advanced')"
-              >
-                Advanced
-              </button>
-            </div>
             <p
               v-if="!railAvailable"
               class="t-meta mt-2 text-ink-muted"
@@ -334,105 +339,105 @@ watch(savedCount, () => toast('Changes saved'))
             >
               Railway snapping isn't configured here — drawing freely.
             </p>
-            <p
-              v-else
-              class="t-meta mt-2 text-ink-muted"
-              data-testid="mode-hint"
+            <!--
+              One line of a set height that says one thing at a time: a note
+              that came and went would move the map under the pointer between
+              one click and the next.
+            -->
+            <div
+              class="t-meta mt-2 flex min-h-9 items-center text-ink"
+              data-testid="draw-status"
             >
-              {{ modeHint }}
-            </p>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                :class="TOGGLE_BUTTON_CLASS"
-                :aria-pressed="drawing"
-                data-testid="toggle-draw"
-                @click="toggleDrawing"
+              <p
+                v-if="following"
+                role="status"
+                data-testid="rail-following"
               >
-                {{ drawLabel }}
-              </button>
-              <button
-                type="button"
-                :class="SECONDARY_BUTTON_CLASS"
-                data-testid="route-undo"
-                aria-keyshortcuts="Control+Z Meta+Z"
-                :disabled="!canUndo"
-                @click="editor.undo()"
-              >
-                Undo
-              </button>
-              <button
-                type="button"
-                :class="SECONDARY_BUTTON_CLASS"
-                data-testid="clear-route"
-                :disabled="pointCount === 0"
-                @click="editor.clear()"
-              >
-                Clear
-              </button>
-              <span
-                v-if="editor.loading.value"
-                class="t-meta text-ink-muted"
+                Following the railway…
+              </p>
+              <p
+                v-else-if="editor.loading.value"
+                class="text-ink-muted"
                 role="status"
                 data-testid="rail-loading"
               >
                 Loading railways…
-              </span>
-              <span
+              </p>
+              <p
                 v-else-if="drawing && editorMode === 'easy' && zoomedOut"
-                class="t-meta text-ink-muted"
+                class="text-ink-muted"
                 role="status"
                 data-testid="rail-zoom-in"
               >
                 {{ ROUTE_ZOOM_IN_CUE }}
-              </span>
-            </div>
-            <p
-              v-if="snapNote"
-              class="t-meta mt-2 text-ink"
-              role="status"
-              aria-live="polite"
-              data-testid="snap-note"
-            >
-              {{ snapNote }}
-            </p>
-            <p
-              v-if="noRailway"
-              class="t-meta mt-2 flex flex-wrap items-center gap-2 text-ink"
-              role="status"
-              aria-live="polite"
-              data-testid="no-railway"
-            >
-              <span
-                class="size-2 shrink-0 rounded-full bg-apricot"
-                aria-hidden="true"
-              />
-              No railway here — drawn straight. Switch to advanced to shape it.
-              <button
-                type="button"
-                :class="SECONDARY_BUTTON_CLASS"
-                data-testid="switch-advanced"
-                @click="editor.setMode('advanced')"
+              </p>
+              <p
+                v-else-if="noRailway"
+                class="flex flex-wrap items-center gap-2"
+                role="status"
+                aria-live="polite"
+                data-testid="no-railway"
               >
-                Switch to advanced
-              </button>
-            </p>
+                <span
+                  class="size-2 shrink-0 rounded-full bg-apricot"
+                  aria-hidden="true"
+                />
+                No railway here — drawn straight. Switch to advanced to shape it.
+                <button
+                  type="button"
+                  :class="SECONDARY_BUTTON_CLASS"
+                  data-testid="switch-advanced"
+                  @click="editor.setMode('advanced')"
+                >
+                  Switch to advanced
+                </button>
+              </p>
+              <p
+                v-else-if="snapNote"
+                role="status"
+                aria-live="polite"
+                data-testid="snap-note"
+              >
+                {{ snapNote }}
+              </p>
+              <p
+                v-else
+                class="text-ink-muted"
+                data-testid="mode-hint"
+              >
+                {{ modeHint }}
+              </p>
+            </div>
           </template>
-          <p
-            class="t-meta mt-2 text-ink"
-            data-testid="route-stats"
-          >
-            {{ stats }}
-          </p>
-          <p
-            v-if="simplifyNote"
-            class="t-meta mt-1 text-ink-muted"
-            data-testid="simplify-note"
-          >
-            {{ simplifyNote }}
-          </p>
+        </section>
+
+        <div
+          class="h-[65vh] min-h-96"
+          data-testid="map-panel"
+        >
+          <MapView
+            label="Route editor map"
+            :loading="false"
+            :isochrone-data="null"
+            :routes="[]"
+            :stations="[]"
+            :modules="mapModules"
+            :fit-to="fitCorners"
+            :placement-armed="drawing"
+            :placement-cue="placementCue"
+            hide-isochrone-legend
+          />
+        </div>
+
+        <section
+          v-if="editorMode === 'advanced' || geometryLocked"
+          class="rounded-(--radius-box) border border-border bg-surface p-4"
+        >
+          <h2 class="font-display text-h3 text-ink-true">
+            Import and simplify
+          </h2>
           <label
-            v-if="editorMode === 'advanced' && !geometryLocked"
+            v-if="!geometryLocked"
             class="t-meta mt-2 flex items-center gap-2 text-ink"
           >
             <input
@@ -443,14 +448,10 @@ watch(savedCount, () => toast('Changes saved'))
             Simplify on save — points within {{ SIMPLIFY_TOLERANCE_M }} m of a straight run are dropped
           </label>
 
-          <p
-            v-if="editorMode === 'advanced' || geometryLocked"
-            class="t-meta mt-4 text-ink-muted"
-          >
+          <p class="t-meta mt-4 text-ink-muted">
             Or import a GeoJSON line: a LineString, a Feature holding one, or a collection with exactly one.
           </p>
           <div
-            v-if="editorMode === 'advanced' || geometryLocked"
             class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
             data-testid="import-controls"
           >
@@ -507,23 +508,47 @@ watch(savedCount, () => toast('Changes saved'))
           </p>
         </section>
 
-        <div
-          class="h-[70vh]"
-          data-testid="map-panel"
-        >
-          <MapView
-            label="Route editor map"
-            :loading="false"
-            :isochrone-data="null"
-            :routes="[]"
-            :stations="[]"
-            :modules="mapModules"
-            :fit-to="fitCorners"
-            :placement-armed="drawing"
-            :placement-cue="placementCue"
-            hide-isochrone-legend
-          />
-        </div>
+        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
+          <h2 class="font-display text-h3 text-ink-true">
+            Details
+          </h2>
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
+            <label :class="FIELD_LABEL_CLASS">
+              Route name
+              <input
+                v-model="name"
+                :class="FIELD_INPUT_CLASS"
+                data-testid="route-name"
+                type="text"
+                @blur="touchName"
+              >
+            </label>
+            <label :class="FIELD_LABEL_CLASS">
+              Mode
+              <select
+                v-model="mode"
+                :class="FIELD_INPUT_CLASS"
+                data-testid="route-mode"
+              >
+                <option
+                  v-for="option in ROUTE_MODES"
+                  :key="option"
+                  :value="option"
+                >
+                  {{ option }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <label class="t-meta mt-3 flex items-center gap-2 text-ink">
+            <input
+              v-model="bidirectional"
+              type="checkbox"
+              data-testid="route-bidirectional"
+            >
+            Lines can run it in both directions
+          </label>
+        </section>
 
         <section class="rounded-(--radius-box) border border-border bg-surface p-4">
           <h2 class="font-display text-h3 text-ink-true">
@@ -569,7 +594,7 @@ watch(savedCount, () => toast('Changes saved'))
           </button>
         </div>
         <p
-          v-if="validationMessage"
+          v-if="validationMessage && !drawing"
           class="t-error"
           role="alert"
           data-testid="validation-error"

@@ -46,6 +46,27 @@ export function tileRange([w, s, e, n]: Bbox, zoom: number): TileRange {
   return { x0, y0, x1, y1 }
 }
 
+// The tiles whose square comes within marginM of the straight line from a to b.
+export function corridorTiles(a: LngLat, b: LngLat, marginM: number, zoom: number): [number, number][] {
+  const [ax, ay] = lngLatToPixel(a, zoom, 1)
+  const [bx, by] = lngLatToPixel(b, zoom, 1)
+  // Half a tile's diagonal past the margin, since a tile is measured from its
+  // centre; the higher latitude has the most tiles to a metre.
+  const reach = marginM / metresPerPixel(Math.max(Math.abs(a[1]), Math.abs(b[1])), zoom, 1) + Math.SQRT1_2
+  const last = 2 ** zoom - 1
+  const lengthSq = (bx - ax) ** 2 + (by - ay) ** 2
+  const tiles: [number, number][] = []
+  for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - reach)); x <= Math.min(last, Math.max(ax, bx) + reach); x++) {
+    for (let y = Math.max(0, Math.floor(Math.min(ay, by) - reach)); y <= Math.min(last, Math.max(ay, by) + reach); y++) {
+      const dx = x + 0.5 - ax
+      const dy = y + 0.5 - ay
+      const t = lengthSq > 0 ? Math.min(1, Math.max(0, (dx * (bx - ax) + dy * (by - ay)) / lengthSq)) : 0
+      if (Math.hypot(dx - t * (bx - ax), dy - t * (by - ay)) <= reach) tiles.push([x, y])
+    }
+  }
+  return tiles
+}
+
 export function metresPerPixel(lat: number, zoom: number, extent: number): number {
   // Web Mercator is conformal, so at one latitude a pixel is the same length
   // of ground in every direction: planar maths in pixel space is the same

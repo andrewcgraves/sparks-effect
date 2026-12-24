@@ -51,6 +51,10 @@ export const GRAPH_DEBOUNCE_MS = 250
 export const WALK_MIN_BUDGET_M = 500
 export const WALK_BUDGET_FACTOR = 3
 export const SNAP_CANDIDATES = 3
+// How far either side of the straight run between two clicks to look for the
+// railway joining them, tried in turn, and the longest run to look along.
+export const FOLLOW_MARGINS_M = [4_000, 15_000]
+export const FOLLOW_MAX_M = 250_000
 export const COORDINATE_PRECISION = 9
 export const UNDO_LIMIT = 50
 // Over the route map's line width, and in the accent of the primary action:
@@ -145,6 +149,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
   const drawing = ref(false)
   const loading = ref(false)
   const zoomedOut = ref(false)
+  const following = ref(false)
   const lastSnap = ref<SnapNote | null>(null)
   const spans = ref<RouteSpan[]>([])
   const freeSpanCount = computed(() => spans.value.filter((span) => span.provenance === 'free').length)
@@ -192,7 +197,8 @@ export function useRouteEditor(options: RouteEditorOptions) {
   // resets its drawing state (afterFeatureUpdated, terra-draw 1.37), so the
   // route is a committed feature this module appends to instead.
   function captureClick(event: TerraDrawMouseEvent): boolean {
-    if (!drawing.value) return false
+    // One click at a time: the next is drawn from wherever this one ends up.
+    if (!drawing.value || following.value) return false
     // Too far out for the railways to load: an easy-mode click would only
     // ever be drawn straight, so it is refused until the author zooms in.
     if (mode.value === 'easy' && map && map.getZoom() < GRAPH_MIN_ZOOM) {
@@ -203,9 +209,56 @@ export function useRouteEditor(options: RouteEditorOptions) {
     // Railways still arriving: a click on one would read as "no railway
     // here" and be drawn straight, so in easy mode it is not taken yet.
     if (!hit && mode.value === 'easy' && loading.value) return false
-    const choice = chooseSnap(event, hit)
+    const candidates = snapCandidates(event, hit)
+    const choice = chooseSnap(event, hit, candidates)
+    const previous = points[points.length - 1]
+    if (candidates.length > 0 && previous && !choice.path && canFollow(previous, choice.clicked)) {
+      void follow(event, hit, candidates, choice.clicked)
+      return false
+    }
     commitClick(choice.clicked, choice.hit, choice.path)
     return false
+  }
+
+  function canFollow(from: LngLat, to: LngLat): boolean {
+    if (!graph || !source || samePoint(from, to)) return false
+    if (chainageAlong([from, to])[1] > FOLLOW_MAX_M) return false
+    return FOLLOW_MARGINS_M.some((margin) => !graph!.hasAlong(from, to, margin))
+  }
+
+  // Only the tiles the map has shown are loaded, so two clicks with a pan or a
+  // zoom between them can sit on one railway with a gap in the middle. The
+  // tiles between them are fetched before the span is given up as straight.
+  async function follow(
+    event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>,
+    hit: RailHit | null,
+    candidates: RailHit[],
+    to: LngLat,
+  ): Promise<void> {
+    if (!graph || !source) return
+    const mine = generation
+    const before = points
+    const from = before[before.length - 1]
+    let choice = chooseSnap(event, hit, candidates)
+    following.value = true
+    try {
+      for (const margin of FOLLOW_MARGINS_M) {
+        const loaded = await graph.extendAlong(source, from, to, margin)
+        // An undo, a clear or an import while the tiles were out has moved the
+        // end this click was drawn from, so it has nothing to join on to.
+        if (mine !== generation || points !== before || options.readOnly()) return
+        if (!loaded) continue
+        choice = chooseSnap(event, hit, candidates)
+        if (choice.path) break
+      }
+    } catch {
+      // Tiles that would not load leave the span straight and flagged, the
+      // same as a railway that is not there; Undo and a second click retry.
+      if (mine !== generation || points !== before || options.readOnly()) return
+    } finally {
+      if (mine === generation) following.value = false
+    }
+    commitClick(choice.clicked, choice.hit, choice.path)
   }
 
   function walkBudgetM(from: LngLat, to: LngLat): number {
@@ -215,18 +268,24 @@ export function useRouteEditor(options: RouteEditorOptions) {
     return Math.max(WALK_MIN_BUDGET_M, WALK_BUDGET_FACTOR * chainageAlong([from, to])[1])
   }
 
+  // The nearest railway is not always the one the route can reach: beside
+  // double track, or a siding, the click often lands nearer the other track,
+  // so the nearest few ways are kept to be tried in turn.
+  function snapCandidates(event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>, hit: RailHit | null): RailHit[] {
+    if (mode.value !== 'easy' || !graph || !hit) return []
+    return graph.nearestPoints([event.lng, event.lat], snapRadiusM(event.lat), SNAP_CANDIDATES)
+  }
+
   function chooseSnap(
     event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>,
     hit: RailHit | null,
+    candidates: RailHit[],
   ): { clicked: LngLat; hit: RailHit | null; path: LngLat[] | null } {
     const clickedAt = (h: RailHit | null): LngLat => toDrawPrecision([h ? h.point : [event.lng, event.lat]])[0]
     const previous = points[points.length - 1]
-    if (mode.value !== 'easy' || !graph || !hit || !previous) return { clicked: clickedAt(hit), hit, path: null }
-    // The nearest railway is not always the one the route can reach: beside
-    // double track, or a siding, the click often lands nearer the other
-    // track, so the nearest few ways are tried in turn and the first the
-    // route can walk to wins. The guide still shows the nearest.
-    for (const candidate of graph.nearestPoints([event.lng, event.lat], snapRadiusM(event.lat), SNAP_CANDIDATES)) {
+    if (!graph || !previous) return { clicked: clickedAt(hit), hit, path: null }
+    // The first the route can walk to wins. The guide still shows the nearest.
+    for (const candidate of candidates) {
       const clicked = clickedAt(candidate)
       const path = graph.walk(previous, clicked, walkBudgetM(previous, clicked))
       if (path) return { clicked, hit: candidate, path }
@@ -609,6 +668,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
       drawing.value = false
       loading.value = false
       zoomedOut.value = false
+      following.value = false
     },
   }
 
@@ -622,6 +682,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
     drawing,
     loading,
     zoomedOut,
+    following,
     lastSnap,
     spans,
     freeSpanCount,

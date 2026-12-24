@@ -1,6 +1,6 @@
 import { VectorTile } from '@mapbox/vector-tile'
 import { PbfReader } from 'pbf'
-import { lngLatToPixel, metresPerPixel, pixelToLngLat, tileRange } from './tileMath'
+import { corridorTiles, lngLatToPixel, metresPerPixel, pixelToLngLat, tileRange } from './tileMath'
 import type { Bbox, LngLat } from './tileMath'
 
 export type { Bbox, LngLat } from './tileMath'
@@ -102,12 +102,27 @@ export class RailGraph {
 
   async extend(source: RailTileSource, bbox: Bbox): Promise<void> {
     const { x0, y0, x1, y1 } = tileRange(bbox, this.zoom)
-    const wanted: [number, number][] = []
+    const tiles: [number, number][] = []
     for (let x = x0; x <= x1; x++) {
-      for (let y = y0; y <= y1; y++) {
-        if (!this.loadedTiles.has(`${x}/${y}`)) wanted.push([x, y])
-      }
+      for (let y = y0; y <= y1; y++) tiles.push([x, y])
     }
+    await this.loadTiles(source, tiles)
+  }
+
+  // Load the tiles along the straight line from a to b, so a walk can follow a
+  // railway between two points the map was never moved along. False when every
+  // one of them was in already, and a walk that failed would fail again.
+  async extendAlong(source: RailTileSource, a: LngLat, b: LngLat, marginM: number): Promise<boolean> {
+    return this.loadTiles(source, corridorTiles(a, b, marginM, this.zoom))
+  }
+
+  hasAlong(a: LngLat, b: LngLat, marginM: number): boolean {
+    return corridorTiles(a, b, marginM, this.zoom).every(([x, y]) => this.loadedTiles.has(`${x}/${y}`))
+  }
+
+  private async loadTiles(source: RailTileSource, range: [number, number][]): Promise<boolean> {
+    const wanted = range.filter(([x, y]) => !this.loadedTiles.has(`${x}/${y}`))
+    if (wanted.length === 0) return false
     const tiles = await Promise.all(wanted.map(([x, y]) => source.tile(this.zoom, x, y)))
     // Adding a tile is idempotent (every node and edge is keyed), so two
     // overlapping extend() calls racing on the same tile cost time, not
@@ -122,6 +137,7 @@ export class RailGraph {
       this.loadedTiles.add(`${x}/${y}`)
     })
     if (added) this.linkParallelTracks()
+    return true
   }
 
   nearestPoint(p: LngLat, maxOffsetM: number): RailHit | null {

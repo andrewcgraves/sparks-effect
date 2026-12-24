@@ -91,10 +91,15 @@ function linkPreviewPlugin(): Plugin {
   }
 }
 
+// Demo railway data for the route builder, served from this site's own public/
+// until SPA-482 hosts the real file. VITE_RAIL_TILES_URL, when set, wins.
+const DEMO_RAIL_TILES_URL = '/rail/ca-nv.pmtiles'
+
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const apiBaseUrl = process.env.VITE_API_BASE_URL ?? env.VITE_API_BASE_URL
   const railTilesUrl = process.env.VITE_RAIL_TILES_URL ?? env.VITE_RAIL_TILES_URL
+  const useDemoRailTiles = !railTilesUrl && mode !== 'test'
   // The API and rail-tile hosts live only in Vercel's env settings, out of the
   // repo's sight. A Vercel build (a PR preview included) whose host
   // vercel.json's CSP does not name fails here, rather than shipping a page
@@ -119,6 +124,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       // Vercel sets the commit SHA at build time; local builds show "dev".
       __BUILD_VERSION__: JSON.stringify(shortCommitSha(process.env.VERCEL_GIT_COMMIT_SHA)),
+      ...(useDemoRailTiles && { 'import.meta.env.VITE_RAIL_TILES_URL': JSON.stringify(DEMO_RAIL_TILES_URL) }),
     },
     test: {
       environment: 'happy-dom',
