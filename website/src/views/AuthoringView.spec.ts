@@ -250,7 +250,7 @@ describe('AuthoringView', () => {
       const { wrapper } = await mountAuthoring()
       await flushPromises()
       const empty = wrapper.get('[data-testid="routes-empty"]')
-      expect(empty.text()).toContain('A route is the shape a line runs along.')
+      expect(wrapper.get('[data-testid="route-definition"]').text()).toContain('The path on the map.')
       expect(empty.text()).toContain("You haven't drawn one yet.")
     })
 
@@ -288,22 +288,35 @@ describe('AuthoringView', () => {
       expect(wrapper.find('[data-testid="authoring-empty"]').exists()).toBe(false)
     })
 
-    it('shows one panel explaining a line and a network', async () => {
+    it('tells a route, a line and a network apart, in the order they are made', async () => {
       const panel = (await mountEmpty()).get('[data-testid="authoring-empty"]')
-      expect(panel.text()).toContain('Start by drawing a line')
-      expect(panel.text()).toContain('stops along a route')
+      expect(panel.text()).toContain('Start by drawing a route')
+      expect(panel.findAll('h3').map((h) => h.text())).toEqual(['Route', 'Line', 'Network'])
+      expect(panel.text()).toContain('trains that run along a route')
       expect(panel.text()).toContain('riders can change between them')
     })
 
-    it('offers creating the first line as the only action', async () => {
+    it('leads with drawing a route, and lets an author start on a curated one', async () => {
       const wrapper = await mountEmpty()
-      const panel = wrapper.get('[data-testid="authoring-empty"]')
-      const links = panel.findAll('a')
-      expect(links).toHaveLength(1)
-      expect(links[0]!.text()).toBe('Create your first line')
-      expect(links[0]!.attributes('href')).toBe('/authoring/services/new')
+      const links = wrapper.get('[data-testid="authoring-empty"]').findAll('a')
+      expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
+        ['Draw a route', '/authoring/routes/new'],
+        ['Or create a line on a curated route', '/authoring/services/new'],
+      ])
       expect(wrapper.find('[data-testid="new-service-link"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="new-scenario-link"]').exists()).toBe(false)
+    })
+
+    it('offers a line on the first route once it is drawn', async () => {
+      vi.mocked(fetchMyRoutes).mockResolvedValue([stubRoute])
+      const link = (await mountEmpty()).get('[data-testid="first-service-link"]')
+      expect(link.attributes('href')).toBe('/authoring/services/new?route=main-line')
+    })
+
+    it('leaves the choice of route to the line when there are several', async () => {
+      vi.mocked(fetchMyRoutes).mockResolvedValue([stubRoute, { ...stubRoute, id: 'rt2', slug: 'spur' }])
+      const link = (await mountEmpty()).get('[data-testid="first-service-link"]')
+      expect(link.attributes('href')).toBe('/authoring/services/new')
     })
 
     it('replaces the two per-list empty states', async () => {
@@ -337,7 +350,7 @@ describe('AuthoringView', () => {
     const { wrapper } = await mountAuthoring()
     await flushPromises()
     const empty = wrapper.get('[data-testid="scenarios-empty"]')
-    expect(empty.text()).toContain('Combine your lines into a network so riders can change between them.')
+    expect(empty.text()).toContain('Your lines are ready to combine.')
     const link = empty.get('[data-testid="first-scenario-link"]')
     expect(link.attributes('href')).toBe('/authoring/scenarios/new')
   })
@@ -348,7 +361,7 @@ describe('AuthoringView', () => {
     const { wrapper } = await mountAuthoring()
     await flushPromises()
     const empty = wrapper.get('[data-testid="scenarios-empty"]')
-    expect(empty.text()).toContain('A network combines lines so riders can change between them.')
+    expect(wrapper.get('[data-testid="network-definition"]').text()).toContain('riders can change between them')
     expect(empty.find('[data-testid="first-scenario-link"]').exists()).toBe(false)
   })
 
@@ -357,7 +370,7 @@ describe('AuthoringView', () => {
     vi.mocked(fetchMyScenarios).mockResolvedValue([stubScenario])
     const { wrapper } = await mountAuthoring()
     await flushPromises()
-    expect(wrapper.get('[data-testid="services-empty"]').text()).toContain('stops along a route')
+    expect(wrapper.get('[data-testid="line-definition"]').text()).toContain('trains that run along a route')
   })
 
   it('shows an error state when fetching services fails, without blocking scenarios', async () => {

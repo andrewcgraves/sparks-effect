@@ -7,6 +7,7 @@ import { useServiceDraft } from '../composables/useServiceDraft'
 import { useToast } from '../composables/useToast'
 import type { DraftStop } from '../stores/drafts'
 import { MAX_DESCRIPTION_CHARS, MAX_SUBTEXT_CHARS, type SnapCoord as LatLng } from '../api/authoring'
+import { definitionOf } from '../copy/authoring'
 import BreadcrumbTrail from '../components/BreadcrumbTrail.vue'
 import { AUTHORING_CRUMB, type Crumb } from '../components/crumbs'
 import MapView from '../components/MapView.vue'
@@ -476,6 +477,7 @@ watch(createdSlug, (created) => {
     <PageHeader
       class="mt-8"
       :title="slug ? 'Edit line' : 'New line'"
+      :subtitle="slug ? undefined : definitionOf('line')"
     />
 
     <div
@@ -585,6 +587,9 @@ watch(createdSlug, (created) => {
             <h2 class="font-display text-h3 text-ink-true">
               Route &amp; stops
             </h2>
+            <p class="t-note mt-1 text-ink-muted">
+              A line runs along a route. Draw your own, or pick a curated one.
+            </p>
             <LoadingRegion
               v-if="routesLoading"
               label="Loading routes"
@@ -649,10 +654,10 @@ watch(createdSlug, (created) => {
               </label>
               <router-link
                 :to="{ path: '/authoring/routes/new', query: { return: route?.fullPath } }"
-                :class="[ACTION_LINK_CLASS, 'pb-2']"
+                :class="SECONDARY_BUTTON_CLASS"
                 data-testid="draw-route-link"
               >
-                Draw a new route…
+                Draw a new route
               </router-link>
             </div>
             <p

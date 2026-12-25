@@ -302,10 +302,17 @@ still worded ("Used by 2 lines. Move them to another route first."). A route
 whose `dependents` the API did not send reads as "Use unknown" on the authoring
 page and leaves the shape editable.
 
+**Telling a route from a line.** My authoring lists routes, lines and networks
+in the order they are made, each with its icon (`AuthoredIcon.vue`: a path, the
+path with stops, two meeting at a stop), its one-sentence definition from
+`src/copy/authoring.ts` and its own "New …" button. A new author's page shows
+the three side by side and leads with "Draw a route"; the first route drawn is
+then offered its first line.
+
 **The picker and the round trip.** The line editor's route picker lists the
 author's own routes under "Your routes" above the curated ones under "Curated
 routes", omitting an empty group; one list failing only loses its group, and
-the error state appears only when both fail. "Draw a new route…" beside the
+the error state appears only when both fail. "Draw a new route" beside the
 picker opens the builder with `?return=<the editor's path>`. On a create the
 builder goes back to that path with `?route=<slug>` instead of on to the
 route's editor; the line editor picks that route once its draft has started

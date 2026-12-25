@@ -302,6 +302,17 @@ async function main(): Promise<void> {
   await signIn(page)
   const token = await signInByApi(EMAIL, PASSWORD)
 
+  await check('SPA-90', 'tells a new author a route from a line, and leads to drawing one', async () => {
+    await page.goto(`${SITE}/authoring`)
+    await id(page, 'first-route-link').waitFor()
+    const kinds = await id(page, 'authoring-empty').getByRole('heading', { level: 3 }).allTextContents()
+    expect(kinds.map((kind) => kind.trim()).join() === 'Route,Line,Network', `the page explains ${kinds.join()}`)
+    await page.screenshot({ path: join(OUT, '0-new-author.png') })
+    await id(page, 'first-route-link').click()
+    await page.waitForURL('**/authoring/routes/new')
+    return kinds.map((kind) => kind.trim()).join(', then ')
+  })
+
   await openBuilder(page)
   await page.waitForTimeout(3_000)
   await page.screenshot({ path: join(OUT, '1-open.png') })
@@ -540,7 +551,7 @@ async function main(): Promise<void> {
     return 'used by 1 line; the same shape saves, a new shape and a delete both answer 409'
   })
   await page.goto(`${SITE}/authoring`)
-  await check('SPA-407', 'lists the route under My routes with the lines that use it', async () => {
+  await check('SPA-407', 'lists the route in My authoring with the lines that use it', async () => {
     const row = page.getByTestId('route-link').filter({ hasText: ROUTE_NAME })
     await row.waitFor({ state: 'visible' })
     const text = ((await row.textContent()) ?? '').replace(/\s+/g, ' ').trim()

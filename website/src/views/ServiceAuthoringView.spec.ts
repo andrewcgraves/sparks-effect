@@ -213,7 +213,7 @@ describe('ServiceAuthoringView', () => {
     const wrapper = mount(ServiceAuthoringView, { global: { plugins: [router], stubs: { MapView: true } } })
     await flushPromises()
     const link = wrapper.get('[data-testid="draw-route-link"]')
-    expect(link.text()).toBe('Draw a new route…')
+    expect(link.text()).toBe('Draw a new route')
     expect(link.attributes('href')).toBe('/authoring/routes/new?return=/authoring/services/new')
   })
 

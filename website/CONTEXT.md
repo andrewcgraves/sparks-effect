@@ -28,9 +28,9 @@ not renamed to match, and URLs are tidied separately (SPA-456).
 
 | Product word | Domain word | Where it appears |
 | --- | --- | --- |
-| **Line** | service | Everywhere a person reads about one stopping pattern: the cover page, a published line's page, authoring ("My lines", "+ New line", "Line name", "Delete line"), publication status, admin's published list, and errors and confirmations about one |
-| **Network** | scenario | A set of lines, curated or authored: the cover page, the network page, authoring ("My networks", "+ New network", "Network name"), the network builder's list of member lines, and errors and confirmations about one |
-| **Route** | route | The geometry a line runs along — a drawn LineString. Seen mostly by authors — picking a route for a line, stops sitting on or off the route, authoring ("My routes", "+ New route", "Route name", "Delete route") — though public route pages exist (`/routes/:slug`, in the sitemap and link previews). Never use it for a line or a network, and never say *alignment* or *track* in copy. See [Routes an author draws](#routes-an-author-draws) |
+| **Line** | service | Everywhere a person reads about one stopping pattern: the cover page, a published line's page, authoring ("Lines", "New line", "Line name", "Delete line"), publication status, admin's published list, and errors and confirmations about one |
+| **Network** | scenario | A set of lines, curated or authored: the cover page, the network page, authoring ("Networks", "New network", "Network name"), the network builder's list of member lines, and errors and confirmations about one |
+| **Route** | route | The geometry a line runs along — a drawn LineString. Seen mostly by authors — picking a route for a line, stops sitting on or off the route, authoring ("Routes", "New route", "Route name", "Delete route") — though public route pages exist (`/routes/:slug`, in the sitemap and link previews). Never use it for a line or a network, and never say *alignment* or *track* in copy. See [Routes an author draws](#routes-an-author-draws) |
 | **Point** | coordinate, vertex | One position along a route. The builder counts them ("2 points"), a fault names one ("Point 3"), and never says *vertex* or *coordinate* in copy |
 | **In use** | dependents | A route that lines are built on. Read "Used by N lines"; a route with none is "Not used yet". See [Routes an author draws](#routes-an-author-draws) |
 | **Travel zone** | isochrone | See [Travel zone](#travel-zone) |
