@@ -24,8 +24,13 @@ import {
 import {
   RAIL_CONSTRUCTION_LAYER_ID,
   RAIL_EXISTING_LAYER_ID,
+  RAIL_HOVER_LAYER_ID,
   RAIL_PROPOSED_LAYER_ID,
+  RAIL_YARD_LAYER_ID,
   ROUTE_EDITOR_LAYER_IDS,
+  ROUTE_SKETCH_CASING_LAYER_ID,
+  ROUTE_SKETCH_FREE_LAYER_ID,
+  ROUTE_SKETCH_LINE_LAYER_ID,
 } from './railLayerIds'
 
 function spec(id: string): AddLayerObject {
@@ -46,7 +51,7 @@ function paintMap() {
 }
 
 describe('layerStack', () => {
-  it('is origin, egress, highlight, outline, route, ridden, progress, cap hit, dots, walk, stop preview, rail, then the editor', () => {
+  it('is origin, egress, highlight, outline, route, ridden, progress, cap hit, dots, walk, stop preview, rail, the route sketch, then the editor', () => {
     expect(layerStack()).toEqual([
       ISOCHRONE_ORIGIN_LAYER_ID,
       ISOCHRONE_LAYER_ID,
@@ -62,9 +67,14 @@ describe('layerStack', () => {
       LEADER_LAYER_ID,
       RAW_STOP_LAYER_ID,
       SNAPPED_STOP_LAYER_ID,
+      RAIL_HOVER_LAYER_ID,
+      RAIL_YARD_LAYER_ID,
       RAIL_EXISTING_LAYER_ID,
       RAIL_CONSTRUCTION_LAYER_ID,
       RAIL_PROPOSED_LAYER_ID,
+      ROUTE_SKETCH_CASING_LAYER_ID,
+      ROUTE_SKETCH_LINE_LAYER_ID,
+      ROUTE_SKETCH_FREE_LAYER_ID,
       'route-editor-polygon',
       'route-editor-polygon-outline',
       'route-editor-linestring',

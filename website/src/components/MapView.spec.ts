@@ -71,6 +71,7 @@ const {
   mockPopupAddTo,
   mockPopupRemove,
   mockGetZoom,
+  mockGetCenter,
   mockSetStyle,
 } = vi.hoisted(() => {
   const canvas = { style: { cursor: '' } }
@@ -102,6 +103,7 @@ const {
     mockPopupAddTo: vi.fn(),
     mockPopupRemove: vi.fn(),
     mockGetZoom: vi.fn(() => 7),
+    mockGetCenter: vi.fn(() => 'LngLat(-122, 37)'),
     mockSetStyle: vi.fn(),
   }
 })
@@ -138,6 +140,7 @@ vi.mock('maplibre-gl', () => ({
     this['setPaintProperty'] = mockSetPaintProperty
     this['setFilter'] = mockSetFilter
     this['getZoom'] = mockGetZoom
+    this['getCenter'] = mockGetCenter
     this['touchZoomRotate'] = { disableRotation: vi.fn() }
     this['keyboard'] = { disableRotation: vi.fn() }
     this['setStyle'] = mockSetStyle
@@ -1078,6 +1081,21 @@ describe('MapView', () => {
     )
   })
 
+  it('leaves the map where the reader took it while it was still loading', async () => {
+    const wrapper = mount(MapView, { props: defaultProps })
+    const container = wrapper.element.querySelector('div') ?? wrapper.element
+    for (const el of [container, wrapper.element, ...wrapper.element.querySelectorAll('div')]) {
+      Object.defineProperty(el, 'clientWidth', { value: 800, configurable: true })
+      Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true })
+    }
+    notifyResize()
+    await new Promise((done) => requestAnimationFrame(done))
+    expect(mockFitBounds).toHaveBeenCalledTimes(1)
+    mockGetCenter.mockReturnValueOnce('LngLat(-118, 34)')
+    await triggerMapLoad()
+    expect(mockFitBounds).toHaveBeenCalledTimes(1)
+  })
+
   it('initializes map centered on the route bounds when routes are provided at mount time', async () => {
     const { Map } = await import('maplibre-gl')
     mount(MapView, { props: { ...defaultProps, routes: [stubRoute] } })
@@ -1706,9 +1724,9 @@ describe('MapView', () => {
     })
 
     it('keeps the zoom when the map is already closer in than that', async () => {
-      mockGetZoom.mockReturnValueOnce(15)
       const wrapper = mount(MapView, { props: defaultProps })
       await triggerMapLoad()
+      mockGetZoom.mockReturnValueOnce(15)
 
       await wrapper.setProps({ centerOn: { lat: 36.74, lng: -119.79 } })
 

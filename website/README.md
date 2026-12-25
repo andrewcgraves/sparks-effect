@@ -188,51 +188,75 @@ sources. `api.stadiamaps.com` is in the CSP's `connect-src`.
 
 An author draws their own routes at `/authoring/routes/new` and edits them at
 `/authoring/routes/<slug>` (`RouteBuilderView.vue`, `useRouteDraft.ts`), against
-the API's `/api/me/routes`. The form takes a name, a mode, whether lines can
-run it in both directions, and a description. The shape is drawn on the map
-(below) or, in advanced mode, imported from a `.geojson`/`.json` file or
-pasted GeoJSON: a bare `LineString`, a `Feature` holding one, or a
-`FeatureCollection` holding exactly one (`normaliseImportedGeoJson` in
-`src/routeGeometry.ts`). Altitude and consecutive repeated points are dropped,
-since the API refuses a zero-length span; a `MultiLineString` is refused for
-now with "Only a single line can be imported." The page shows the point count
-and the length in km (the last chainage of `chainageAlong`).
+the API's `/api/me/routes`. The map fills the page, and a panel beside it (under
+it below 64rem) holds the rest: before there is a route, a place search and a
+few places to start; after, its name, length and the railways it follows. The
+mode, direction, description and import are behind Options. A shape is imported
+from a `.geojson`/`.json` file or pasted GeoJSON: a bare `LineString`, a
+`Feature` holding one, or a `FeatureCollection` holding exactly one
+(`normaliseImportedGeoJson` in `src/routeGeometry.ts`). Altitude and consecutive
+repeated points are dropped, since the API refuses a zero-length span; a
+`MultiLineString` is refused for now with "Only a single line can be imported."
 
-**Drawing: easy and advanced.** The builder's `MapView` carries two modules of
-its own (`modules` prop): `useRailOverlay` draws OSM railways from our own
-PMTiles, and `useRouteEditor` wraps one terra-draw instance
-(`terra-draw` 1.37 with `terra-draw-maplibre-gl-adapter` 1.5) configured two
-ways. In **easy mode** each click snaps to the nearest railway within 30 px and
-the railway itself is filled in between consecutive clicks (`RailGraph.walk`
-over the z14 tiles of the viewport, budget three times the straight run and
-at least 500 m). When the two clicks are too far apart for the viewport to hold
-the track between them, the editor loads the tiles in a corridor from one click
-to the other (4 km either side, then 15 km, then up to 40 km
-on a long span, for clicks up to 250 km apart) and
-walks again before giving up; the next click waits until that one has landed. In **advanced mode** a click snaps but appends a straight
-span, Shift places a free point, and terra-draw's select mode lets the author
-drag a point, pull a midpoint out into a new one, or right-click a point to
-remove it; import and paste live here. Where easy mode finds no railway it
-draws the span straight, flags it and offers advanced mode. Switching mode
-keeps the shape. One point drawn in easy mode after another is the editor's
-own gesture, not terra-draw's drawing mode: terra-draw's line-string mode can
-only start lines of its own and resets its drawing state when a line it is
-drawing is rewritten, so the editor takes the click through the mode's
-`pointerEvents.leftClick` gate, snaps it through `snapping.toCustom`, and
-rewrites one committed feature with `updateFeatureGeometry`. Escape finishes
-drawing, as it does stop placement. **Undo** (or Ctrl+Z / Cmd+Z outside a text
-field) takes back the last action — an easy-mode click and the whole span it
-walked, a drag, a midpoint, a removed point, an import or a Clear — from a
-history of the last 50. A route that lines are built on is shown
-but cannot be drawn on. terra-draw, its adapter and `pmtiles` are imported
-inside the modules' `attach`, so they land in the builder's chunk and nowhere
-else.
+A new route is ready for its first click when the page opens; a saved one waits
+for Draw. Its name is filled in from the towns at each end
+(`useSuggestedRouteName`) and kept up with the route until the author types one.
+
+**The ground.** Every other map on the site is Positron, grey on purpose so a
+travel zone's colour stands out. A route is drawn against the land, so this map
+(`terrain` on `MapView`, `src/terrainStyle.ts`) puts the colour back into the
+same style: water, woods, parks and peaks, over hill shading from
+[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/). It is
+always the OpenFreeMap style, on previews too, since the recolouring is written
+against its layer names. A plain scroll zooms it.
+
+**Drawing.** The builder's `MapView` carries three modules of its own (`modules`
+prop). `useRailOverlay` draws OSM railways from our own PMTiles, at every zoom,
+and lights up the one under the pointer. `useRouteSketch` draws the route.
+`useRouteEditor` wraps one terra-draw instance (`terra-draw` 1.37 with
+`terra-draw-maplibre-gl-adapter` 1.5), which takes the clicks and draws the line
+only while its points can be dragged.
+
+In **easy mode** ("Follow railways") each click snaps to the nearest railway
+within 30 px and the railway itself is filled in between clicks:
+
+- From zoom 12 the click snaps on a `RailGraph` of the viewport's z14 tiles.
+  Further out it lands on the railway as drawn (`src/rail/seenRail.ts`), and the
+  z14 tiles round it are fetched to place it on the track itself.
+- `RailGraph.trace` walks between the clicks, within three times the straight
+  run. Where the graph has a gap, the z14 tiles along the way are loaded: 4 km
+  either side, then 15 km for a span up to 40 km, and none past 120 km.
+- From 10 km, unless that found a way within 1.5 times the straight run,
+  `TrunkRouter` looks on z11 tiles (z10 past 250 km) out to 30% of the span
+  either side, without yards and spurs, and the shorter wins. San Francisco to
+  Los Angeles takes a second or two.
+- A walk keeps to one network: main line, metro or tram (`railNetwork`). The
+  tracks run a few metres apart in places, and no train changes between them.
+
+Where there is no railway the span is drawn straight, dashed and flagged, with
+Undo and advanced mode offered. In **advanced mode** a click snaps but appends a
+straight span, Shift places a free point, and terra-draw's select mode lets the
+author drag a point, pull a midpoint out into a new one, or right-click a point
+to remove it. Switching mode keeps the shape.
+
+One point drawn in easy mode after another is the editor's own gesture, not
+terra-draw's drawing mode: terra-draw's line-string mode can only start lines of
+its own and resets its drawing state when a line it is drawing is rewritten, so
+the editor takes the click through the mode's `pointerEvents.leftClick` gate,
+snaps it through `snapping.toCustom`, and rewrites one committed feature with
+`updateFeatureGeometry`. Escape finishes drawing, as it does stop placement.
+**Undo** (or Ctrl+Z / Cmd+Z outside a text field) takes back the last action — an
+easy-mode click and the whole span it walked, a drag, a midpoint, a removed
+point, an import or a Clear — from a history of the last 50. A route that lines
+are built on is shown but cannot be drawn on. terra-draw, its adapter and
+`pmtiles` are imported inside the modules' `attach`, so they land in the
+builder's chunk and nowhere else.
 
 **Simplify on save.** A traced railway carries a point at every bend and the
 API splits physics per span, so a changed shape is simplified on save with
 Douglas–Peucker at 10 m (`simplifyRoute` in `src/routeGeometry.ts`); the page
-says "N points → M points on save" beforehand, and advanced mode has a
-checkbox to turn it off. A rename never re-vertexes a saved shape.
+says "N points → M points on save" beforehand under Options, with a checkbox to
+turn it off. A rename never re-vertexes a saved shape.
 
 **`VITE_RAIL_TILES_URL`.** The URL of a PMTiles file of OSM railways
 (source-layer `rail`, z4–14, `railway=rail|construction|proposed|…` with
@@ -318,7 +342,8 @@ the copy:
 
 - The privacy policy names every third party that receives data: Vercel
   (hosting, analytics), Railway (API, database), Stadia Maps (address search,
-  tiles on previews), OpenFreeMap (tiles) and Grafana Cloud (error reports,
+  tiles on previews), OpenFreeMap (tiles), Amazon (AWS, the route builder's hill
+  shading) and Grafana Cloud (error reports,
   cluster logs). Adding a processor, a custom analytics event, or anything
   kept in `localStorage` means adding it there.
 - The terms link How it works and Report a problem only once those routes
@@ -473,6 +498,9 @@ in both of `vercel.json`'s rules (the catch-all and `/embed/`). What guards the 
   lands (SPA-482; the demo file is same-origin and needs nothing): the PMTiles file is read with Range requests by the page's
   `RailGraph` and by MapLibre's `pmtiles` protocol handler on the main thread,
   so `connect-src` is the one directive it needs.
+
+The route builder's hill shading is read from `s3.amazonaws.com`
+(`src/terrainStyle.spec.ts` checks the policy names it).
 
 Hosts still to add when they land: the error tracker's ingest host, plus its
 `report-uri` (SPA-380). MapLibre's RTL text

@@ -27,14 +27,14 @@ import {
   PMTILES_PROTOCOL,
   RAIL_CONSTRUCTION_LAYER_ID,
   RAIL_EXISTING_LAYER_ID,
-  RAIL_MIN_ZOOM,
+  RAIL_YARD_MIN_ZOOM,
+  hoverFilter,
   RAIL_PROPOSED_LAYER_ID,
-  RAIL_SOURCE_ID,
   RAIL_SOURCE_LAYER,
   railOverlayModule,
 } from './useRailOverlay'
 import { THEME_TOKEN_FALLBACKS } from '../themeTokens'
-import { ROUTE_LINE_WIDTH } from './useRouteLayer'
+import { RAIL_HOVER_LAYER_ID, RAIL_SOURCE_ID, RAIL_YARD_LAYER_ID } from './railLayerIds'
 
 const URL = 'https://rail.example.net/rail-latest.pmtiles'
 
@@ -44,7 +44,9 @@ function makeMap() {
     layers,
     addSource: vi.fn(),
     addLayer: vi.fn((spec: (typeof layers)[number]) => layers.push(spec)),
-    getLayer: vi.fn(() => undefined),
+    getLayer: vi.fn((id: string) => layers.find((l) => l.id === id)),
+    getLayersOrder: () => ['background', ...layers.map((l) => l.id)],
+    setFilter: vi.fn(),
   }
 }
 
@@ -74,7 +76,7 @@ describe('railOverlayModule', () => {
     expect(mockAddProtocol).not.toHaveBeenCalled()
   })
 
-  it('registers the pmtiles protocol and draws the three states from the rail layer once the style is up', async () => {
+  it('registers the pmtiles protocol and draws every railway from the rail layer once the style is up', async () => {
     const map = makeMap()
     const module = railOverlayModule(URL)
     expect(module.available).toBe(true)
@@ -86,26 +88,20 @@ describe('railOverlayModule', () => {
 
     expect(mockAddProtocol).toHaveBeenCalledWith(PMTILES_PROTOCOL, mockTile)
     expect(map.addSource).toHaveBeenCalledWith(RAIL_SOURCE_ID, { type: 'vector', url: `${PMTILES_PROTOCOL}://${URL}` })
-    expect(map.layers.map((l) => l.id)).toEqual([RAIL_EXISTING_LAYER_ID, RAIL_CONSTRUCTION_LAYER_ID, RAIL_PROPOSED_LAYER_ID])
-    for (const layer of map.layers) {
-      expect(layer['source-layer']).toBe(RAIL_SOURCE_LAYER)
-      expect(layer.minzoom).toBe(RAIL_MIN_ZOOM)
-    }
-    const [existing, construction, proposed] = map.layers
-    expect(existing.filter).toEqual(['match', ['get', 'railway'], ['construction', 'proposed'], false, true])
+    const layer = (id: string) => map.layers.find((l) => l.id === id)!
+    expect(map.layers.map((l) => l.id).sort()).toEqual(
+      [RAIL_CONSTRUCTION_LAYER_ID, RAIL_EXISTING_LAYER_ID, RAIL_HOVER_LAYER_ID, RAIL_PROPOSED_LAYER_ID, RAIL_YARD_LAYER_ID].sort(),
+    )
+    for (const l of map.layers) expect(l['source-layer']).toBe(RAIL_SOURCE_LAYER)
+    const [existing, construction, proposed] = [RAIL_EXISTING_LAYER_ID, RAIL_CONSTRUCTION_LAYER_ID, RAIL_PROPOSED_LAYER_ID].map(layer)
+    // A railway that vanished as the map zoomed out read as a fault, so every
+    // one a route can follow is there at every zoom; only yards wait.
+    for (const l of [existing, construction, proposed]) expect(l.minzoom).toBeUndefined()
+    expect(layer(RAIL_YARD_LAYER_ID).minzoom).toBe(RAIL_YARD_MIN_ZOOM)
     expect(existing.paint?.['line-dasharray']).toBeUndefined()
-    // Existing railways are the strongest overlay line and planned ones fade:
-    // muted ink over faint ink, and proposed thinner and lighter again.
-    expect(existing.paint?.['line-color']).toBe(THEME_TOKEN_FALLBACKS['--color-ink-muted'])
-    expect(construction.paint?.['line-color']).toBe(THEME_TOKEN_FALLBACKS['--color-ink-faint'])
-    expect(proposed.paint?.['line-color']).toBe(THEME_TOKEN_FALLBACKS['--color-ink-faint'])
-    const width = (layer: typeof existing) => layer.paint?.['line-width'] as number
-    // Under the route map's line, which the editor's drawn route is wider than.
-    expect(width(existing)).toBeLessThan(ROUTE_LINE_WIDTH)
-    expect(width(existing)).toBeGreaterThanOrEqual(width(construction))
-    expect(width(construction)).toBeGreaterThan(width(proposed))
-    expect(proposed.paint?.['line-opacity']).toBeLessThan(1)
-    expect(construction.paint?.['line-opacity']).toBeUndefined()
+    for (const l of [existing, construction, proposed]) {
+      expect(l.paint?.['line-color']).toBe(THEME_TOKEN_FALLBACKS['--color-ink-muted'])
+    }
     expect(construction.filter).toEqual(['==', ['get', 'railway'], 'construction'])
     expect(proposed.filter).toEqual(['==', ['get', 'railway'], 'proposed'])
     // Long dashes for construction, short for proposed: the two are told
@@ -113,6 +109,21 @@ describe('railOverlayModule', () => {
     const longDash = construction.paint?.['line-dasharray'] as number[]
     const shortDash = proposed.paint?.['line-dasharray'] as number[]
     expect(longDash[0]).toBeGreaterThan(shortDash[0])
+  })
+
+  it('lights up the whole of the railway under the pointer, and nothing when it has no name', async () => {
+    const map = makeMap()
+    let hovered: string | undefined = 'Peninsula Subdivision'
+    const module = railOverlayModule(URL, () => hovered)
+    attach(module, map)
+    module.sync(map as unknown as Map)
+    expect(map.setFilter).not.toHaveBeenCalled()
+    await flushPromises()
+    module.sync(map as unknown as Map)
+    expect(map.setFilter).toHaveBeenLastCalledWith(RAIL_HOVER_LAYER_ID, ['==', ['get', 'name'], 'Peninsula Subdivision'])
+    hovered = undefined
+    module.sync(map as unknown as Map)
+    expect(map.setFilter).toHaveBeenLastCalledWith(RAIL_HOVER_LAYER_ID, hoverFilter(undefined))
   })
 
   // The registration is remembered for the life of the module, so this test

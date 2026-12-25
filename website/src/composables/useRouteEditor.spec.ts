@@ -248,6 +248,8 @@ function makeMap(zoom = 14, bbox = FRESNO_BBOX) {
       return this.zoom
     },
     getBounds: () => ({ getWest: () => shown[0], getSouth: () => shown[1], getEast: () => shown[2], getNorth: () => shown[3] }),
+    once: vi.fn((_type: string, handler: () => void) => handler()),
+    project: ([lng, lat]: LngLat) => ({ x: lng, y: lat }),
     getLayer: (id: string) => (layers.includes(id) ? { id } : undefined),
     on: vi.fn((type: string, handler: () => void) => {
       ;(handlers[type] ??= []).push(handler)
@@ -371,8 +373,13 @@ describe('useRouteEditor', () => {
       expect(editor.loading.value).toBe(false)
     })
 
-    it('is not loading while the map is too far out for tiles', async () => {
+    it('is loading too far out for tiles only until the railways are drawn', async () => {
       const { editor, map } = await setUp({ zoom: 10 })
+      map.fire('idle')
+      expect(editor.loading.value).toBe(true)
+      map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
+      map.fire('idle')
+      expect(editor.loading.value).toBe(false)
       map.fire('moveend')
       expect(editor.loading.value).toBe(false)
     })
@@ -570,10 +577,10 @@ describe('useRouteEditor', () => {
         expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to Long Line' })
       })
 
-      it('looks wider only on a span long enough for a line to swing that far', () => {
+      it('keeps full-detail searches to spans with few enough tiles for them', () => {
         expect(followMarginsM(40_000)).toEqual([4_000, 15_000])
-        expect(followMarginsM(100_000)).toEqual([4_000, 15_000, 30_000])
-        expect(followMarginsM(250_000)).toEqual([4_000, 15_000, 40_000])
+        expect(followMarginsM(100_000)).toEqual([4_000])
+        expect(followMarginsM(250_000)).toEqual([])
       })
 
       it('drops the click when the shape is cleared while it is out', async () => {
@@ -641,6 +648,79 @@ describe('useRouteEditor', () => {
       expect(click(draw, nearJunction).allowed).toBe(false)
       expect(coordinates.value).toEqual([])
       expect(editor.zoomedOut.value).toBe(true)
+    })
+
+    // Zoomed out, the graph is not loaded for what is on screen: the click is
+    // on a line the map draws, and the track under it is fetched after.
+    it('follows two clicks on the railways as drawn, however far out the map is', async () => {
+      const { editor, draw, map, coordinates } = await setUp({ zoom: 9 })
+      map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
+      const drawn = { id: 1, geometry: { type: 'LineString', coordinates: [bnsfNorth, bnsfSouth] }, properties: { railway: 'rail', name: 'BNSF' } }
+      Object.assign(map, { queryRenderedFeatures: vi.fn(() => [drawn]) })
+      editor.start()
+
+      click(draw, [bnsfNorth[0] + 0.0004, bnsfNorth[1]])
+      expect(editor.hovered.value).toMatchObject({ name: 'BNSF', state: 'existing' })
+      expect(editor.following.value).toBe(true)
+      await flushPromises()
+      await flushPromises()
+      expect(editor.following.value).toBe(false)
+      expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to BNSF Stockton Subdivision' })
+
+      click(draw, bnsfSouth)
+      await flushPromises()
+      await flushPromises()
+      expect(coordinates.value.length).toBeGreaterThan(2)
+      const graph = await RailGraph.load(fresnoTiles(), FRESNO_BBOX)
+      for (const point of coordinates.value) expect(graph.nearestPoint(point, 1)?.offsetM).toBeLessThan(0.01)
+      expect(editor.spans.value[0].names).toEqual(['BNSF Stockton Subdivision'])
+      expect(editor.freeSpanCount.value).toBe(0)
+    })
+
+    it('says so and draws straight where the map draws railways and the click is on none', async () => {
+      const { editor, draw, map, coordinates } = await setUp({ zoom: 9 })
+      map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
+      Object.assign(map, { queryRenderedFeatures: vi.fn(() => []) })
+      editor.start()
+      click(draw, nowhere)
+      await flushPromises()
+      expect(coordinates.value).toEqual([nowhere])
+      expect(editor.lastSnap.value).toEqual({ kind: 'free' })
+      expect(editor.hovered.value).toBeNull()
+    })
+
+    it('tries a click again once the railways are drawn, before calling it a miss', async () => {
+      const { editor, draw, map, coordinates } = await setUp({ zoom: 9 })
+      map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
+      const query = vi.fn((): unknown[] => [])
+      Object.assign(map, { queryRenderedFeatures: query })
+      map.once.mockImplementation(() => {})
+      editor.start()
+      click(draw, bnsfNorth)
+      expect(coordinates.value).toEqual([])
+      expect(editor.following.value).toBe(true)
+
+      query.mockReturnValue([{ id: 1, geometry: { type: 'LineString', coordinates: [bnsfNorth, bnsfSouth] }, properties: { railway: 'rail', name: 'BNSF' } }])
+      map.once.mock.calls[0][1]()
+      await flushPromises()
+      await flushPromises()
+      expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to BNSF Stockton Subdivision' })
+      expect(coordinates.value).toHaveLength(1)
+    })
+
+    it('offers handles in advanced mode only while they are far enough apart to grab', async () => {
+      const bends = Array.from({ length: 40 }, (_, i): LngLat => [-119.8 + i * 0.0005, 36.7 + (i % 2) * 0.0002])
+      const far = await setUp({ zoom: 10, initial: bends })
+      far.editor.setMode('advanced')
+      far.editor.module.sync(far.map as unknown as MapLibreMap)
+      expect(far.editor.pointsCrowded.value).toBe(true)
+      expect(far.draw.getMode()).not.toBe('select')
+
+      const near = await setUp({ zoom: 16, initial: bends })
+      near.editor.setMode('advanced')
+      near.editor.module.sync(near.map as unknown as MapLibreMap)
+      expect(near.editor.pointsCrowded.value).toBe(false)
+      expect(near.draw.getMode()).toBe('select')
     })
 
     it('snaps as before once the map is close enough for railways', async () => {

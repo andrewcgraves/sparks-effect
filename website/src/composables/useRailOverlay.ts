@@ -1,22 +1,39 @@
 import { addProtocol } from 'maplibre-gl'
 import { isDemoRailUrl } from '../rail/demoRailUrl'
-import type { Map } from 'maplibre-gl'
+import type { ExpressionSpecification, FilterSpecification, Map } from 'maplibre-gl'
 import type { MapModule } from './mapLifecycle'
-import { addLayerInStack } from './layerStack'
+import { addLayerUnderLabels } from './layerStack'
 import { railTilesUrl } from '../railTilesUrl'
 import { readThemeToken } from '../themeTokens'
 
-import { RAIL_CONSTRUCTION_LAYER_ID, RAIL_EXISTING_LAYER_ID, RAIL_PROPOSED_LAYER_ID } from './railLayerIds'
+import {
+  RAIL_CONSTRUCTION_LAYER_ID,
+  RAIL_EXISTING_LAYER_ID,
+  RAIL_HOVER_LAYER_ID,
+  RAIL_PROPOSED_LAYER_ID,
+  RAIL_SOURCE_ID,
+  RAIL_YARD_LAYER_ID,
+} from './railLayerIds'
 
 export { RAIL_CONSTRUCTION_LAYER_ID, RAIL_EXISTING_LAYER_ID, RAIL_PROPOSED_LAYER_ID } from './railLayerIds'
-export const RAIL_SOURCE_ID = 'rail-overlay-source'
 export const RAIL_SOURCE_LAYER = 'rail'
-export const RAIL_MIN_ZOOM = 8
+// Tracks that lead nowhere between two places: a tangle from far out, and
+// drawn once close enough to tell one from the next.
+export const RAIL_YARD_SERVICES = ['yard', 'spur', 'siding', 'crossover']
+export const RAIL_YARD_MIN_ZOOM = 11.5
 export const PMTILES_PROTOCOL = 'pmtiles'
-export const RAIL_EXISTING_WIDTH = 2
-export const RAIL_CONSTRUCTION_WIDTH = 2
-export const RAIL_PROPOSED_WIDTH = 1.5
-export const RAIL_PROPOSED_OPACITY = 0.7
+const byZoom = (far: number, mid: number, near: number): ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], 5, far, 9, mid, 14, near]
+export const RAIL_EXISTING_WIDTH = byZoom(1, 1.8, 2.6)
+export const RAIL_PLANNED_WIDTH = byZoom(1, 1.6, 2.4)
+export const RAIL_YARD_WIDTH = 1
+export const RAIL_HOVER_WIDTH = byZoom(7, 9, 12)
+export const RAIL_HOVER_OPACITY = 0.35
+const NO_RAIL: FilterSpecification = ['==', ['get', 'name'], '']
+
+export function hoverFilter(name: string | undefined): FilterSpecification {
+  return name ? ['==', ['get', 'name'], name] : NO_RAIL
+}
 
 export interface RailOverlayModule extends MapModule {
   available: boolean
@@ -39,57 +56,66 @@ export function registerPmtilesProtocol(url: string): Promise<void> {
 }
 
 function addRailLayers(map: Map, url: string): void {
-  // Railways that are there are the ones a route is drawn along, so they read
-  // strongest: solid, in the muted ink, a step under the drawn route's
-  // accent. Planned ones fade with how far off they are, construction in the
-  // faint ink and proposed fainter and thinner still.
-  const existing = readThemeToken('--color-ink-muted')
-  const planned = readThemeToken('--color-ink-faint')
+  // Railways that are there read solid, in ink; planned ones are the same ink
+  // broken into dashes, long for construction and short for proposed, as
+  // OpenRailwayMap has them. Every state can be followed, so none is faint.
+  const ink = readThemeToken('--color-ink-muted')
   map.addSource(RAIL_SOURCE_ID, { type: 'vector', url: `${PMTILES_PROTOCOL}://${url}` })
-  const line = {
-    type: 'line' as const,
-    source: RAIL_SOURCE_ID,
-    'source-layer': RAIL_SOURCE_LAYER,
-    minzoom: RAIL_MIN_ZOOM,
-  }
-  addLayerInStack(map, {
+  const line = { type: 'line' as const, source: RAIL_SOURCE_ID, 'source-layer': RAIL_SOURCE_LAYER }
+  const round = { 'line-join': 'round' as const, 'line-cap': 'round' as const }
+  const isYard: ExpressionSpecification = ['in', ['get', 'service'], ['literal', RAIL_YARD_SERVICES]]
+  const isPlanned: ExpressionSpecification = ['in', ['get', 'railway'], ['literal', ['construction', 'proposed']]]
+  addLayerUnderLabels(map, {
+    ...line,
+    id: RAIL_HOVER_LAYER_ID,
+    filter: NO_RAIL,
+    layout: round,
+    paint: { 'line-color': readThemeToken('--color-coral'), 'line-width': RAIL_HOVER_WIDTH, 'line-opacity': RAIL_HOVER_OPACITY },
+  })
+  addLayerUnderLabels(map, {
+    ...line,
+    id: RAIL_YARD_LAYER_ID,
+    minzoom: RAIL_YARD_MIN_ZOOM,
+    filter: isYard,
+    layout: round,
+    paint: { 'line-color': ink, 'line-width': RAIL_YARD_WIDTH, 'line-opacity': 0.6 },
+  })
+  addLayerUnderLabels(map, {
     ...line,
     id: RAIL_EXISTING_LAYER_ID,
-    filter: ['match', ['get', 'railway'], ['construction', 'proposed'], false, true],
-    layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': existing, 'line-width': RAIL_EXISTING_WIDTH },
+    filter: ['all', ['!', isPlanned], ['!', isYard]],
+    layout: round,
+    paint: { 'line-color': ink, 'line-width': RAIL_EXISTING_WIDTH },
   })
   // Butt caps on the dashed states: a round cap adds half a width to each
   // dash, and the short proposed pattern would close up into a solid line.
-  addLayerInStack(map, {
+  addLayerUnderLabels(map, {
     ...line,
     id: RAIL_CONSTRUCTION_LAYER_ID,
     filter: ['==', ['get', 'railway'], 'construction'],
     layout: { 'line-join': 'round', 'line-cap': 'butt' },
-    paint: { 'line-color': planned, 'line-width': RAIL_CONSTRUCTION_WIDTH, 'line-dasharray': [4, 2.5] },
+    paint: { 'line-color': ink, 'line-width': RAIL_PLANNED_WIDTH, 'line-dasharray': [4, 2] },
   })
-  addLayerInStack(map, {
+  addLayerUnderLabels(map, {
     ...line,
     id: RAIL_PROPOSED_LAYER_ID,
     filter: ['==', ['get', 'railway'], 'proposed'],
     layout: { 'line-join': 'round', 'line-cap': 'butt' },
-    paint: {
-      'line-color': planned,
-      'line-width': RAIL_PROPOSED_WIDTH,
-      'line-opacity': RAIL_PROPOSED_OPACITY,
-      'line-dasharray': [1.5, 2.5],
-    },
+    paint: { 'line-color': ink, 'line-width': RAIL_PLANNED_WIDTH, 'line-dasharray': [1.5, 1.5] },
   })
 }
 
-export function railOverlayModule(url: string | null = railTilesUrl()): RailOverlayModule {
+export function railOverlayModule(
+  url: string | null = railTilesUrl(),
+  hoveredName: () => string | undefined = () => undefined,
+): RailOverlayModule {
   // Bumped on every attach and detach, so a protocol registration that lands
   // after the map has gone adds nothing to it.
   let generation = 0
 
   return {
     available: url !== null,
-    deps: () => null,
+    deps: hoveredName,
     isReady: (styleLoaded) => styleLoaded && url !== null,
     attach: (map) => {
       if (url === null) return
@@ -98,7 +124,9 @@ export function railOverlayModule(url: string | null = railTilesUrl()): RailOver
         if (mine === generation) addRailLayers(map, url)
       })
     },
-    sync: () => {},
+    sync: (map) => {
+      if (map.getLayer(RAIL_HOVER_LAYER_ID)) map.setFilter(RAIL_HOVER_LAYER_ID, hoverFilter(hoveredName()))
+    },
     detach: () => {
       generation++
     },

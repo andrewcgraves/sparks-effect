@@ -4,11 +4,13 @@ import type { GeoJSONStoreFeatures, HexColor, TerraDraw, TerraDrawLineStringMode
 import type { Position } from 'geojson'
 import type { MapModule } from './mapLifecycle'
 import { layerAboveInStack } from './layerStack'
-import { ROUTE_EDITOR_LAYER_IDS, ROUTE_EDITOR_PREFIX } from './railLayerIds'
+import { RAIL_EXISTING_LAYER_ID, ROUTE_EDITOR_LAYER_IDS, ROUTE_EDITOR_PREFIX } from './railLayerIds'
 import { chainageAlong } from '../chainage'
 import { RailGraph } from '../rail/railGraph'
-import type { Bbox, LngLat, RailHit, RailState, RailTileSource } from '../rail/railGraph'
+import type { Bbox, LngLat, RailHit, RailState, RailTileSource, RailWalk } from '../rail/railGraph'
+import { seenRailAt } from '../rail/seenRail'
 import { metresPerPixel } from '../rail/tileMath'
+import { TRUNK_MAX_M, TRUNK_MIN_M, TrunkRouter } from '../rail/trunkRoute'
 import { railTilesUrl } from '../railTilesUrl'
 import { dropRepeatedPoints } from '../routeGeometry'
 import { THEME_TOKEN_FALLBACKS, readThemeToken, type ThemeTokenName } from '../themeTokens'
@@ -27,6 +29,21 @@ export interface RouteSpan {
   from: number
   to: number
   provenance: SpanProvenance
+  // The railways it follows, the longest stretch first.
+  names?: string[]
+}
+
+export interface HoveredRail {
+  name?: string
+  state: RailState
+  x: number
+  y: number
+}
+
+interface Snapped {
+  clicked: LngLat
+  hit: RailHit | null
+  walk: RailWalk | null
 }
 
 export type SnapNote = { kind: 'snapped'; label: string } | { kind: 'free'; unjoined?: boolean }
@@ -41,6 +58,8 @@ export interface RouteEditorOptions {
 export { ROUTE_EDITOR_LAYER_IDS, ROUTE_EDITOR_PREFIX } from './railLayerIds'
 export const LINE_MODE = 'linestring'
 export const POINT_MODE = 'point'
+const HANDLE_GAP_PX = 14
+const DRAWN_WAIT_MS = 15_000
 export const SELECT_MODE = 'select'
 export const STATIC_MODE = 'static'
 
@@ -51,26 +70,31 @@ export const GRAPH_DEBOUNCE_MS = 250
 export const WALK_MIN_BUDGET_M = 500
 export const WALK_BUDGET_FACTOR = 3
 export const SNAP_CANDIDATES = 3
+const SEEN_CANDIDATES = 12
 // How far either side of the straight run between two clicks to look for the
-// railway joining them, tried in turn, and the longest run to look along.
+// railway joining them on full-detail tiles, tried in turn. A longer span has
+// too many of those tiles to a wide search, and TrunkRouter does that part.
 export const FOLLOW_MARGINS_M = [4_000, 15_000]
-export const FOLLOW_MAX_M = 250_000
-// A long line can swing wide of the straight run: Brightline West is 21 km off
-// it between Baker and Las Vegas. Tried last, and only for a span long enough
-// for it to matter, since it reads many more tiles.
-const FOLLOW_WIDE_SHARE = 0.3
-const FOLLOW_WIDE_MAX_M = 40_000
+const WIDE_MARGIN_MAX_M = 40_000
+const EXACT_MAX_M = 120_000
+// Close enough to the straight run to be taken without looking for a shorter
+// way: a search kept to a narrow strip can come back the long way round.
+const DIRECT_FACTOR = 1.5
+// A click placed on a line seen zoomed out is this many screen pixels from the
+// track it stands for, at most, once the tiles' own rounding is counted.
+const SEEN_SLACK_PX = 6
+const SEEN_MIN_M = 60
 
 export function followMarginsM(spanM: number): number[] {
-  const wide = Math.min(FOLLOW_WIDE_MAX_M, spanM * FOLLOW_WIDE_SHARE)
-  return wide > FOLLOW_MARGINS_M[FOLLOW_MARGINS_M.length - 1] ? [...FOLLOW_MARGINS_M, wide] : FOLLOW_MARGINS_M
+  if (spanM > EXACT_MAX_M) return []
+  return spanM > WIDE_MARGIN_MAX_M ? FOLLOW_MARGINS_M.slice(0, 1) : FOLLOW_MARGINS_M
 }
 export const COORDINATE_PRECISION = 9
 export const UNDO_LIMIT = 50
 // Over the route map's line width, and in the accent of the primary action:
 // the route being drawn is the strongest stroke on the map, over every
 // railway it follows.
-export const DRAWN_ROUTE_WIDTH = 3
+export const DRAWN_ROUTE_WIDTH = 5
 // MapLibre's zoom counts 512 px tiles, whatever the vector tiles' extent is.
 const SCREEN_TILE_PX = 512
 const MAX_LAT = 85
@@ -157,11 +181,14 @@ export function useRouteEditor(options: RouteEditorOptions) {
   const railAvailable = tilesUrl !== null
   const mode = ref<EditorMode>(railAvailable ? 'easy' : 'advanced')
   const drawing = ref(false)
-  const loading = ref(false)
+  const loading = ref(railAvailable)
   const zoomedOut = ref(false)
   const following = ref(false)
   const lastSnap = ref<SnapNote | null>(null)
   const spans = ref<RouteSpan[]>([])
+  const hovered = shallowRef<HoveredRail | null>(null)
+  const pointsCrowded = ref(false)
+  let drawnSinceMove = false
   const freeSpanCount = computed(() => spans.value.filter((span) => span.provenance === 'free').length)
   // One entry per author action, taken before it lands: an easy-mode click
   // that walks a whole span is one step back, not one per point it added.
@@ -178,6 +205,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
   // load are async, and one that lands after the map has gone must do nothing.
   let generation = 0
   let source: RailTileSource | null = null
+  let trunk: TrunkRouter | null = null
   let graph: RailGraph | null = null
   let graphLoad: Promise<RailGraph> | null = null
   let loadsInFlight = 0
@@ -190,16 +218,29 @@ export function useRouteEditor(options: RouteEditorOptions) {
     return SNAP_RADIUS_PX * metresPerPixel(lat, map?.getZoom() ?? GRAPH_MIN_ZOOM, SCREEN_TILE_PX)
   }
 
-  function hitFor(event: Pick<TerraDrawMouseEvent, 'lng' | 'lat' | 'heldKeys'>): RailHit | null {
-    if (!graph) return null
+  function closeEnough(): boolean {
+    return map !== null && map.getZoom() >= GRAPH_MIN_ZOOM
+  }
+
+  type Pointer = Pick<TerraDrawMouseEvent, 'lng' | 'lat' | 'heldKeys' | 'containerX' | 'containerY'>
+
+  function graphHit(event: Pointer): RailHit | null {
+    if (!graph || !closeEnough()) return null
     if (mode.value === 'advanced' && (shiftHeld || event.heldKeys.includes('Shift'))) return null
     return graph.nearestPoint([event.lng, event.lat], snapRadiusM(event.lat))
+  }
+
+  function seenHit(event: Pointer): RailHit | null {
+    if (!map || mode.value !== 'easy') return null
+    return seenRailAt(map, { lng: event.lng, lat: event.lat, x: event.containerX, y: event.containerY }, SNAP_RADIUS_PX)
   }
 
   // terra-draw's snapping callback: the hover guide follows the railway, and
   // the click lands where the guide is.
   function toCustom(event: TerraDrawMouseEvent): Position | undefined {
-    return hitFor(event)?.point
+    const hit = graphHit(event) ?? seenHit(event)
+    hovered.value = hit && { name: hit.name, state: hit.state, x: event.containerX, y: event.containerY }
+    return hit?.point
   }
 
   // The click is taken here and refused to terra-draw: its line-string mode
@@ -209,67 +250,143 @@ export function useRouteEditor(options: RouteEditorOptions) {
   function captureClick(event: TerraDrawMouseEvent): boolean {
     // One click at a time: the next is drawn from wherever this one ends up.
     if (!drawing.value || following.value) return false
-    // Too far out for the railways to load: an easy-mode click would only
-    // ever be drawn straight, so it is refused until the author zooms in.
-    if (mode.value === 'easy' && map && map.getZoom() < GRAPH_MIN_ZOOM) {
-      zoomedOut.value = true
-      return false
+    const hit = graphHit(event)
+    if (!hit) {
+      const seen = seenHit(event)
+      if (seen) {
+        void placeSeen(event, seen)
+        return false
+      }
+      if (mode.value === 'easy') {
+        if (!railwaysShown()) return false
+        if (!drawnSinceMove && map?.getLayer(RAIL_EXISTING_LAYER_ID)) {
+          void clickOnceDrawn(event)
+          return false
+        }
+      }
     }
-    const hit = hitFor(event)
-    // Railways still arriving: a click on one would read as "no railway
-    // here" and be drawn straight, so in easy mode it is not taken yet.
-    if (!hit && mode.value === 'easy' && loading.value) return false
     const candidates = snapCandidates(event, hit)
     const choice = chooseSnap(event, hit, candidates)
     const previous = points[points.length - 1]
-    if (candidates.length > 0 && previous && !choice.path && canFollow(previous, choice.clicked)) {
-      void follow(event, hit, candidates, choice.clicked)
+    if (previous && canFollow(previous, choice, candidates)) {
+      void follow(event, hit, candidates)
       return false
     }
-    commitClick(choice.clicked, choice.hit, choice.path)
+    commitClick(choice)
     return false
   }
 
-  function canFollow(from: LngLat, to: LngLat): boolean {
-    if (!graph || !source || samePoint(from, to)) return false
-    const spanM = chainageAlong([from, to])[1]
-    if (spanM > FOLLOW_MAX_M) return false
-    return followMarginsM(spanM).some((margin) => !graph!.hasAlong(from, to, margin))
+  // Railways still arriving, or too far out for them with none drawn: a click
+  // on one would read as "no railway here" and be drawn straight, so in easy
+  // mode it is not taken yet.
+  function railwaysShown(): boolean {
+    if (map?.getLayer(RAIL_EXISTING_LAYER_ID)) return true
+    if (!closeEnough()) {
+      zoomedOut.value = true
+      return false
+    }
+    return !loading.value
+  }
+
+  // A click that finds nothing just after the map moved may be on a railway
+  // whose tile is still on its way, so it is tried again once the map is drawn.
+  async function clickOnceDrawn(event: TerraDrawMouseEvent): Promise<void> {
+    if (!map) return
+    const mine = generation
+    const target = map
+    following.value = true
+    await new Promise<void>((done) => {
+      const timer = setTimeout(done, DRAWN_WAIT_MS)
+      target.once('idle', () => {
+        clearTimeout(timer)
+        done()
+      })
+    })
+    if (mine !== generation) return
+    following.value = false
+    drawnSinceMove = true
+    const { x, y } = target.project([event.lng, event.lat])
+    captureClick({ ...event, containerX: x, containerY: y })
+  }
+
+  function canFollow(from: LngLat, { clicked, walk }: Snapped, candidates: RailHit[]): boolean {
+    if (!graph || !source || candidates.length === 0 || samePoint(from, clicked)) return false
+    const spanM = chainageAlong([from, clicked])[1]
+    if (walk && (spanM < TRUNK_MIN_M || walk.lengthM <= spanM * DIRECT_FACTOR)) return false
+    if (spanM > TRUNK_MAX_M) return false
+    if (spanM >= TRUNK_MIN_M) return true
+    return followMarginsM(spanM).some((margin) => !graph!.hasAlong(from, clicked, margin))
+  }
+
+  // A click on a railway the map draws but whose full-detail tiles are not in:
+  // they are fetched round the click, and it goes on the track itself.
+  async function placeSeen(event: Pointer, seen: RailHit): Promise<void> {
+    if (!map || !source) return
+    const mine = generation
+    const before = points
+    const [lng, lat] = seen.point
+    const slackM = Math.max(SEEN_MIN_M, SEEN_SLACK_PX * metresPerPixel(lat, map.getZoom(), SCREEN_TILE_PX))
+    following.value = true
+    let candidates: RailHit[] = []
+    try {
+      const dLat = slackM / 111_000
+      const dLng = dLat / Math.cos((lat * Math.PI) / 180)
+      const near = await loadGraph([lng - dLng, lat - dLat, lng + dLng, lat + dLat])
+      const hits = near.nearestPoints(seen.point, slackM, SEEN_CANDIDATES).filter((h) => h.network === seen.network)
+      candidates = [...hits.filter((h) => h.wayId === seen.wayId), ...hits.filter((h) => h.wayId !== seen.wayId)].slice(0, SNAP_CANDIDATES)
+    } catch {
+      // The line as drawn is close enough to carry on from.
+    } finally {
+      if (mine === generation) following.value = false
+    }
+    if (mine !== generation || points !== before || options.readOnly()) return
+    if (candidates.length === 0) candidates = [seen]
+    const choice = chooseSnap(event, candidates[0], candidates)
+    const previous = points[points.length - 1]
+    if (previous && canFollow(previous, choice, candidates)) await follow(event, candidates[0], candidates)
+    else commitClick(choice)
   }
 
   // Only the tiles the map has shown are loaded, so two clicks with a pan or a
   // zoom between them can sit on one railway with a gap in the middle. The
   // tiles between them are fetched before the span is given up as straight.
-  async function follow(
-    event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>,
-    hit: RailHit | null,
-    candidates: RailHit[],
-    to: LngLat,
-  ): Promise<void> {
+  async function follow(event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>, hit: RailHit | null, candidates: RailHit[]): Promise<void> {
     if (!graph || !source) return
     const mine = generation
     const before = points
     const from = before[before.length - 1]
+    const moved = () => mine !== generation || points !== before || options.readOnly()
     let choice = chooseSnap(event, hit, candidates)
+    const spanM = chainageAlong([from, choice.clicked])[1]
+    const direct = () => choice.walk !== null && (spanM < TRUNK_MIN_M || choice.walk.lengthM <= spanM * DIRECT_FACTOR)
     following.value = true
     try {
-      for (const margin of followMarginsM(chainageAlong([from, to])[1])) {
-        const loaded = await graph.extendAlong(source, from, to, margin)
+      for (const margin of followMarginsM(spanM)) {
+        if (direct()) break
+        const loaded = await graph.extendAlong(source, from, choice.clicked, margin)
         // An undo, a clear or an import while the tiles were out has moved the
         // end this click was drawn from, so it has nothing to join on to.
-        if (mine !== generation || points !== before || options.readOnly()) return
-        if (!loaded) continue
-        choice = chooseSnap(event, hit, candidates)
-        if (choice.path) break
+        if (moved()) return
+        if (loaded) choice = chooseSnap(event, hit, candidates)
+      }
+      if (!direct()) {
+        trunk ??= new TrunkRouter(source)
+        for (const candidate of candidates) {
+          const clicked = toDrawPrecision([candidate.point])[0]
+          const walk = await trunk.route(from, clicked, candidate.network)
+          if (moved()) return
+          if (walk && (!choice.walk || walk.lengthM < choice.walk.lengthM)) choice = { clicked, hit: candidate, walk }
+          if (walk) break
+        }
       }
     } catch {
       // Tiles that would not load leave the span straight and flagged, the
       // same as a railway that is not there; Undo and a second click retry.
-      if (mine !== generation || points !== before || options.readOnly()) return
+      if (moved()) return
     } finally {
       if (mine === generation) following.value = false
     }
-    commitClick(choice.clicked, choice.hit, choice.path)
+    commitClick(choice)
   }
 
   function walkBudgetM(from: LngLat, to: LngLat): number {
@@ -287,24 +404,20 @@ export function useRouteEditor(options: RouteEditorOptions) {
     return graph.nearestPoints([event.lng, event.lat], snapRadiusM(event.lat), SNAP_CANDIDATES)
   }
 
-  function chooseSnap(
-    event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>,
-    hit: RailHit | null,
-    candidates: RailHit[],
-  ): { clicked: LngLat; hit: RailHit | null; path: LngLat[] | null } {
+  function chooseSnap(event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>, hit: RailHit | null, candidates: RailHit[]): Snapped {
     const clickedAt = (h: RailHit | null): LngLat => toDrawPrecision([h ? h.point : [event.lng, event.lat]])[0]
     const previous = points[points.length - 1]
-    if (!graph || !previous) return { clicked: clickedAt(hit), hit, path: null }
+    if (!graph || !previous) return { clicked: clickedAt(hit), hit, walk: null }
     // The first the route can walk to wins. The guide still shows the nearest.
     for (const candidate of candidates) {
       const clicked = clickedAt(candidate)
-      const path = graph.walk(previous, clicked, walkBudgetM(previous, clicked))
-      if (path) return { clicked, hit: candidate, path }
+      const walk = graph.trace(previous, clicked, walkBudgetM(previous, clicked))
+      if (walk) return { clicked, hit: candidate, walk }
     }
-    return { clicked: clickedAt(hit), hit, path: null }
+    return { clicked: clickedAt(hit), hit, walk: null }
   }
 
-  function commitClick(clicked: LngLat, hit: RailHit | null, path: LngLat[] | null): void {
+  function commitClick({ clicked, hit, walk }: Snapped): void {
     const previous = points[points.length - 1]
     if (previous && samePoint(previous, clicked)) return
     record()
@@ -315,18 +428,17 @@ export function useRouteEditor(options: RouteEditorOptions) {
       pushToDraft()
       return
     }
-    let added: LngLat[] = [clicked]
-    let provenance: SpanProvenance = 'free'
-    if (path && hit) {
-      added = toDrawPrecision(path.slice(1))
-      provenance = { wayId: hit.wayId, name: hit.name, state: hit.state }
-    }
     const from = points.length - 1
-    points = dropRepeatedPoints([...points, ...added])
-    spans.value = [...spans.value, { from, to: points.length - 1, provenance }]
-    lastSnap.value = provenance === 'free'
-      ? hit && mode.value === 'advanced' ? { kind: 'snapped', label: snapLabel(hit) } : { kind: 'free', ...(hit && { unjoined: true }) }
-      : { kind: 'snapped', label: snapLabel(hit!) }
+    points = dropRepeatedPoints([...points, ...(walk && hit ? toDrawPrecision(walk.points.slice(1)) : [clicked])])
+    const span: RouteSpan = { from, to: points.length - 1, provenance: 'free' }
+    if (walk && hit) {
+      span.provenance = { wayId: hit.wayId, name: hit.name, state: hit.state }
+      const names = walk.names.length > 0 ? walk.names : hit.name ? [hit.name] : []
+      if (names.length > 0) span.names = names
+    }
+    spans.value = [...spans.value, span]
+    const snapped = hit && (span.provenance !== 'free' || mode.value === 'advanced')
+    lastSnap.value = snapped ? { kind: 'snapped', label: snapLabel(hit) } : { kind: 'free', ...(hit && { unjoined: true }) }
     render()
     pushToDraft()
   }
@@ -433,6 +545,16 @@ export function useRouteEditor(options: RouteEditorOptions) {
     syncFromDraw()
   }
 
+  // A traced railway has a point at every bend. Zoomed out, their handles pile
+  // into a solid bar nobody can grab one of, and dragging the map there would
+  // move the route instead.
+  function handlesOverlap(): boolean {
+    if (!map || points.length < 3) return false
+    const chainages = chainageAlong(points)
+    const gapsM = chainages.slice(1).map((m, i) => m - chainages[i]).sort((a, b) => a - b)
+    return gapsM[gapsM.length >> 1] / metresPerPixel(points[0][1], map.getZoom(), SCREEN_TILE_PX) < HANDLE_GAP_PX
+  }
+
   function applyMode(): void {
     if (!draw) return
     draw.updateModeOptions<typeof TerraDrawLineStringMode>(LINE_MODE, { editable: mode.value === 'advanced' })
@@ -445,7 +567,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
       enterMode(LINE_MODE)
       return
     }
-    if (mode.value === 'advanced') {
+    hovered.value = null
+    pointsCrowded.value = handlesOverlap()
+    if (mode.value === 'advanced' && !pointsCrowded.value) {
       if (enterMode(SELECT_MODE) && routeId !== null && draw.hasFeature(routeId)) draw.selectFeature(routeId)
     } else {
       enterMode(STATIC_MODE)
@@ -475,6 +599,20 @@ export function useRouteEditor(options: RouteEditorOptions) {
   function finish(): void {
     drawing.value = false
     applyMode()
+  }
+
+  // `coveredLeft` is how much of the map a panel hides, so the place lands in
+  // the middle of what can be seen.
+  function showPlace(center: LngLat, zoom: number, coveredLeft = 0): void {
+    map?.flyTo({ center, zoom, offset: [coveredLeft / 2, 0], duration: 1400 })
+  }
+
+  function showRoute(padding: { top: number; bottom: number; left: number; right: number }): void {
+    if (!map || points.length < 2) return
+    const lngs = points.map((p) => p[0])
+    const lats = points.map((p) => p[1])
+    const corner = (of: (...values: number[]) => number): LngLat => [lngs.reduce((a, b) => of(a, b)), lats.reduce((a, b) => of(a, b))]
+    map.fitBounds([corner(Math.min), corner(Math.max)], { padding, duration: 900, maxZoom: 13 })
   }
 
   function clear(): void {
@@ -522,8 +660,24 @@ export function useRouteEditor(options: RouteEditorOptions) {
     if (map && draw) raiseEditorLayers(map)
   }
 
+  // Idle before the railways are on the map says nothing about them.
+  function onIdle(): void {
+    if (!map?.getLayer(RAIL_EXISTING_LAYER_ID)) return
+    drawnSinceMove = true
+    settleLoading()
+  }
+
+  // Far out a click lands on a railway as drawn, so there is nothing to click
+  // until they are; closer in the graph is enough.
+  function settleLoading(): void {
+    if (loadsInFlight > 0 || pendingLoad !== null || !source) return
+    if (closeEnough() || drawnSinceMove || map?.getLayer(RAIL_EXISTING_LAYER_ID)) loading.value = false
+  }
+
   function onMoveEnd(): void {
+    drawnSinceMove = false
     zoomedOut.value = map !== null && map.getZoom() < GRAPH_MIN_ZOOM
+    applyMode()
     scheduleGraphLoad(GRAPH_DEBOUNCE_MS)
   }
 
@@ -534,26 +688,36 @@ export function useRouteEditor(options: RouteEditorOptions) {
   async function loadViewport(): Promise<void> {
     if (!map || !source) return
     const mine = generation
-    const bbox = viewportBbox(map, GRAPH_MARGIN)
     loadsInFlight++
-    const load = graphLoad
     try {
-      if (!load) {
-        const first = RailGraph.load(source, bbox)
-        graphLoad = first
-        const loaded = await first
-        if (mine === generation) graph = loaded
-      } else {
-        await (await load).extend(source, bbox)
-      }
+      await loadGraph(viewportBbox(map, GRAPH_MARGIN))
     } catch {
       // A tile that failed leaves snapping as it was; the next move retries.
-      // A first load that failed is forgotten, or every later extend would
-      // await its rejection and the graph would never come.
-      if (!load && mine === generation && graph === null) graphLoad = null
     } finally {
       loadsInFlight--
-      if (mine === generation && loadsInFlight === 0 && pendingLoad === null) loading.value = false
+      if (mine === generation) settleLoading()
+    }
+  }
+
+  async function loadGraph(bbox: Bbox): Promise<RailGraph> {
+    const mine = generation
+    const load = graphLoad
+    if (load) {
+      const loaded = await load
+      await loaded.extend(source!, bbox)
+      return loaded
+    }
+    try {
+      const first = RailGraph.load(source!, bbox)
+      graphLoad = first
+      const loaded = await first
+      if (mine === generation) graph = loaded
+      return loaded
+    } catch (error) {
+      // A first load that failed is forgotten, or every later extend would
+      // await its rejection and the graph would never come.
+      if (mine === generation && graph === null) graphLoad = null
+      throw error
     }
   }
 
@@ -587,6 +751,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
           styles: {
             lineStringColor: accent,
             lineStringWidth: DRAWN_ROUTE_WIDTH,
+            // routeSketchModule draws the route; this one is here to be
+            // selected and dragged.
+            lineStringOpacity: 0,
             snappingPointColor: ink,
             snappingPointWidth: 6,
             snappingPointOutlineColor: white,
@@ -598,7 +765,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
           },
         }),
         new terraDraw.TerraDrawPointMode({
-          styles: { pointColor: white, pointWidth: 5, pointOutlineColor: ink, pointOutlineWidth: 2 },
+          styles: { pointColor: white, pointWidth: 5, pointOutlineColor: ink, pointOutlineWidth: 2, pointOpacity: 0, pointOutlineOpacity: 0 },
         }),
         new terraDraw.TerraDrawSelectMode({
           keyEvents: null,
@@ -632,10 +799,13 @@ export function useRouteEditor(options: RouteEditorOptions) {
     adopt(options.coordinates.value)
     applyMode()
     if (!tilesUrl) return
+    // From here a click would find no railways, though they are on their way.
+    loading.value = true
     const { pmtilesSource } = await import('../rail/pmtilesSource')
     if (mine !== generation) return
     source = pmtilesSource(tilesUrl)
     scheduleGraphLoad(0)
+    settleLoading()
   }
 
   const module: MapModule = {
@@ -644,7 +814,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
     attach: (target) => {
       map = target
       zoomedOut.value = target.getZoom() < GRAPH_MIN_ZOOM
+      loading.value = railAvailable
       target.on('moveend', onMoveEnd)
+      target.on('idle', onIdle)
       target.on('styledata', onStyleData)
       window.addEventListener('keydown', onKey)
       window.addEventListener('keydown', onUndoKey)
@@ -665,6 +837,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', onBlur)
       map?.off('moveend', onMoveEnd)
+      map?.off('idle', onIdle)
       map?.off('styledata', onStyleData)
       draw?.off('finish', onFinish)
       // stop() takes the adapter's layers and sources off the map.
@@ -676,6 +849,8 @@ export function useRouteEditor(options: RouteEditorOptions) {
       source = null
       graph = null
       graphLoad = null
+      trunk = null
+      hovered.value = null
       drawing.value = false
       loading.value = false
       zoomedOut.value = false
@@ -695,11 +870,15 @@ export function useRouteEditor(options: RouteEditorOptions) {
     zoomedOut,
     following,
     lastSnap,
+    hovered,
+    pointsCrowded,
     spans,
     freeSpanCount,
     start,
     finish,
     clear,
+    showPlace,
+    showRoute,
     canUndo,
     undo,
   }

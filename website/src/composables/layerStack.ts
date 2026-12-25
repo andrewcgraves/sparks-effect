@@ -22,8 +22,13 @@ import {
 import {
   RAIL_CONSTRUCTION_LAYER_ID,
   RAIL_EXISTING_LAYER_ID,
+  RAIL_HOVER_LAYER_ID,
   RAIL_PROPOSED_LAYER_ID,
+  RAIL_YARD_LAYER_ID,
   ROUTE_EDITOR_LAYER_IDS,
+  ROUTE_SKETCH_CASING_LAYER_ID,
+  ROUTE_SKETCH_FREE_LAYER_ID,
+  ROUTE_SKETCH_LINE_LAYER_ID,
 } from './railLayerIds'
 
 // Built on first read so the layer-id modules can finish evaluating — they
@@ -47,9 +52,14 @@ export function layerStack(): readonly string[] {
     LEADER_LAYER_ID,
     RAW_STOP_LAYER_ID,
     SNAPPED_STOP_LAYER_ID,
+    RAIL_HOVER_LAYER_ID,
+    RAIL_YARD_LAYER_ID,
     RAIL_EXISTING_LAYER_ID,
     RAIL_CONSTRUCTION_LAYER_ID,
     RAIL_PROPOSED_LAYER_ID,
+    ROUTE_SKETCH_CASING_LAYER_ID,
+    ROUTE_SKETCH_LINE_LAYER_ID,
+    ROUTE_SKETCH_FREE_LAYER_ID,
     ...ROUTE_EDITOR_LAYER_IDS,
   ])
 }
@@ -65,6 +75,16 @@ export function layerAboveInStack(map: Map, id: string): string | undefined {
     throw new Error(`${id} is not in the layer stack`)
   }
   return order.slice(index + 1).find((above) => map.getLayer(above))
+}
+
+// Railways and the route go over the ground but under the names of towns, which
+// a line through the middle of would strike out.
+export function addLayerUnderLabels(map: Map, spec: AddLayerObject): void {
+  const order = layerStack()
+  const above = order.slice(order.indexOf(spec.id) + 1).filter((id) => !(ROUTE_EDITOR_LAYER_IDS as readonly string[]).includes(id))
+  const beforeId = above.find((id) => map.getLayer(id)) ?? map.getLayersOrder().find((id) => id.startsWith('label_'))
+  if (beforeId) map.addLayer(spec, beforeId)
+  else addLayerInStack(map, spec)
 }
 
 export function addLayerInStack(map: Map, spec: AddLayerObject): void {

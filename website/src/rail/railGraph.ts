@@ -17,6 +17,7 @@ export interface RailHit {
   wayId: number
   name?: string
   state: RailState
+  network: RailNetwork
   maxspeed?: string
 }
 
@@ -31,7 +32,38 @@ export function railState(props: Record<string, unknown>): RailState {
   }
 }
 
+export interface RailWalk {
+  points: LngLat[]
+  lengthM: number
+  // The railways it runs along, the longest stretch first, without the sidings
+  // and crossovers it only passes through.
+  names: string[]
+}
+
+// Railways a route can run between without changing trains. A tram laid beside
+// the main line, or a metro crossing under it, is a different railway however
+// close the tracks come.
+export type RailNetwork = 'main' | 'metro' | 'tram' | 'other'
+
+export function railNetwork(props: Record<string, unknown>): RailNetwork {
+  const planned = props.railway === 'construction' || props.railway === 'proposed'
+  switch (planned ? props[props.railway as string] : props.railway) {
+    case 'subway':
+      return 'metro'
+    case 'light_rail':
+    case 'tram':
+      return 'tram'
+    case 'monorail':
+    case 'funicular':
+    case 'miniature':
+      return 'other'
+    default:
+      return 'main'
+  }
+}
+
 interface Way {
+  network: RailNetwork
   wayId: number
   name?: string
   state: RailState
@@ -55,6 +87,7 @@ const LINK_RADIUS_M = 8
 const LINK_MAX_ANGLE_DEG = 20
 const LINK_ENDPOINT_M = 2
 const LINK_WAY = -1
+const PASSING_SHARE = 0.08
 
 export class RailGraph {
   readonly zoom: number
@@ -78,8 +111,17 @@ export class RailGraph {
   private readonly linkedWays = new Map<number, Set<number>>()
   private links = 0
 
-  private constructor(zoom: number) {
+  private readonly skipServices: ReadonlySet<string>
+
+  private constructor(zoom: number, skipServices: ReadonlySet<string> = new Set()) {
     this.zoom = zoom
+    this.skipServices = skipServices
+  }
+
+  // A graph with nothing in it yet, that leaves out track whose OSM `service`
+  // is one of these (yard, spur, …).
+  static empty(zoom: number, skipServices: ReadonlySet<string>): RailGraph {
+    return new RailGraph(zoom, skipServices)
   }
 
   static async load(source: RailTileSource, bbox: Bbox, zoom = DEFAULT_ZOOM): Promise<RailGraph> {
@@ -172,25 +214,36 @@ export class RailGraph {
           wayId: way.wayId,
           name: way.name,
           state: way.state,
+          network: way.network,
           maxspeed: way.maxspeed,
         }
       })
   }
 
   walk(a: LngLat, b: LngLat, maxLengthM: number): LngLat[] | null {
-    const starts = this.locate(a)
-    const ends = this.locate(b)
+    return this.trace(a, b, maxLengthM)?.points ?? null
+  }
+
+  trace(a: LngLat, b: LngLat, maxLengthM: number): RailWalk | null {
+    const allEnds = this.locate(b)
+    const starts = this.locate(a).filter((s) => allEnds.some((e) => this.networkOf(e.edge) === this.networkOf(s.edge)))
+    const networks = new Set(starts.map((s) => this.networkOf(s.edge)))
+    const ends = allEnds.filter((e) => networks.has(this.networkOf(e.edge)))
     if (starts.length === 0 || ends.length === 0) return null
 
     let best = Infinity
     let bestNode = -1
+    let onlyEdge = -1
     // Both points on one edge: the straight run between them is the shortest
     // path there can be, and Dijkstra would only ever find it by way of one
     // of the edge's ends.
     for (const s of starts) {
       for (const e of ends) {
         if (s.edge !== e.edge) continue
-        best = Math.min(best, Math.abs(s.fraction - e.fraction) * this.edgeLengthM[s.edge])
+        const length = Math.abs(s.fraction - e.fraction) * this.edgeLengthM[s.edge]
+        if (length >= best) continue
+        best = length
+        onlyEdge = s.edge
       }
     }
 
@@ -203,6 +256,7 @@ export class RailGraph {
 
     const dist = new Map<number, number>()
     const prev = new Map<number, number>()
+    const via = new Map<number, number>()
     const heap = new MinHeap()
     for (const s of starts) {
       const len = this.edgeLengthM[s.edge]
@@ -221,16 +275,44 @@ export class RailGraph {
         bestNode = u
       }
       for (const edge of this.adjacency[u]) {
+        if (this.edgeWay[edge] !== LINK_WAY && !networks.has(this.networkOf(edge))) continue
         const v = this.edgeA[edge] === u ? this.edgeB[edge] : this.edgeA[edge]
-        if (this.relax(dist, heap, v, d + this.edgeLengthM[edge])) prev.set(v, u)
+        if (this.relax(dist, heap, v, d + this.edgeLengthM[edge])) {
+          prev.set(v, u)
+          via.set(v, edge)
+        }
       }
     }
     if (best > maxLengthM) return null
 
     const nodes: number[] = []
-    for (let n = bestNode; n !== -1; n = prev.get(n) ?? -1) nodes.push(n)
+    const alongM = new Map<string, number>()
+    const along = (edge: number, lengthM: number) => {
+      const name = this.edgeWay[edge] === LINK_WAY ? undefined : this.ways[this.edgeWay[edge]].name
+      if (name) alongM.set(name, (alongM.get(name) ?? 0) + lengthM)
+    }
+    // The run between a point and the first node past it is part of an edge.
+    const partTo = (points: EdgePoint[], node: number, costM: number) => {
+      const part = points.find(({ edge, fraction }) => {
+        const share = this.edgeA[edge] === node ? fraction : this.edgeB[edge] === node ? 1 - fraction : NaN
+        return Math.abs(share * this.edgeLengthM[edge] - costM) < 1e-6
+      })
+      if (part) along(part.edge, costM)
+    }
+    if (bestNode === -1) along(onlyEdge, best)
+    else partTo(ends, bestNode, arrival.get(bestNode)!)
+    for (let n = bestNode; n !== -1; n = prev.get(n) ?? -1) {
+      nodes.push(n)
+      const edge = via.get(n)
+      if (edge !== undefined) along(edge, this.edgeLengthM[edge])
+      else partTo(starts, n, dist.get(n)!)
+    }
     nodes.reverse()
-    return this.coordinates(a, nodes, b)
+    return {
+      points: this.coordinates(a, nodes, b),
+      lengthM: best,
+      names: [...alongM].filter(([, m]) => m >= best * PASSING_SHARE).sort((x, y) => y[1] - x[1]).map(([name]) => name),
+    }
   }
 
   private addTile(x: number, y: number, data: Uint8Array): void {
@@ -244,6 +326,7 @@ export class RailGraph {
     for (let i = 0; i < layer.length; i++) {
       const feature = layer.feature(i)
       if (feature.type !== 2 || feature.id === undefined) continue
+      if (this.skipServices.has(String(feature.properties.service))) continue
       const way = this.wayFor(feature.id, feature.properties)
       for (const part of feature.loadGeometry()) {
         for (let j = 1; j < part.length; j++) {
@@ -386,6 +469,7 @@ export class RailGraph {
       for (const candidate of this.edgePointsNear(this.nodeX[n], this.nodeY[n], LINK_RADIUS_M / scale)) {
         const way = this.edgeWay[candidate.edge]
         if (ownWays.has(way) || linked?.has(way)) continue
+        if (!own.some((edge) => this.networkOf(edge) === this.networkOf(candidate.edge))) continue
         if (!own.some((edge) => this.sinBetween(edge, candidate.edge) <= maxSin)) continue
         const best = nearest.get(way)
         if (!best || candidate.offsetPx < best.offsetPx) nearest.set(way, candidate)
@@ -395,6 +479,10 @@ export class RailGraph {
         if (target !== n) this.addLink(n, ownWays, target, way)
       }
     }
+  }
+
+  private networkOf(edge: number): RailNetwork | undefined {
+    return this.ways[this.edgeWay[edge]]?.network
   }
 
   private sinBetween(e: number, f: number): number {
@@ -463,7 +551,7 @@ export class RailGraph {
   private wayFor(wayId: number, props: Record<string, unknown>): number {
     const existing = this.wayIndex.get(wayId)
     if (existing !== undefined) return existing
-    const way: Way = { wayId, state: railState(props) }
+    const way: Way = { wayId, state: railState(props), network: railNetwork(props) }
     if (typeof props.name === 'string') way.name = props.name
     if (props.maxspeed !== undefined) way.maxspeed = String(props.maxspeed)
     this.ways.push(way)

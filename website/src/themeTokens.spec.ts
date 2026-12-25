@@ -140,6 +140,7 @@ describe('micro text size', () => {
 
 const TEXT_ROLES = [
   't-display',
+  't-figure',
   't-h2',
   't-h3',
   't-subhead',
@@ -164,7 +165,7 @@ describe('text roles', () => {
     expect(utilityBody(role)).toBeDefined()
   })
 
-  it('defines exactly the fourteen roles', () => {
+  it('defines exactly the fifteen roles', () => {
     const defined = [...themeCss.matchAll(/^@utility (t-[\w-]+)/gm)].map((match) => match[1])
     expect(defined).toEqual([...TEXT_ROLES])
   })
