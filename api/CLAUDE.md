@@ -20,6 +20,10 @@ Use the Makefile for all build/test tasks (Go project).
 - `make tidy` — `go mod tidy`
 - `make lint-migrations` — Squawk over the migrations this branch adds or
   changes (part of `dev-workflow`; see Migrations below)
+- `make verify` — boot the built API (with Postgres when it can get one)
+  behind `cmd/specproxy`, smoke-test it over HTTP and fail on any answer
+  `openapi.yaml` does not allow. `make verify-up` / `make verify-down` keep it
+  running to exercise a change by hand; see the `verify-api` skill
 - `make clean` — remove build artifacts
 
 ## OpenAPI contract

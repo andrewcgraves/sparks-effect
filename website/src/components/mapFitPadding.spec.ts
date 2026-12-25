@@ -21,4 +21,13 @@ describe('mapFitPadding', () => {
   it('never lets the content touch the edge', () => {
     expect(mapFitPadding(40, 40)).toEqual({ top: 8, bottom: 8, left: 8, right: 8 })
   })
+
+  it('fits into what the page’s own panels leave of the map', () => {
+    expect(mapFitPadding(1200, 700, { left: 392 }).left).toBe(392 + 56)
+    expect(mapFitPadding(390, 760, { top: 64, bottom: 150 })).toMatchObject({ top: 88, bottom: 174 })
+  })
+
+  it('ignores the panels when they leave no room to fit into', () => {
+    expect(mapFitPadding(390, 200, { top: 64, bottom: 150 })).toEqual(mapFitPadding(390, 200))
+  })
 })

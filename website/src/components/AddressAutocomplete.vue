@@ -13,6 +13,17 @@ const DEBOUNCE_MS = 300
 // useful, so wait for a third.
 const MIN_QUERY_LENGTH = 3
 
+withDefaults(defineProps<{
+  label?: string
+  labelHidden?: boolean
+  placeholder?: string
+  unavailableNote?: string
+}>(), {
+  label: 'Starting point',
+  placeholder: 'Search for a place',
+  unavailableNote: 'Address search is unavailable. Click the map to choose a point.',
+})
+
 const emit = defineEmits<{
   select: [payload: GeocodingSuggestion]
 }>()
@@ -160,18 +171,18 @@ defineExpose({ setInputValue })
   <div class="address-autocomplete flex flex-col gap-1">
     <label
       :for="inputId"
-      :class="FIELD_LABEL_CLASS"
+      :class="labelHidden ? 'sr-only' : FIELD_LABEL_CLASS"
     >
-      Starting point
+      {{ label }}
     </label>
     <div class="flex items-center gap-2">
       <div class="relative min-w-0 flex-1">
         <input
           :id="inputId"
           v-model="inputValue"
-          :class="[FIELD_INPUT_CLASS, 'h-9 w-full placeholder:text-placeholder pointer-coarse:h-11']"
+          :class="[FIELD_INPUT_CLASS, 'h-9 w-full placeholder:text-ink-muted/80 pointer-coarse:h-11']"
           type="text"
-          placeholder="Search for a place"
+          :placeholder="placeholder"
           autocomplete="off"
           role="combobox"
           aria-autocomplete="list"
@@ -201,7 +212,7 @@ defineExpose({ setInputValue })
             data-testid="suggestions-unavailable"
             role="status"
           >
-            Address search is unavailable. Click the map to choose a point.
+            {{ unavailableNote }}
           </p>
           <ul
             v-else-if="matches.length > 0"

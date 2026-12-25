@@ -1089,13 +1089,13 @@ paths:
       - session: []
       responses:
         '200':
-          description: Summaries ordered by slug; [] when none.
+          description: Summaries ordered by slug, each with its id, length and dependents; [] when none.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/RouteSummary'
+                  $ref: '#/components/schemas/OwnedRouteSummary'
         '401':
           $ref: '#/components/responses/Error'
         '503':
@@ -1159,11 +1159,11 @@ paths:
         description: Route slug.
       responses:
         '200':
-          description: The route.
+          description: The route, with its length and dependents.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Route'
+                $ref: '#/components/schemas/OwnedRoute'
         '401':
           $ref: '#/components/responses/Error'
         '404':
@@ -1179,6 +1179,9 @@ paths:
       summary: Replace an owned route
       security:
       - session: []
+      description: 409 with code route_in_use and detail {services, user_services, segments} when the
+        body changes coordinates or segments while anything is built on the route. Name, description,
+        mode and bidirectional stay editable while in use.
       parameters:
       - name: slug
         in: path
@@ -1205,6 +1208,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
@@ -3752,6 +3757,73 @@ components:
       - status
       - created_at
       - expires_at
+    OwnedRoute:
+      type: object
+      description: The curated Route shape plus what only its owner reads.
+      properties:
+        id:
+          type: string
+        scenario_id:
+          type: string
+        owner_id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        mode:
+          type: string
+        geometry:
+          $ref: '#/components/schemas/GeoLineString'
+        bidirectional:
+          type: boolean
+        segments:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/RouteSegment'
+        length_m:
+          type: number
+          description: Metres along the LineString, by the planar chainage stops are placed with.
+        dependents:
+          $ref: '#/components/schemas/RouteDependents'
+      required:
+      - id
+      - slug
+      - name
+      - mode
+      - geometry
+      - bidirectional
+      - segments
+      - length_m
+      - dependents
+    OwnedRouteSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        mode:
+          type: string
+        length_m:
+          type: number
+          description: Metres along the LineString, by the planar chainage stops are placed with.
+        dependents:
+          $ref: '#/components/schemas/RouteDependents'
+      required:
+      - id
+      - slug
+      - name
+      - mode
+      - length_m
+      - dependents
     OwnedScenarioRequest:
       type: object
       properties:
@@ -4106,6 +4178,20 @@ components:
       - mode
       - geometry
       - bidirectional
+      - segments
+    RouteDependents:
+      type: object
+      description: What is built on a route. Any count above zero means the route is in use.
+      properties:
+        services:
+          type: integer
+        user_services:
+          type: integer
+        segments:
+          type: integer
+      required:
+      - services
+      - user_services
       - segments
     RouteIngest:
       type: object

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from '../composables/useConfirm'
 import { usePageTitle } from '../composables/usePageTitle'
 import { useServiceDraft } from '../composables/useServiceDraft'
 import { useToast } from '../composables/useToast'
 import type { DraftStop } from '../stores/drafts'
 import { MAX_DESCRIPTION_CHARS, MAX_SUBTEXT_CHARS, type SnapCoord as LatLng } from '../api/authoring'
+import { definitionOf } from '../copy/authoring'
 import BreadcrumbTrail from '../components/BreadcrumbTrail.vue'
 import { AUTHORING_CRUMB, type Crumb } from '../components/crumbs'
 import MapView from '../components/MapView.vue'
@@ -29,6 +30,7 @@ import PageHeader from '../components/PageHeader.vue'
 const props = defineProps<{ slug?: string }>()
 
 const router = useRouter()
+const route = useRoute()
 
 const {
   ready,
@@ -44,6 +46,7 @@ const {
   subtext,
   description,
   vehicle,
+  ownedRoutes,
   routes,
   routesLoading,
   routesError,
@@ -133,9 +136,22 @@ const newWindowHeadwayMin = ref<number | null>(null)
 
 const placingStops = ref(false)
 
-onMounted(() => {
+// The route builder sends the author back here with ?route=<slug> once a new
+// route exists; it is picked and the query is dropped, so a reload or a
+// shared link does not pick it again over whatever was chosen since.
+async function pickRouteFromQuery(): Promise<void> {
+  const picked = route?.query.route
+  if (typeof picked !== 'string' || !picked || !ready.value) return
+  await selectRoute(picked)
+  const rest = { ...route.query }
+  delete rest.route
+  void router.replace({ query: rest })
+}
+
+onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
-  void start()
+  await start()
+  await pickRouteFromQuery()
 })
 
 onBeforeUnmount(() => {
@@ -461,6 +477,7 @@ watch(createdSlug, (created) => {
     <PageHeader
       class="mt-8"
       :title="slug ? 'Edit line' : 'New line'"
+      :subtitle="slug ? undefined : definitionOf('line')"
     />
 
     <div
@@ -570,6 +587,9 @@ watch(createdSlug, (created) => {
             <h2 class="font-display text-h3 text-ink-true">
               Route &amp; stops
             </h2>
+            <p class="t-note mt-1 text-ink-muted">
+              A line runs along a route. Draw your own, or pick a curated one.
+            </p>
             <LoadingRegion
               v-if="routesLoading"
               label="Loading routes"
@@ -586,32 +606,60 @@ watch(createdSlug, (created) => {
             >
               Couldn't load routes.
             </p>
-            <label
+            <div
               v-else
-              :class="[FIELD_LABEL_CLASS, 'mt-3']"
+              class="mt-3 flex flex-wrap items-end gap-x-4 gap-y-2"
             >
-              Pick a route
-              <select
-                :value="routeSlug"
-                :class="FIELD_INPUT_CLASS"
-                data-testid="route-select"
-                @change="selectRoute(($event.target as HTMLSelectElement).value)"
+              <label :class="[FIELD_LABEL_CLASS, 'min-w-0 basis-full sm:flex-1 sm:basis-0']">
+                Pick a route
+                <select
+                  :value="routeSlug"
+                  :class="FIELD_INPUT_CLASS"
+                  data-testid="route-select"
+                  @change="selectRoute(($event.target as HTMLSelectElement).value)"
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select a route…
+                  </option>
+                  <optgroup
+                    v-if="ownedRoutes.length"
+                    label="Your routes"
+                    data-testid="route-group-owned"
+                  >
+                    <option
+                      v-for="r in ownedRoutes"
+                      :key="r.slug"
+                      :value="r.slug"
+                    >
+                      {{ r.name }} ({{ r.mode }})
+                    </option>
+                  </optgroup>
+                  <optgroup
+                    v-if="routes.length"
+                    label="Curated routes"
+                    data-testid="route-group-curated"
+                  >
+                    <option
+                      v-for="r in routes"
+                      :key="r.slug"
+                      :value="r.slug"
+                    >
+                      {{ r.name }} ({{ r.mode }})
+                    </option>
+                  </optgroup>
+                </select>
+              </label>
+              <router-link
+                :to="{ path: '/authoring/routes/new', query: { return: route?.fullPath } }"
+                :class="SECONDARY_BUTTON_CLASS"
+                data-testid="draw-route-link"
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select a route…
-                </option>
-                <option
-                  v-for="r in routes"
-                  :key="r.slug"
-                  :value="r.slug"
-                >
-                  {{ r.name }} ({{ r.mode }})
-                </option>
-              </select>
-            </label>
+                Draw a new route
+              </router-link>
+            </div>
             <p
               v-if="routeMissing"
               class="t-error mt-2"

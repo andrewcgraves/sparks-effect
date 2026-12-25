@@ -4,11 +4,17 @@ import { useAuthStore } from '../stores/auth'
 import { useOwnedList } from '../composables/useOwnedList'
 import { fetchMyServices } from '../api/authoring/services'
 import { fetchMyScenarios } from '../api/authoring/scenarios'
+import { fetchMyRoutes } from '../api/authoring/routes'
+import { usedBySentence } from '../composables/useRouteDraft'
+import { formatKm } from '../routeGeometry'
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '../components/buttonStyles'
 import { expiryDate, useHandovers } from '../composables/useHandovers'
 import type { IncomingHandover } from '../api/authoring/handovers'
 import { ACTION_LINK_CLASS, LIST_CARD_LINK_CLASS } from '../components/linkStyles'
+import { AUTHORED_KINDS } from '../copy/authoring'
 import AllLinesLink from '../components/AllLinesLink.vue'
+import AuthoredHeading from '../components/AuthoredHeading.vue'
+import AuthoredIcon from '../components/icons/AuthoredIcon.vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import Tag from '../components/Tag.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -22,6 +28,7 @@ const {
   reload: reloadServices,
 } = useOwnedList(fetchMyServices)
 const { items: scenarios, loading: scenariosLoading, error: scenariosError } = useOwnedList(fetchMyScenarios)
+const { items: routes, loading: routesLoading, error: routesError } = useOwnedList(fetchMyRoutes)
 
 const handovers = useHandovers()
 const { incoming, busy: handoverBusy, refusals } = handovers
@@ -34,16 +41,22 @@ async function accept(handover: IncomingHandover): Promise<void> {
   if (await handovers.accept(handover)) await reloadServices()
 }
 
-const LINE_DEFINITION = 'A line is a set of stops along a route, with a vehicle and a timetable.'
-
-// Only a pair of answered, empty reads means a new author: a list still
-// loading or failed is not evidence there is nothing to show.
 const hasLines = computed(() => !servicesLoading.value && !servicesError.value && services.value.length > 0)
 
+const hasRoutes = computed(() => !routesLoading.value && !routesError.value && routes.value.length > 0)
+
+// With one route there is nothing to choose, so the line starts on it.
+const firstLineTo = computed(() => ({
+  path: '/authoring/services/new',
+  query: routes.value.length === 1 ? { route: routes.value[0]!.slug } : {},
+}))
+
+// Only a set of answered, empty reads means a new author: a list still
+// loading or failed is not evidence there is nothing to show.
 const nothingYet = computed(() =>
-  !servicesLoading.value && !scenariosLoading.value
-  && !servicesError.value && !scenariosError.value
-  && services.value.length === 0 && scenarios.value.length === 0,
+  !servicesLoading.value && !scenariosLoading.value && !routesLoading.value
+  && !servicesError.value && !scenariosError.value && !routesError.value
+  && services.value.length === 0 && scenarios.value.length === 0 && routes.value.length === 0,
 )
 </script>
 
@@ -117,42 +130,113 @@ const nothingYet = computed(() =>
 
     <section
       v-if="nothingYet"
-      class="mt-8 max-w-[560px] rounded-(--radius-box) border border-border bg-surface p-6"
+      class="mt-8 max-w-[960px] rounded-(--radius-box) border border-border bg-surface p-6"
       data-testid="authoring-empty"
     >
       <h2 class="font-display text-h2 text-ink-true">
-        Start by drawing a line
+        Start by drawing a route
       </h2>
-      <p class="t-body mt-3 text-ink-muted">
-        {{ LINE_DEFINITION }}
-        A network combines lines so riders can change between them.
-      </p>
-      <router-link
-        to="/authoring/services/new"
-        :class="[PRIMARY_BUTTON_CLASS, 'mt-6 inline-block']"
-        data-testid="first-service-link"
-      >
-        Create your first line
-      </router-link>
+      <ol class="mt-5 grid gap-5 md:grid-cols-3">
+        <li
+          v-for="{ kind, title, definition } in AUTHORED_KINDS"
+          :key="kind"
+          class="flex gap-3 md:flex-col md:gap-2"
+        >
+          <AuthoredIcon
+            :kind="kind"
+            class="h-9 w-12 shrink-0 text-coral"
+          />
+          <div>
+            <h3 class="font-display text-h3 text-ink-true">
+              {{ title }}
+            </h3>
+            <p class="t-body mt-1 text-ink-muted">
+              {{ definition }}
+            </p>
+          </div>
+        </li>
+      </ol>
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <router-link
+          to="/authoring/routes/new"
+          :class="PRIMARY_BUTTON_CLASS"
+          data-testid="first-route-link"
+        >
+          Draw a route
+        </router-link>
+        <router-link
+          to="/authoring/services/new"
+          :class="ACTION_LINK_CLASS"
+          data-testid="first-service-link"
+        >
+          Or create a line on a curated route
+        </router-link>
+      </div>
     </section>
 
     <div
       v-else
-      class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2"
+      class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3"
     >
       <section>
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="font-display text-h2 text-ink-true">
-            My lines
-          </h2>
-          <router-link
-            to="/authoring/services/new"
-            :class="ACTION_LINK_CLASS"
-            data-testid="new-service-link"
+        <AuthoredHeading
+          kind="route"
+          title="Routes"
+          to="/authoring/routes/new"
+          action="New route"
+          action-testid="new-route-link"
+        />
+        <ListSkeleton
+          v-if="routesLoading"
+          label="Loading your routes"
+          class="mt-3"
+          data-testid="routes-loading"
+        />
+        <p
+          v-else-if="routesError"
+          class="t-error mt-3"
+          role="alert"
+          data-testid="routes-error"
+        >
+          Couldn't load your routes.
+        </p>
+        <p
+          v-else-if="routes.length === 0"
+          class="t-body mt-3 text-ink-muted"
+          data-testid="routes-empty"
+        >
+          You haven't drawn one yet.
+        </p>
+        <ul
+          v-else
+          class="mt-3 flex flex-col gap-2"
+        >
+          <li
+            v-for="route in routes"
+            :key="route.slug"
           >
-            + New line
-          </router-link>
-        </div>
+            <router-link
+              :to="`/authoring/routes/${route.slug}`"
+              :class="LIST_CARD_LINK_CLASS"
+              data-testid="route-link"
+            >
+              {{ route.name }}
+              <span class="t-meta text-ink-muted">
+                {{ route.mode }}<template v-if="formatKm(route.length_m)"> · {{ formatKm(route.length_m) }}</template> · {{ usedBySentence(route.dependents) }}
+              </span>
+            </router-link>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <AuthoredHeading
+          kind="line"
+          title="Lines"
+          to="/authoring/services/new"
+          action="New line"
+          action-testid="new-service-link"
+        />
         <ListSkeleton
           v-if="servicesLoading"
           label="Loading your lines"
@@ -167,13 +251,23 @@ const nothingYet = computed(() =>
         >
           Couldn't load your lines.
         </p>
-        <p
+        <div
           v-else-if="services.length === 0"
-          class="t-note mt-3 text-ink-muted"
+          class="mt-3 flex flex-col items-start gap-4"
           data-testid="services-empty"
         >
-          {{ LINE_DEFINITION }} You haven't created one yet.
-        </p>
+          <p class="t-body text-ink-muted">
+            {{ hasRoutes ? 'Your route is ready for its first line.' : "You haven't created one yet." }}
+          </p>
+          <router-link
+            v-if="hasRoutes"
+            :to="firstLineTo"
+            :class="PRIMARY_BUTTON_CLASS"
+            data-testid="first-service-link"
+          >
+            Create a line
+          </router-link>
+        </div>
         <ul
           v-else
           class="mt-3 flex flex-col gap-2"
@@ -201,18 +295,13 @@ const nothingYet = computed(() =>
       </section>
 
       <section>
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="font-display text-h2 text-ink-true">
-            My networks
-          </h2>
-          <router-link
-            to="/authoring/scenarios/new"
-            :class="ACTION_LINK_CLASS"
-            data-testid="new-scenario-link"
-          >
-            + New network
-          </router-link>
-        </div>
+        <AuthoredHeading
+          kind="network"
+          title="Networks"
+          to="/authoring/scenarios/new"
+          action="New network"
+          action-testid="new-scenario-link"
+        />
         <ListSkeleton
           v-if="scenariosLoading"
           label="Loading your networks"
@@ -232,17 +321,8 @@ const nothingYet = computed(() =>
           class="mt-3 flex flex-col items-start gap-4"
           data-testid="scenarios-empty"
         >
-          <p
-            v-if="hasLines"
-            class="t-note text-ink-muted"
-          >
-            Combine your lines into a network so riders can change between them.
-          </p>
-          <p
-            v-else
-            class="t-note text-ink-muted"
-          >
-            A network combines lines so riders can change between them.
+          <p class="t-body text-ink-muted">
+            {{ hasLines ? 'Your lines are ready to combine.' : "You haven't created one yet." }}
           </p>
           <router-link
             v-if="hasLines"

@@ -3,8 +3,9 @@ import { useDraftsStore, type ServiceDraft } from '../stores/drafts'
 import { useCompileJob } from './useCompileJob'
 import { latestAttempt } from './latestAttempt'
 import { ApiError, isSessionExpiry, stopPlacementFault } from '../api/authoring/client'
+import { placeNameAt } from '../api/geocoding'
 import { authoringFault } from '../api/authoringFault'
-import { fetchRoute, listRoutes, snapStops } from '../api/authoring/routes'
+import { fetchMyRoutes, fetchRoute, listRoutes, snapStops } from '../api/authoring/routes'
 import {
   compileService,
   createService,
@@ -125,6 +126,7 @@ async function routeSlugOf(service: Service): Promise<string> {
 // it authors a new service.
 export function useServiceDraft(serviceSlug?: string) {
   const drafts = useDraftsStore()
+  const givenNames = new Map<string, string>()
   const {
     compiling,
     compileError,
@@ -132,6 +134,7 @@ export function useServiceDraft(serviceSlug?: string) {
     trigger: triggerCompile,
   } = useCompileJob(compileService)
 
+  const ownedRoutes = ref<RouteSummary[]>([])
   const routes = ref<RouteSummary[]>([])
   const routesLoading = ref(true)
   const routesError = ref(false)
@@ -447,13 +450,18 @@ export function useServiceDraft(serviceSlug?: string) {
     await Promise.all([loadRoutes(), loadRoute(routeSlug.value)])
   }
 
+  // The author's own routes and the curated ones are two lists from two
+  // endpoints, shown as two groups. Either list alone is a picker worth
+  // having, so one failing only loses its group; both failing is an error.
   async function loadRoutes(): Promise<void> {
-    try {
-      routes.value = await listRoutes()
-    } catch (err) {
-      if (isSessionExpiry(err)) return
-      routesError.value = true
+    const [owned, curated] = await Promise.allSettled([fetchMyRoutes(), listRoutes()])
+    if ((owned.status === 'rejected' && isSessionExpiry(owned.reason))
+      || (curated.status === 'rejected' && isSessionExpiry(curated.reason))) {
+      return
     }
+    if (owned.status === 'fulfilled') ownedRoutes.value = owned.value
+    if (curated.status === 'fulfilled') routes.value = curated.value
+    routesError.value = owned.status === 'rejected' && curated.status === 'rejected'
     routesLoading.value = false
   }
 
@@ -507,7 +515,29 @@ export function useServiceDraft(serviceSlug?: string) {
   // missed the line.
   function addStopAt(coord: SnapCoord): void {
     if (!draft.value) return
-    drafts.addStop({ name: `Stop ${drafts.takeStopNumber()}`, lat: coord.lat, lng: coord.lng, seq: 0 })
+    const name = `Stop ${drafts.takeStopNumber()}`
+    drafts.addStop({ name, lat: coord.lat, lng: coord.lng, seq: 0 })
+    const placed = draft.value.stops[draft.value.stops.length - 1]
+    givenNames.set(placed.id, name)
+    void nameAfterPlace(placed.id, coord)
+  }
+
+  // Only a name this page gave is ever replaced: one the author typed, or that
+  // came with a saved line, no longer matches what is recorded here. Stop
+  // slugs are minted from names, so a name is settled once the line is saved.
+  async function nameAfterPlace(id: string, coord: SnapCoord): Promise<void> {
+    const nameOf = () => draft.value?.stops.find((stop) => stop.id === id)
+    if (!givenNames.has(id) || nameOf()?.name !== givenNames.get(id)) return
+    const place = await placeNameAt(coord.lat, coord.lng)
+    const stop = nameOf()
+    // Moved again, renamed, removed or saved while the answer was out.
+    if (!place || !stop || stop.lat !== coord.lat || stop.lng !== coord.lng) return
+    if (submitting.value || stop.name !== givenNames.get(id)) return
+    const taken = new Set(draft.value!.stops.filter((other) => other.id !== id).map((other) => other.name))
+    let name = place
+    for (let n = 2; taken.has(name); n++) name = `${place} ${n}`
+    givenNames.set(id, name)
+    drafts.updateStop(draft.value!.stops.indexOf(stop), { name })
   }
 
   // Dragging writes lat/lng and nothing else, leaving names, ordering and the
@@ -520,6 +550,8 @@ export function useServiceDraft(serviceSlug?: string) {
   function dropStop(index: number, coord: SnapCoord): void {
     draggingStop = false
     drafts.updateStop(index, coord)
+    const id = draft.value?.stops[index]?.id
+    if (id) void nameAfterPlace(id, coord)
   }
 
   async function submit(): Promise<void> {
@@ -528,6 +560,7 @@ export function useServiceDraft(serviceSlug?: string) {
     submitting.value = true
     submitError.value = ''
     submitFault.value = null
+    givenNames.clear()
     try {
       // Branches on the slot rather than on which page is open: a draft seeded
       // from an existing service goes back as a PUT, and can never go out as a
@@ -595,6 +628,7 @@ export function useServiceDraft(serviceSlug?: string) {
     subtext,
     description,
     vehicle,
+    ownedRoutes,
     routes,
     routesLoading,
     routesError,
