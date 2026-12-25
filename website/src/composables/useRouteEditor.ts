@@ -29,7 +29,7 @@ export interface RouteSpan {
   provenance: SpanProvenance
 }
 
-export type SnapNote = { kind: 'snapped'; label: string } | { kind: 'free' }
+export type SnapNote = { kind: 'snapped'; label: string } | { kind: 'free'; unjoined?: boolean }
 
 export interface RouteEditorOptions {
   coordinates: Ref<LngLat[]>
@@ -55,6 +55,16 @@ export const SNAP_CANDIDATES = 3
 // railway joining them, tried in turn, and the longest run to look along.
 export const FOLLOW_MARGINS_M = [4_000, 15_000]
 export const FOLLOW_MAX_M = 250_000
+// A long line can swing wide of the straight run: Brightline West is 21 km off
+// it between Baker and Las Vegas. Tried last, and only for a span long enough
+// for it to matter, since it reads many more tiles.
+const FOLLOW_WIDE_SHARE = 0.3
+const FOLLOW_WIDE_MAX_M = 40_000
+
+export function followMarginsM(spanM: number): number[] {
+  const wide = Math.min(FOLLOW_WIDE_MAX_M, spanM * FOLLOW_WIDE_SHARE)
+  return wide > FOLLOW_MARGINS_M[FOLLOW_MARGINS_M.length - 1] ? [...FOLLOW_MARGINS_M, wide] : FOLLOW_MARGINS_M
+}
 export const COORDINATE_PRECISION = 9
 export const UNDO_LIMIT = 50
 // Over the route map's line width, and in the accent of the primary action:
@@ -222,8 +232,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
 
   function canFollow(from: LngLat, to: LngLat): boolean {
     if (!graph || !source || samePoint(from, to)) return false
-    if (chainageAlong([from, to])[1] > FOLLOW_MAX_M) return false
-    return FOLLOW_MARGINS_M.some((margin) => !graph!.hasAlong(from, to, margin))
+    const spanM = chainageAlong([from, to])[1]
+    if (spanM > FOLLOW_MAX_M) return false
+    return followMarginsM(spanM).some((margin) => !graph!.hasAlong(from, to, margin))
   }
 
   // Only the tiles the map has shown are loaded, so two clicks with a pan or a
@@ -242,7 +253,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
     let choice = chooseSnap(event, hit, candidates)
     following.value = true
     try {
-      for (const margin of FOLLOW_MARGINS_M) {
+      for (const margin of followMarginsM(chainageAlong([from, to])[1])) {
         const loaded = await graph.extendAlong(source, from, to, margin)
         // An undo, a clear or an import while the tiles were out has moved the
         // end this click was drawn from, so it has nothing to join on to.
@@ -314,7 +325,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
     points = dropRepeatedPoints([...points, ...added])
     spans.value = [...spans.value, { from, to: points.length - 1, provenance }]
     lastSnap.value = provenance === 'free'
-      ? hit && mode.value === 'advanced' ? { kind: 'snapped', label: snapLabel(hit) } : { kind: 'free' }
+      ? hit && mode.value === 'advanced' ? { kind: 'snapped', label: snapLabel(hit) } : { kind: 'free', ...(hit && { unjoined: true }) }
       : { kind: 'snapped', label: snapLabel(hit!) }
     render()
     pushToDraft()

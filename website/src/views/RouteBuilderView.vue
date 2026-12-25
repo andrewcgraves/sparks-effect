@@ -81,7 +81,7 @@ const placementCue = computed(() => {
 const modeHint = computed(() =>
   editorMode.value === 'easy'
     ? 'Click along a railway: each point snaps to it and the route follows it between your clicks.'
-    : 'Click to add points. Hold Shift for a free point; drag a point to move it, drag a midpoint to add one, right-click a point to remove it.',
+    : 'Click to add points. Hold Shift for a free point; drag a point to move it, click a midpoint to add one, right-click a point to remove it.',
 )
 
 const drawLabel = computed(() => {
@@ -97,6 +97,10 @@ const snapNote = computed(() => {
 })
 
 const noRailway = computed(() => editorMode.value === 'easy' && lastSnap.value?.kind === 'free')
+const noRailwayReason = computed(() =>
+  lastSnap.value?.kind === 'free' && lastSnap.value.unjoined
+    ? "This railway doesn't join up with the last point"
+    : 'No railway here')
 
 function toggleDrawing(): void {
   if (drawing.value) editor.finish()
@@ -382,7 +386,7 @@ watch(savedCount, () => toast('Changes saved'))
                   class="size-2 shrink-0 rounded-full bg-apricot"
                   aria-hidden="true"
                 />
-                No railway here — drawn straight. Switch to advanced to shape it.
+                {{ noRailwayReason }} — drawn straight. Switch to advanced to shape it.
                 <button
                   type="button"
                   :class="SECONDARY_BUTTON_CLASS"
@@ -548,6 +552,12 @@ watch(savedCount, () => toast('Changes saved'))
             >
             Lines can run it in both directions
           </label>
+          <p
+            class="t-meta mt-3 text-ink-muted"
+            data-testid="physics-note"
+          >
+            Run times assume a straight, level route, so they will be optimistic on curves and hills.
+          </p>
         </section>
 
         <section class="rounded-(--radius-box) border border-border bg-surface p-4">

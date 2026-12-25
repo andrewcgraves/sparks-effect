@@ -200,6 +200,7 @@ import {
   GRAPH_DEBOUNCE_MS,
   ROUTE_EDITOR_PREFIX,
   UNDO_LIMIT,
+  followMarginsM,
   snapLabel,
   toDrawPrecision,
   useRouteEditor,
@@ -569,6 +570,12 @@ describe('useRouteEditor', () => {
         expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to Long Line' })
       })
 
+      it('looks wider only on a span long enough for a line to swing that far', () => {
+        expect(followMarginsM(40_000)).toEqual([4_000, 15_000])
+        expect(followMarginsM(100_000)).toEqual([4_000, 15_000, 30_000])
+        expect(followMarginsM(250_000)).toEqual([4_000, 15_000, 40_000])
+      })
+
       it('drops the click when the shape is cleared while it is out', async () => {
         const { editor, draw, coordinates } = await atFarEnd()
         click(draw, at(39_000))
@@ -585,6 +592,7 @@ describe('useRouteEditor', () => {
         await flushPromises()
         expect(coordinates.value).toHaveLength(2)
         expect(editor.freeSpanCount.value).toBe(1)
+        expect(editor.lastSnap.value).toEqual({ kind: 'free', unjoined: true })
         expect(editor.following.value).toBe(false)
       })
     })

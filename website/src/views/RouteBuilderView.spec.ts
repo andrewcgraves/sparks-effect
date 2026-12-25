@@ -144,6 +144,11 @@ describe('RouteBuilderView', () => {
       expect((wrapper.get('[data-testid="route-bidirectional"]').element as HTMLInputElement).checked).toBe(true)
     })
 
+    it('says run times assume a straight, level route', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      expect(wrapper.get('[data-testid="physics-note"]').text()).toContain('optimistic on curves')
+    })
+
     it('reads the pasted GeoJSON into the stats, the editor and the map frame', async () => {
       const { wrapper } = await mountAt('/authoring/routes/new')
       expect(wrapper.get('[data-testid="route-stats"]').text()).toBe('No shape yet.')
@@ -363,6 +368,10 @@ describe('RouteBuilderView', () => {
       expect(note.text()).toContain('No railway here — drawn straight. Switch to advanced to shape it.')
       expect(note.attributes('aria-live')).toBe('polite')
       expect(wrapper.find('[data-testid="snap-note"]').exists()).toBe(false)
+
+      editors[0].lastSnap.value = { kind: 'free', unjoined: true }
+      await flushPromises()
+      expect(note.text()).toContain("This railway doesn't join up with the last point — drawn straight.")
 
       await note.get('[data-testid="switch-advanced"]').trigger('click')
       expect(pressed(wrapper, 'mode-advanced')).toBe(true)

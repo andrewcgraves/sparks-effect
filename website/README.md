@@ -207,7 +207,8 @@ the railway itself is filled in between consecutive clicks (`RailGraph.walk`
 over the z14 tiles of the viewport, budget three times the straight run and
 at least 500 m). When the two clicks are too far apart for the viewport to hold
 the track between them, the editor loads the tiles in a corridor from one click
-to the other (4 km either side, then 15 km, for clicks up to 250 km apart) and
+to the other (4 km either side, then 15 km, then up to 40 km
+on a long span, for clicks up to 250 km apart) and
 walks again before giving up; the next click waits until that one has landed. In **advanced mode** a click snaps but appends a straight
 span, Shift places a free point, and terra-draw's select mode lets the author
 drag a point, pull a midpoint out into a new one, or right-click a point to
@@ -237,11 +238,11 @@ checkbox to turn it off. A rename never re-vertexes a saved shape.
 (source-layer `rail`, z4–14, `railway=rail|construction|proposed|…` with
 `name` and `maxspeed`, OSM way id as the feature id; building and hosting it
 is SPA-482). Until then, dev and build default it to a demo file in this
-repository, `public/rail/ca-nv.pmtiles` (z8–14, California and Nevada), set in
-`vite.config.ts`. The demo is cut from the Overture Maps 2026-12-16.0 release,
-which is OpenStreetMap data under the ODbL; it has existing railways and the
-California High-Speed Rail sections under construction, but no proposed lines, no
-Brightline West and no `maxspeed`. If the site's host does not answer Range requests, `DemoRailSource` reads
+repository, `public/rail/ca-nv.pmtiles` (about 10 MB, z4–14, California and Nevada), set in
+`vite.config.ts`. It is built the way SPA-482 describes, with osmium and
+tippecanoe, from the OpenStreetMap extracts of 2026-12-21 (ODbL), so it has
+existing, under-construction and proposed railways, Brightline West included.
+If the site's host does not answer Range requests, `DemoRailSource` reads
 the demo whole instead. Delete the file, the default and
 `src/rail/demoRail*.ts` when SPA-482 lands. The hosted file is read with HTTP Range requests straight from wherever the
 file is hosted, never through the API, so the host must send `Accept-Ranges`

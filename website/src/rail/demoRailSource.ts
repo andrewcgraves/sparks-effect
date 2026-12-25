@@ -1,8 +1,8 @@
 import { FetchSource, type RangeResponse, type Source } from 'pmtiles'
 
 // The demo tiles ship inside this site, and nothing promises that its host
-// answers Range requests. When one is not answered, the whole file (under
-// 7 MB) is read once and ranges are cut from it. Goes with the demo file when
+// answers Range requests. When one is not answered, the whole file (about
+// 10 MB) is read once and ranges are cut from it. Goes with the demo file when
 // SPA-482 lands: the hosted file is too big to read whole.
 export class DemoRailSource implements Source {
   private readonly ranged: FetchSource
