@@ -662,6 +662,8 @@ describe('useRouteEditor', () => {
       click(draw, [bnsfNorth[0] + 0.0004, bnsfNorth[1]])
       expect(editor.hovered.value).toMatchObject({ name: 'BNSF', state: 'existing' })
       expect(editor.following.value).toBe(true)
+      map.fire('movestart')
+      expect(editor.hovered.value).toBeNull()
       await flushPromises()
       await flushPromises()
       expect(editor.following.value).toBe(false)

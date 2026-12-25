@@ -674,6 +674,11 @@ export function useRouteEditor(options: RouteEditorOptions) {
     if (closeEnough() || drawnSinceMove || map?.getLayer(RAIL_EXISTING_LAYER_ID)) loading.value = false
   }
 
+  // The map slides out from under the pointer, and the railway with it.
+  function onMoveStart(): void {
+    hovered.value = null
+  }
+
   function onMoveEnd(): void {
     drawnSinceMove = false
     zoomedOut.value = map !== null && map.getZoom() < GRAPH_MIN_ZOOM
@@ -815,6 +820,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
       map = target
       zoomedOut.value = target.getZoom() < GRAPH_MIN_ZOOM
       loading.value = railAvailable
+      target.on('movestart', onMoveStart)
       target.on('moveend', onMoveEnd)
       target.on('idle', onIdle)
       target.on('styledata', onStyleData)
@@ -836,6 +842,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
       window.removeEventListener('keydown', onUndoKey)
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', onBlur)
+      map?.off('movestart', onMoveStart)
       map?.off('moveend', onMoveEnd)
       map?.off('idle', onIdle)
       map?.off('styledata', onStyleData)

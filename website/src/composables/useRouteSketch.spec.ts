@@ -80,6 +80,18 @@ describe('routeSketchModule', () => {
     expect(markers.filter((m) => !m.removed).map((m) => m.at)).toEqual([A, C])
   })
 
+  it('never runs backwards when a frame is stamped before the reveal began', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('requestAnimationFrame', (step: FrameRequestCallback) => frames.push(step))
+    state.points = [A]
+    module.sync(map as unknown as MapLibreMap)
+    state.points = [A, B, C]
+    module.sync(map as unknown as MapLibreMap)
+    frames[0](performance.now() - 5_000)
+    expect(markers.filter((m) => !m.removed).map((m) => m.at)).toEqual([A, A])
+  })
+
   it('stands aside while terra-draw draws the line being dragged', () => {
     state.points = [A, B]
     state.editing = true

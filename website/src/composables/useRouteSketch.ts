@@ -93,7 +93,8 @@ export function routeSketchModule(inputs: RouteSketchInputs): MapModule {
     if (!grew || editing || reducedMotion()) return finish()
     const began = performance.now()
     const step = (now: number) => {
-      const t = Math.min(1, (now - began) / REVEAL_MS)
+      // A frame is stamped when it was due, which can be before this began.
+      const t = Math.min(1, Math.max(0, now - began) / REVEAL_MS)
       if (t >= 1) return finish()
       const partial = upTo(points, from, 1 - (1 - t) ** 3)
       setLine(partial, points)
