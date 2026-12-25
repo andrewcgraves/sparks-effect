@@ -29,7 +29,7 @@ function tabpanelId(key: string): string {
 }
 
 // 'tall' gives the panel room to read; 'short' gives the map room to aim.
-const panelSize = ref<'short' | 'tall'>('tall')
+const panelSize = ref<'short' | 'tall'>(props.pickArmed ? 'short' : 'tall')
 
 watch(
   () => props.pickArmed,

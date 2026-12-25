@@ -612,6 +612,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
     const lngs = points.map((p) => p[0])
     const lats = points.map((p) => p[1])
     const corner = (of: (...values: number[]) => number): LngLat => [lngs.reduce((a, b) => of(a, b)), lats.reduce((a, b) => of(a, b))]
+    // The page may have just given the map more or less room, which the map
+    // itself hears about later.
+    map.resize()
     map.fitBounds([corner(Math.min), corner(Math.max)], { padding, duration: 900, maxZoom: 13 })
   }
 

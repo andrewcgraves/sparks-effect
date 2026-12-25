@@ -22,8 +22,12 @@ describe('mapFitPadding', () => {
     expect(mapFitPadding(40, 40)).toEqual({ top: 8, bottom: 8, left: 8, right: 8 })
   })
 
-  it('keeps the fit above what covers the foot of the map, unless that is most of it', () => {
-    expect(mapFitPadding(390, 460, 0, 150).bottom).toBe(150)
-    expect(mapFitPadding(390, 200, 0, 150)).toEqual(mapFitPadding(390, 200))
+  it('fits into what the page’s own panels leave of the map', () => {
+    expect(mapFitPadding(1200, 700, { left: 392 }).left).toBe(392 + 56)
+    expect(mapFitPadding(390, 760, { top: 64, bottom: 150 })).toMatchObject({ top: 88, bottom: 174 })
+  })
+
+  it('ignores the panels when they leave no room to fit into', () => {
+    expect(mapFitPadding(390, 200, { top: 64, bottom: 150 })).toEqual(mapFitPadding(390, 200))
   })
 })

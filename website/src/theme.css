@@ -60,7 +60,6 @@
   --radius-box: 0.5rem;
 
   --shadow-panel: 0 1px 4px rgb(0 0 0 / 20%);
-  --shadow-float: 0 8px 30px rgb(0 0 0 / 16%);
   --shadow-bar: 0 -4px 12px rgb(0 0 0 / 6%);
   --shadow-drop-above: 0 -3px 0 var(--color-coral);
   --shadow-drop-below: 0 3px 0 var(--color-coral);
@@ -70,7 +69,7 @@
    utility so hover:, aria-pressed: and disabled: variants keep working on it.
    t-error is the one role whose colour is part of what it means. The inline
    source emits every role even before a component uses it. */
-@source inline("t-{display,figure,h2,h3,subhead,wordmark,lead,body,field,meta,note,error,eyebrow,action,tag}");
+@source inline("t-{display,h2,h3,subhead,wordmark,lead,body,field,meta,note,error,eyebrow,action,tag}");
 
 @utility t-display {
   font-family: var(--font-display);
@@ -79,18 +78,6 @@
   font-weight: 700;
   text-transform: none;
   letter-spacing: var(--text-display--letter-spacing);
-  font-style: normal;
-}
-
-/* One number that is the point of the panel it sits in. */
-@utility t-figure {
-  font-family: var(--font-display);
-  font-size: 40px;
-  line-height: 1;
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: var(--text-display--letter-spacing);
-  font-variant-numeric: tabular-nums;
   font-style: normal;
 }
 

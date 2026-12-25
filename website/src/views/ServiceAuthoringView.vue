@@ -605,7 +605,7 @@ watch(createdSlug, (created) => {
               v-else
               class="mt-3 flex flex-wrap items-end gap-x-4 gap-y-2"
             >
-              <label :class="[FIELD_LABEL_CLASS, 'min-w-0 flex-1']">
+              <label :class="[FIELD_LABEL_CLASS, 'min-w-0 basis-full sm:flex-1 sm:basis-0']">
                 Pick a route
                 <select
                   :value="routeSlug"

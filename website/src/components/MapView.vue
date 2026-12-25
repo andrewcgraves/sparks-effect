@@ -45,10 +45,9 @@ const props = defineProps<{
   // Hills, water and woods in colour, for a page about where a line runs.
   terrain?: boolean
   zoomControl?: boolean
-  // How much of the map's left side the page covers with a panel of its own,
+  // How much of each side of the map the page covers with panels of its own,
   // read at each fit since a panel comes and goes with the screen's width.
-  coveredLeft?: () => number
-  coveredBottom?: number
+  covered?: () => Partial<FitPadding>
   // What still works on this page when the map cannot be drawn.
   withoutMap?: string
 }>()
@@ -112,7 +111,7 @@ function failMap(kind: MapFailure, error: unknown): void {
 }
 
 function fitPadding(): FitPadding {
-  return mapFitPadding(mapContainer.value?.clientWidth ?? 0, mapContainer.value?.clientHeight ?? 0, props.coveredLeft?.() ?? 0, props.coveredBottom)
+  return mapFitPadding(mapContainer.value?.clientWidth ?? 0, mapContainer.value?.clientHeight ?? 0, props.covered?.())
 }
 
 function camera(): string {

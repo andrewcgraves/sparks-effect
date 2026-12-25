@@ -350,7 +350,7 @@ async function main(): Promise<void> {
     return 'San Francisco to Los Angeles'
   }, page, '3-san-francisco-los-angeles')
   await check('SPA-90', 'advanced mode keeps a long route in sight and offers its points once zoomed in', async () => {
-    await id(page, 'mode-advanced').click()
+    await id(page, 'editor-mode').getByText('Advanced').click()
     const far = await textOf(page, 'mode-hint')
     expect(far.startsWith('Zoom in'), `zoomed out, the hint reads "${far}"`)
     const drawn = await page.evaluate(`window.__map.queryRenderedFeatures({ layers: ['route-sketch-line'] }).length`) as number
@@ -386,15 +386,18 @@ async function main(): Promise<void> {
   }, page, '6-no-railway')
 
   await openBuilder(page)
-  await id(page, 'mode-advanced').click()
+  await id(page, 'editor-mode').getByText('Advanced').click()
   const free: LngLat[] = [[-119.8, 36.75], [-119.78, 36.75], [-119.76, 36.75]]
   await check('SPA-90', 'advanced mode places, adds, moves, removes and undoes points', async () => {
-    await show(page, free[1], 13)
+    // The first point in the middle, clear of the card over the map's left.
+    await show(page, free[0], 13)
     await page.keyboard.down('Shift')
     for (const at of free) await clickMap(page, at)
     await page.keyboard.up('Shift')
     const placed = await shapeOf(page)
     expect(placed.points === 3, `Shift placed ${placed.points} points, wanted 3`)
+    const selected = await page.evaluate('String(getSelection())') as string
+    expect(selected === '', `Shift-clicking the map selected "${selected}"`)
 
     await id(page, 'toggle-draw').click()
     const line = await onScreen(page, [-119.779, 36.75])
@@ -559,7 +562,7 @@ async function main(): Promise<void> {
   await check('SPA-407', 'shows a route in use without letting it be drawn on', async () => {
     const note = await textOf(page, 'geometry-locked').then(async (text) => text || ((await id(page, 'geometry-locked').textContent()) ?? '').trim())
     expect(note.includes('Used by 1 line'), `the note reads "${note}"`)
-    expect((await page.getByTestId('route-toolbar').count()) === 0, 'the drawing tools are still offered')
+    expect((await page.getByTestId('toggle-draw').count()) === 0, 'the drawing tools are still offered')
     await page.waitForTimeout(4_000)
     return `"${note}"`
   }, page, '11-in-use')
@@ -584,11 +587,31 @@ async function main(): Promise<void> {
     await named(small, 'San Francisco to San Jose')
     const wide = await small.evaluate('document.documentElement.scrollWidth') as number
     expect(wide <= 390, `the page is ${wide} px wide on a 390 px screen`)
-    const tools = await id(small, 'route-toolbar').boundingBox()
-    expect(tools !== null && tools.x >= 0 && tools.x + tools.width <= 390, 'the toolbar runs off the screen')
+    const map = await id(small, 'map-panel').boundingBox()
+    expect(map !== null && map.height >= 844 * 0.6, `while drawing, the map is ${map?.height} px of an 844 px screen`)
+    for (const button of ['route-undo', 'clear-route', 'toggle-draw']) {
+      const box = await id(small, button).boundingBox()
+      expect(box !== null && box.height >= 44, `${button} is ${box?.height} px tall, too small for a thumb`)
+      expect(box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844, `${button} runs off the screen`)
+    }
     await small.waitForTimeout(1_500)
-    return said(shape)
+    return `${said(shape)}; the map has ${Math.round(((map?.height ?? 0) / 844) * 100)}% of the screen`
   }, small, '12-phone')
+  await check('SPA-90', 'on a phone, goes from Done to a saved route to a line on it', async () => {
+    await id(small, 'toggle-draw').tap()
+    await small.waitForTimeout(2_000)
+    const ends = await Promise.all([SAN_FRANCISCO, SAN_JOSE].map((at) => onScreen(small, at)))
+    const map = await id(small, 'map-panel').boundingBox()
+    expect(map !== null && ends.every(({ x, y }) => x > 0 && x < 390 && y > map.y && y < map.y + map.height), 'the whole route is not in view')
+    await small.screenshot({ path: join(OUT, '13-phone-done.png') })
+    await id(small, 'submit').tap()
+    await id(small, 'build-line').tap()
+    await small.waitForURL(/\/authoring\/services\/new/)
+    const picker = await id(small, 'route-select').boundingBox()
+    expect(picker !== null && picker.width >= 200, `the route picker is ${picker?.width} px wide`)
+    await small.waitForTimeout(1_500)
+    return 'saved, and picked on the new line'
+  }, small, '14-phone-line')
   await phone.close()
 
   await film(browser, realBasemap)

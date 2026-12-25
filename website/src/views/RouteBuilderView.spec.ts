@@ -39,7 +39,7 @@ vi.mock('../composables/useRouteEditor', async (importOriginal) => {
 })
 
 import RouteBuilderView from './RouteBuilderView.vue'
-import { ROUTE_ADJUST_CUE, ROUTE_CONTINUE_CUE, ROUTE_DONE_CUE, ROUTE_FREE_CUE, ROUTE_START_CUE } from '../components/placementCues'
+import { ROUTE_ADJUST_CUE, ROUTE_CONTINUE_CUE, ROUTE_FREE_CUE, ROUTE_START_CUE } from '../components/placementCues'
 import { routeBoundsCorners } from '../composables/useRouteLayer'
 import { seriousA11yViolations } from '../test/axe'
 import { breadcrumbTrail } from '../test/breadcrumbs'
@@ -306,16 +306,18 @@ describe('RouteBuilderView', () => {
   describe('drawing on the map', () => {
     const RAIL = 'https://rail.example.net/rail.pmtiles'
 
-    function pressed(wrapper: Wrapper, id: string): boolean {
-      return wrapper.get(`[data-testid="${id}"]`).attributes('aria-pressed') === 'true'
+    function drawMode(wrapper: Wrapper): string {
+      return (wrapper.get('[data-testid="editor-mode"] input:checked').element as HTMLInputElement).value
+    }
+    async function chooseAdvanced(wrapper: Wrapper) {
+      await wrapper.get('[data-testid="editor-mode-option-advanced"]').setValue()
     }
 
     it('starts following track, ready for the first click, and says what to do as the route grows', async () => {
       tiles.url = RAIL
       const { wrapper } = await mountAt('/authoring/routes/new')
       const hint = () => wrapper.get('[data-testid="mode-hint"]').text()
-      expect(pressed(wrapper, 'mode-easy')).toBe(true)
-      expect(pressed(wrapper, 'mode-advanced')).toBe(false)
+      expect(drawMode(wrapper)).toBe('easy')
       expect(wrapper.find('[data-testid="rail-unavailable"]').exists()).toBe(false)
       expect(mapStub(wrapper).props('placementArmed')).toBe(true)
       expect(hint()).toBe(ROUTE_START_CUE)
@@ -324,7 +326,7 @@ describe('RouteBuilderView', () => {
       expect(wrapper.find('[data-testid="toggle-draw"]').exists()).toBe(false)
 
       await pasteLine(wrapper)
-      expect(hint()).toBe(ROUTE_DONE_CUE)
+      expect(wrapper.find('[data-testid="draw-status"]').exists()).toBe(false)
       await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
       expect(hint()).toBe(ROUTE_CONTINUE_CUE)
     })
@@ -383,10 +385,9 @@ describe('RouteBuilderView', () => {
       ])
     })
 
-    it('draws freely, with easy mode off and the reason given, when no railway tiles are configured', async () => {
+    it('draws freely, with no easy mode and the reason given, when no railway tiles are configured', async () => {
       const { wrapper } = await mountAt('/authoring/routes/new')
-      expect(wrapper.get('[data-testid="mode-easy"]').attributes('disabled')).toBeDefined()
-      expect(pressed(wrapper, 'mode-advanced')).toBe(true)
+      expect(wrapper.find('[data-testid="editor-mode"]').exists()).toBe(false)
       const note = wrapper.get('[data-testid="rail-unavailable"]')
       expect(note.text()).toBe("Railway snapping isn't configured here — drawing freely.")
       expect(note.attributes('role')).toBe('status')
@@ -396,14 +397,16 @@ describe('RouteBuilderView', () => {
     it('says what a click does in advanced mode, and Escape finishes drawing', async () => {
       tiles.url = RAIL
       const { wrapper } = await mountAt('/authoring/routes/new')
-      await wrapper.get('[data-testid="mode-advanced"]').trigger('click')
+      await chooseAdvanced(wrapper)
       expect(wrapper.get('[data-testid="mode-hint"]').text()).toBe(ROUTE_FREE_CUE)
 
+      await pasteLine(wrapper)
+      await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       await flushPromises()
       expect(mapStub(wrapper).props('placementArmed')).toBe(false)
       expect(wrapper.get('[data-testid="mode-hint"]').text()).toBe(ROUTE_ADJUST_CUE)
-      expect(wrapper.get('[data-testid="toggle-draw"]').text()).toBe('Draw')
+      expect(wrapper.get('[data-testid="toggle-draw"]').text()).toBe('Draw more')
 
       await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
       expect(mapStub(wrapper).props('placementArmed')).toBe(true)
@@ -436,7 +439,7 @@ describe('RouteBuilderView', () => {
       expect(note.text()).toContain("This railway doesn't join up with the last point, so this part is a straight line.")
 
       await note.get('[data-testid="switch-advanced"]').trigger('click')
-      expect(pressed(wrapper, 'mode-advanced')).toBe(true)
+      expect(drawMode(wrapper)).toBe('advanced')
       expect(wrapper.find('[data-testid="no-railway"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="snap-note"]').text()).toBe('Placed a free point.')
     })
@@ -470,13 +473,13 @@ describe('RouteBuilderView', () => {
 
     it('clears the shape and is ready to draw again', async () => {
       const { wrapper } = await mountAt('/authoring/routes/new')
-      expect(wrapper.get('[data-testid="clear-route"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-testid="clear-route"]').exists()).toBe(false)
       await pasteLine(wrapper)
-      expect(wrapper.get('[data-testid="toggle-draw"]').text()).toBe('Draw')
+      expect(wrapper.get('[data-testid="toggle-draw"]').text()).toBe('Draw more')
       await wrapper.get('[data-testid="clear-route"]').trigger('click')
       expect(wrapper.find('[data-testid="route-stats"]').exists()).toBe(false)
       expect(mapStub(wrapper).props('placementArmed')).toBe(true)
-      expect(wrapper.get('[data-testid="clear-route"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-testid="clear-route"]').exists()).toBe(false)
     })
 
     // MapView is stubbed, so nothing calls the editor module's sync: a test
@@ -490,10 +493,11 @@ describe('RouteBuilderView', () => {
     it('offers Undo once there is an edit to take back, and takes it back', async () => {
       const { wrapper } = await mountAt('/authoring/routes/new')
       const undo = () => wrapper.get('[data-testid="route-undo"]')
-      expect(undo().text()).toBe('Undo')
-      expect(undo().attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[data-testid="route-undo"]').exists()).toBe(false)
 
       await pasteLine(wrapper)
+      expect(undo().text()).toBe('Undo')
+      expect(undo().attributes('disabled')).toBeDefined()
       await editorSees(wrapper)
       expect(undo().attributes('disabled')).toBeUndefined()
 
@@ -552,6 +556,59 @@ describe('RouteBuilderView', () => {
       const { wrapper } = await mountAt('/authoring/routes/new', undefined, document.body)
       editors[0].lastSnap.value = { kind: 'free' }
       await flushPromises()
+      expect(await seriousA11yViolations(wrapper)).toEqual([])
+      wrapper.unmount()
+    })
+  })
+
+  describe('on a phone', () => {
+    const DESKTOP_WIDTH = window.innerWidth
+
+    beforeEach(() => {
+      tiles.url = 'https://rail.example.net/rail.pmtiles'
+      window.innerWidth = 390
+    })
+    afterEach(() => {
+      window.innerWidth = DESKTOP_WIDTH
+    })
+
+    const panelIsTall = (wrapper: Wrapper) =>
+      wrapper.get('[data-testid="phone-panel-toggle"]').attributes('aria-expanded') === 'true'
+
+    it('is a phone map page that opens on the map, ready for the first tap', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      expect(wrapper.get('h1').text()).toBe('New route')
+      expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Route', 'Options'])
+      expect(panelIsTall(wrapper)).toBe(false)
+      expect(wrapper.get('[data-testid="mode-hint"]').text()).toBe(ROUTE_START_CUE)
+    })
+
+    it('makes room to read once drawing is done, and for the map when it goes on', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      await pasteLine(wrapper)
+      expect(panelIsTall(wrapper)).toBe(true)
+      expect(wrapper.find('[data-testid="route-undo"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="toggle-draw"]').trigger('click')
+      expect(panelIsTall(wrapper)).toBe(false)
+      expect(wrapper.get('[data-testid="toggle-draw"]').text()).toBe('Done')
+      expect(wrapper.find('[data-testid="route-undo"]').exists()).toBe(true)
+    })
+
+    it('creates the route, then offers to build a line on it', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new')
+      await pasteLine(wrapper)
+      await wrapper.get('[data-testid="route-name"]').setValue('Main Line')
+      expect(wrapper.get('h1').text()).toBe('Main Line')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(createRoute).toHaveBeenCalledTimes(1)
+      expect(wrapper.get('[data-testid="build-line"]').attributes('href')).toBe('/authoring/services/new?route=main-line')
+    })
+
+    it('has no serious or critical accessibility violations', async () => {
+      const { wrapper } = await mountAt('/authoring/routes/new', undefined, document.body)
+      expect(await seriousA11yViolations(wrapper)).toEqual([])
+      await pasteLine(wrapper)
       expect(await seriousA11yViolations(wrapper)).toEqual([])
       wrapper.unmount()
     })

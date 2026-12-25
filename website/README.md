@@ -188,10 +188,12 @@ sources. `api.stadiamaps.com` is in the CSP's `connect-src`.
 
 An author draws their own routes at `/authoring/routes/new` and edits them at
 `/authoring/routes/<slug>` (`RouteBuilderView.vue`, `useRouteDraft.ts`), against
-the API's `/api/me/routes`. The map fills the page, and a panel beside it (under
-it below 64rem) holds the rest: before there is a route, a place search and a
-few places to start; after, its name, length and the railways it follows. The
-mode, direction, description and import are behind Options. A shape is imported
+the API's `/api/me/routes`. The map fills the page, and one card floating over its left side holds
+everything else: before there is a route, a place search and a few places to
+start; after, its name, length and the railways it follows. What the next click
+does is said in the cue every other map uses. Below 48rem it is a phone map page
+(`PhoneMapPage.vue`) with a Route and an Options tab, and drawing keeps the panel
+short. The mode, direction, description and import are behind Options. A shape is imported
 from a `.geojson`/`.json` file or pasted GeoJSON: a bare `LineString`, a
 `Feature` holding one, or a `FeatureCollection` holding exactly one
 (`normaliseImportedGeoJson` in `src/routeGeometry.ts`). Altitude and consecutive
@@ -270,7 +272,7 @@ If the site's host does not answer Range requests, `DemoRailSource` reads
 the demo whole instead. Delete the file, the default and
 `src/rail/demoRail*.ts` when SPA-482 lands. The hosted file is read with HTTP Range requests straight from wherever the
 file is hosted, never through the API, so the host must send `Accept-Ranges`
-and CORS headers. With no URL at all, as in the unit tests, the overlay is inert, easy mode is disabled with
+and CORS headers. With no URL at all, as in the unit tests, the overlay is inert, easy mode is not offered, with
 "Railway snapping isn't configured here — drawing freely." and advanced mode
 works. To try another file locally, serve it from a folder
 with CORS, for example:

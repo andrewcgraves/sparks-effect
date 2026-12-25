@@ -102,8 +102,10 @@ and About on a line's page, Interchanges where stops did not connect. The
 network page calls its Results tab **Stations**: it holds the Stations card, the
 timetable before a plot and the answer after it, so it is never disabled while
 run times load. Plotting turns the panel to Results, and a plot that goes away
-turns it back to Plot. Authoring pages are desktop
-pages for launch and keep the stacked layout at any width.
+turns it back to Plot. The route builder is one too,
+with **Route** and **Options** tabs, opening short because its first act is a
+tap on the map (SPA-90). The other authoring pages are desktop pages for launch
+and keep the stacked layout at any width.
 
 ## The Stations card
 
