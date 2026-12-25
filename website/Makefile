@@ -1,4 +1,4 @@
-.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check
+.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check verify
 
 NODE_MODULES := node_modules/.install-stamp
 
@@ -36,6 +36,15 @@ dev: install
 # Non-interactive check an agent can run end-to-end: lint, typecheck, test, and
 # build, without starting a long-running server.
 dev-workflow: lint generate-check typecheck test build
+
+# verify builds the site against the real API (started by ../api/scripts/verify.sh,
+# behind the proxy that checks its answers against openapi.yaml), serves it with
+# vite preview and drives it in Chromium: fails on an uncaught exception, a
+# console error, a failed or 5xx API call, or a page whose content never
+# appears. Screenshots land in node_modules/.tmp/verify/screenshots. Not in
+# dev-workflow: it starts servers and needs Go for the API. See scripts/verify.sh.
+verify: install
+	scripts/verify.sh
 
 # generate rewrites the site's API types from the API's OpenAPI spec. The flow
 # for an API change is: edit the spec, run `make generate` at the root, commit

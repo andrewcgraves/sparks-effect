@@ -8,6 +8,10 @@ Use the Makefile for all build/test tasks (npm project).
 - `make run` — build then `npm run preview` (long-running server; avoid in automation)
 - `make test` — `npm run test`
 - `make lint` — `npm run lint`
+- `make verify` — build the site against the real API, serve it and visit its
+  pages in Chromium, failing on exceptions, console errors and failed API calls;
+  screenshots in `node_modules/.tmp/verify/screenshots`. See the
+  `verify-website` skill
 - `make clean` — remove `node_modules` and `dist`
 - `make generate` — regenerate `src/api/openapi.gen.ts` from `../api/openapi.yaml`
 - `make generate-check` — fail if `src/api/openapi.gen.ts` is not what the spec generates
