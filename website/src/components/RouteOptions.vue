@@ -58,19 +58,18 @@ function handlePaste(): void {
       <input
         v-model="bidirectional"
         type="checkbox"
-        class="accent-coral"
+       
         data-testid="route-bidirectional"
       >
       Lines can run it in both directions
     </label>
     <label :class="FIELD_LABEL_CLASS">
-      Description
+      Description (optional)
       <textarea
         v-model="description"
         :class="FIELD_INPUT_CLASS"
         data-testid="route-description"
-        rows="2"
-        placeholder="Optional"
+        rows="3"
       />
     </label>
     <div
@@ -133,7 +132,7 @@ function handlePaste(): void {
         <input
           v-model="simplifyOnSave"
           type="checkbox"
-          class="mt-1 accent-coral"
+          class="mt-1"
           data-testid="simplify-on-save"
         >
         Simplify on save: drop points within {{ SIMPLIFY_TOLERANCE_M }} m of a straight run

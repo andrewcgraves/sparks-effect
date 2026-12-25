@@ -435,6 +435,10 @@ async function main(): Promise<void> {
     await page.waitForFunction(`document.querySelector('[data-testid=route-stats]')?.textContent.includes('km')`)
     const shape = await shapeOf(page)
     expect(shape.points === 3, `imported ${shape.points} points, wanted 3`)
+    // The import opens the options, the most the card ever holds.
+    const card = await id(page, 'route-panel').evaluate((el) => ({ left: el.getBoundingClientRect().left, spill: el.scrollHeight - el.clientHeight }))
+    expect(card.spill <= 0, `the card's fields run ${card.spill} px past its foot`)
+    expect(card.left <= 16, `the card sits ${card.left} px from the map's edge`)
     return said(shape)
   })
 

@@ -483,45 +483,47 @@ watch(savedCount, () => toast('Changes saved'))
             </p>
           </div>
 
-          <Notice
-            v-if="geometryLocked"
-            tone="caution"
-            size="inline"
-            data-testid="geometry-locked"
-          >
-            {{ geometryLockMessage }}
-          </Notice>
+          <div :class="[TILE_CLASS, 'flex flex-col gap-4']">
+            <Notice
+              v-if="geometryLocked"
+              tone="caution"
+              size="inline"
+              data-testid="geometry-locked"
+            >
+              {{ geometryLockMessage }}
+            </Notice>
 
-          <RouteStarter
-            v-if="pointCount === 0 && !geometryLocked"
-            @select="goTo"
-            @start="showStart"
-          />
-          <RouteSummary
-            v-else
-            v-model:name="name"
-            :point-count="pointCount"
-            :length-m="lengthM"
-            :followed-names="followedNames"
-            :straight-count="straightCount"
-            @show-all="showWholeRoute"
-            @name-blur="touchName"
-          />
-
-          <div
-            v-if="railAvailable && !geometryLocked"
-            class="flex flex-col gap-1"
-          >
-            <span :class="FIELD_LABEL_CLASS">How to draw</span>
-            <SegmentedControl
-              v-model="drawMode"
-              class="self-start"
-              :options="DRAW_MODES"
-              :format-option="drawModeLabel"
-              label="How to draw"
-              name="editor-mode"
-              testid="editor-mode"
+            <RouteStarter
+              v-if="pointCount === 0 && !geometryLocked"
+              @select="goTo"
+              @start="showStart"
             />
+            <RouteSummary
+              v-else
+              v-model:name="name"
+              :point-count="pointCount"
+              :length-m="lengthM"
+              :followed-names="followedNames"
+              :straight-count="straightCount"
+              @show-all="showWholeRoute"
+              @name-blur="touchName"
+            />
+
+            <div
+              v-if="railAvailable && !geometryLocked"
+              class="flex flex-col gap-1"
+            >
+              <span :class="FIELD_LABEL_CLASS">How to draw</span>
+              <SegmentedControl
+                v-model="drawMode"
+                class="self-start"
+                :options="DRAW_MODES"
+                :format-option="drawModeLabel"
+                label="How to draw"
+                name="editor-mode"
+                testid="editor-mode"
+              />
+            </div>
           </div>
         </template>
 
@@ -540,6 +542,7 @@ watch(savedCount, () => toast('Changes saved'))
             v-model:bidirectional="bidirectional"
             v-model:description="description"
             v-model:simplify-on-save="simplifyOnSave"
+            :class="TILE_CLASS"
             v-bind="optionProps"
           />
         </template>
@@ -587,138 +590,140 @@ watch(savedCount, () => toast('Changes saved'))
 
         <RouteDrawStatus
           v-if="statusShown"
-          :class="[CUE_CLASS, 'top-4 left-[calc(var(--page-gutter)+372px)]']"
+          :class="[CUE_CLASS, 'top-2.5 left-[380px]']"
           v-bind="statusProps"
           @undo="editor.undo()"
           @draw-by-hand="drawByHand"
         />
       </div>
 
-      <!-- The tour's card: a tile floating over the map, its edge on the
-           gutter like the wordmark above it. -->
+      <!-- As far from the map's corner as the map's own buttons are from theirs. -->
       <form
         ref="card"
-        :class="[TILE_CLASS, 'absolute top-4 left-(--page-gutter) z-3 flex max-h-[calc(100%-2rem)] w-[360px] flex-col gap-4 shadow-(--shadow-panel)']"
+        :class="[TILE_CLASS, 'absolute top-2.5 left-2.5 z-3 flex max-h-[calc(100%-1.25rem)] w-[360px] flex-col gap-4 shadow-(--shadow-panel)']"
         data-testid="route-panel"
         @submit.prevent="submit"
       >
-        <fieldset
-          class="-m-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain p-1"
-          :disabled="submitting"
-          data-testid="form-body"
-        >
-          <div class="flex items-center justify-between gap-4">
-            <BreadcrumbTrail :items="trail" />
-            <DeleteMenu
-              v-if="editing"
-              noun="route"
-              :deleting="deleting"
-              @delete="confirmAndDelete(editing)"
-            />
-          </div>
-
-          <h1 :class="pointCount === 0 ? TILE_HEADING_CLASS : 'sr-only'">
-            {{ slug ? 'Edit route' : 'New route' }}
-          </h1>
-
-          <template v-if="pointCount === 0">
-            <p class="t-body -mt-2 text-ink-muted">
-              {{ press }} a railway on the map, then {{ press.toLowerCase() }} where you want to go. Your route follows the railway between them.
-            </p>
-            <RouteStarter
-              @select="goTo"
-              @start="showStart"
-            />
-          </template>
-          <RouteSummary
-            v-else
-            v-model:name="name"
-            :point-count="pointCount"
-            :length-m="lengthM"
-            :followed-names="followedNames"
-            :straight-count="straightCount"
-            @show-all="showWholeRoute"
-            @name-blur="touchName"
-          />
-
-          <Notice
-            v-if="geometryLocked"
-            tone="caution"
-            size="inline"
-            data-testid="geometry-locked"
+        <!-- The scroller, since a fieldset does not shrink to scroll its own. -->
+        <div class="-m-1 min-h-0 overflow-y-auto overscroll-contain p-1">
+          <fieldset
+            class="flex min-w-0 flex-col gap-4"
+            :disabled="submitting"
+            data-testid="form-body"
           >
-            {{ geometryLockMessage }}
-          </Notice>
-
-          <template v-else>
-            <div
-              v-if="railAvailable"
-              class="flex flex-col gap-1"
-            >
-              <span :class="FIELD_LABEL_CLASS">How to draw</span>
-              <SegmentedControl
-                v-model="drawMode"
-                class="self-start"
-                :options="DRAW_MODES"
-                :format-option="drawModeLabel"
-                label="How to draw"
-                name="editor-mode"
-                testid="editor-mode"
+            <div class="flex items-center justify-between gap-4">
+              <BreadcrumbTrail :items="trail" />
+              <DeleteMenu
+                v-if="editing"
+                noun="route"
+                :deleting="deleting"
+                @delete="confirmAndDelete(editing)"
               />
             </div>
-            <div
-              v-if="pointCount > 0 || !drawing"
-              class="grid grid-cols-2 gap-2"
-            >
-              <button
-                v-if="!drawing || pointCount >= 2"
-                type="button"
-                :class="[PLACEMENT_TOGGLE_CLASS, 'col-span-2']"
-                data-testid="toggle-draw"
-                :aria-pressed="drawing"
-                @click="toggleDrawing"
-              >
-                {{ drawing ? 'Done drawing' : drawLabel }}
-              </button>
-              <button
-                type="button"
-                :class="SECONDARY_BUTTON_CLASS"
-                data-testid="route-undo"
-                aria-keyshortcuts="Control+Z Meta+Z"
-                :disabled="!canUndo"
-                @click="editor.undo()"
-              >
-                Undo
-              </button>
-              <button
-                type="button"
-                :class="SECONDARY_BUTTON_CLASS"
-                data-testid="clear-route"
-                :disabled="pointCount === 0"
-                @click="startOver"
-              >
-                Clear
-              </button>
-            </div>
-          </template>
 
-          <details
-            :open="importNote !== '' || importError !== '' || undefined"
-            data-testid="route-options"
-          >
-            <summary class="t-meta cursor-pointer text-ink-muted hover:text-ink">
-              {{ pointCount === 0 ? 'Import a line or set options' : 'Options' }}
-            </summary>
-            <RouteOptions
-              v-model:mode="mode"
-              v-model:bidirectional="bidirectional"
-              v-model:description="description"
-              v-model:simplify-on-save="simplifyOnSave"
-              class="mt-3"
-              v-bind="optionProps"
+            <h1 :class="pointCount === 0 ? TILE_HEADING_CLASS : 'sr-only'">
+              {{ slug ? 'Edit route' : 'New route' }}
+            </h1>
+
+            <template v-if="pointCount === 0">
+              <p class="t-body -mt-2 text-ink-muted">
+                {{ press }} a railway on the map, then {{ press.toLowerCase() }} where you want to go. Your route follows the railway between them.
+              </p>
+              <RouteStarter
+                @select="goTo"
+                @start="showStart"
+              />
+            </template>
+            <RouteSummary
+              v-else
+              v-model:name="name"
+              :point-count="pointCount"
+              :length-m="lengthM"
+              :followed-names="followedNames"
+              :straight-count="straightCount"
+              @show-all="showWholeRoute"
+              @name-blur="touchName"
             />
-          </details>
-        </fieldset>
+
+            <Notice
+              v-if="geometryLocked"
+              tone="caution"
+              size="inline"
+              data-testid="geometry-locked"
+            >
+              {{ geometryLockMessage }}
+            </Notice>
+
+            <template v-else>
+              <div
+                v-if="railAvailable"
+                class="flex flex-col gap-1"
+              >
+                <span :class="FIELD_LABEL_CLASS">How to draw</span>
+                <SegmentedControl
+                  v-model="drawMode"
+                  class="self-start"
+                  :options="DRAW_MODES"
+                  :format-option="drawModeLabel"
+                  label="How to draw"
+                  name="editor-mode"
+                  testid="editor-mode"
+                />
+              </div>
+              <div
+                v-if="pointCount > 0 || !drawing"
+                class="grid grid-cols-2 gap-2"
+              >
+                <button
+                  v-if="!drawing || pointCount >= 2"
+                  type="button"
+                  :class="[PLACEMENT_TOGGLE_CLASS, 'col-span-2']"
+                  data-testid="toggle-draw"
+                  :aria-pressed="drawing"
+                  @click="toggleDrawing"
+                >
+                  {{ drawing ? 'Done drawing' : drawLabel }}
+                </button>
+                <button
+                  type="button"
+                  :class="SECONDARY_BUTTON_CLASS"
+                  data-testid="route-undo"
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                  :disabled="!canUndo"
+                  @click="editor.undo()"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  :class="SECONDARY_BUTTON_CLASS"
+                  data-testid="clear-route"
+                  :disabled="pointCount === 0"
+                  @click="startOver"
+                >
+                  Clear
+                </button>
+              </div>
+            </template>
+
+            <details
+              :open="importNote !== '' || importError !== '' || undefined"
+              data-testid="route-options"
+            >
+              <summary class="t-meta cursor-pointer text-ink-muted hover:text-ink">
+                {{ pointCount === 0 ? 'Import a line or set options' : 'Options' }}
+              </summary>
+              <RouteOptions
+                v-model:mode="mode"
+                v-model:bidirectional="bidirectional"
+                v-model:description="description"
+                v-model:simplify-on-save="simplifyOnSave"
+                class="mt-3"
+                v-bind="optionProps"
+              />
+            </details>
+          </fieldset>
+        </div>
 
         <div
           v-show="pointCount > 0 || hasChanges || editing"
