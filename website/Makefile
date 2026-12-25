@@ -1,4 +1,4 @@
-.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check verify
+.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check verify verify-crayoning
 
 NODE_MODULES := node_modules/.install-stamp
 
@@ -45,6 +45,14 @@ dev-workflow: lint generate-check typecheck test build
 # dev-workflow: it starts servers and needs Go for the API. See scripts/verify.sh.
 verify: install
 	scripts/verify.sh
+
+# verify-crayoning drives the whole of custom crayoning in Chromium: trace real
+# railways, save the route, build a line on it, plot its travel zone. Writes
+# report.md, a screenshot per step and a film to node_modules/.tmp/verify-crayoning.
+# Needs Go, a database and RabbitMQ (Docker gives it both). See
+# scripts/verify-crayoning.sh.
+verify-crayoning: install
+	scripts/verify-crayoning.sh
 
 # generate rewrites the site's API types from the API's OpenAPI spec. The flow
 # for an API change is: edit the spec, run `make generate` at the root, commit

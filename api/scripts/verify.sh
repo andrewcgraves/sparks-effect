@@ -82,8 +82,10 @@ start_database() {
 		"$DOCKER" run -d --name "$DB_CONTAINER" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sparks_effect_verify \
 			-p "$DB_PORT:5432" postgres:16 >/dev/null
 		touch "$STATE/docker"
+		# Over TCP: while the image sets the database up it runs a server that
+		# answers only on the socket, then restarts it.
 		for _ in $(seq 1 60); do
-			if "$DOCKER" exec "$DB_CONTAINER" pg_isready -U postgres -d sparks_effect_verify >/dev/null 2>&1; then
+			if "$DOCKER" exec "$DB_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sparks_effect_verify >/dev/null 2>&1; then
 				echo "postgres://postgres:postgres@localhost:$DB_PORT/sparks_effect_verify?sslmode=disable" >"$STATE/database_url"
 				return
 			fi

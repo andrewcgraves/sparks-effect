@@ -12,6 +12,10 @@ Use the Makefile for all build/test tasks (npm project).
   pages in Chromium, failing on exceptions, console errors and failed API calls;
   screenshots in `node_modules/.tmp/verify/screenshots`. See the
   `verify-website` skill
+- `make verify-crayoning` — draw routes on real railways, build a line on one and
+  plot its travel zone, with a report, screenshots and a film in
+  `node_modules/.tmp/verify-crayoning`. Needs Docker. See the
+  `verify-crayoning` skill
 - `make clean` — remove `node_modules` and `dist`
 - `make generate` — regenerate `src/api/openapi.gen.ts` from `../api/openapi.yaml`
 - `make generate-check` — fail if `src/api/openapi.gen.ts` is not what the spec generates
