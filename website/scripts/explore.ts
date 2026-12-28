@@ -20,8 +20,9 @@ const USAGE = `usage: node scripts/explore.ts <command>
   start <feature>          run the feature's script, keep the browser open, print what is left to explore
 
   Actions, about 12 in all. Each prints the page's state and any new problem:
-  goto <path>              click <ref> [--at x,y]     fill <ref> <text>     select <ref> <label>
-  press <key>              back                       reload                viewport phone|desktop
+  goto <path>              click <ref> [--at x,y]     select <ref> <label>  press <key>
+  back                     reload                     viewport phone|desktop
+  fill <ref> <text> [<ref> <text> ...]                the focus stays in the last field; press Tab to leave it
 
   Reads, not counted:
   snapshot                 the page as a tree, with the refs the actions take

@@ -12,6 +12,9 @@ Use the Makefile for all build/test tasks (npm project).
   pages in Chromium, failing on exceptions, console errors and failed API calls;
   screenshots in `node_modules/.tmp/verify/screenshots`. See the
   `verify-website` skill
+- `make verify-up` / `make verify-down` — keep that site and API running for
+  `node scripts/explore.ts`, which runs a feature's script and then hands you the
+  open browser to explore what it did not cover
 - `make verify-crayoning` — draw routes on real railways, build a line on one and
   plot its travel zone, with a report, screenshots and a film in
   `node_modules/.tmp/verify-crayoning`. Needs Docker. See the

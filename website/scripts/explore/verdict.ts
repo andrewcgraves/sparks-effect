@@ -100,7 +100,7 @@ export function judge(evidence: Evidence, answers: Answers): Verdict {
     answers.findings.length > 0 ||
     splitProblems(evidence, answers).unexpected.length > 0
   ) return 'problem found'
-  return results.includes('not run') || evidence.unvisited.length > 0 ? 'incomplete' : 'works'
+  return evidence.actions === 0 || results.includes('not run') || evidence.unvisited.length > 0 ? 'incomplete' : 'works'
 }
 
 export function report(evidence: Evidence, answers: Answers): string {
@@ -113,7 +113,7 @@ export function report(evidence: Evidence, answers: Answers): string {
   return [
     `### ${feature.id}: ${judge(evidence, answers)}`,
     '',
-    `Script: ${checks.length - failed.length} of ${checks.length} checks passed. Explored with ${actions} actions, varying ${answers.varied}.`,
+    `Script: ${checks.length - failed.length} of ${checks.length} checks passed. Explored with ${actions} actions, varying ${answers.varied.replace(/\.$/, '')}.`,
     '',
     '| Rule | Result | What was done |',
     '| --- | --- | --- |',

@@ -35,7 +35,8 @@ describe('judge', () => {
     expect(verdict(complete)).toBe('works')
   })
 
-  it('is incomplete with a rule unanswered or not run, or a page nobody visited', () => {
+  it('is incomplete with nothing explored, a rule unanswered or not run, or a page nobody visited', () => {
+    expect(verdict(complete, { actions: 0 })).toBe('incomplete')
     expect(verdict({ ...complete, rules: { url: held } })).toBe('incomplete')
     expect(verdict({ ...complete, rules: { ...complete.rules, url: { result: 'not run', did: 'no time' } } })).toBe('incomplete')
     expect(verdict(complete, { unvisited: ['/embed'] })).toBe('incomplete')

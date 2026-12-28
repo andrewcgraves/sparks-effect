@@ -48,14 +48,18 @@ function parseAction([command, ...args]: string[], site: string): Action | null 
   const usage = (form: string): never => {
     throw new Refusal(`usage: ${form}`)
   }
-  const onElement = (ref: string, run: (target: Locator, watched: WatchedPage) => Promise<unknown>): Action => ({
+  const onElements = (refs: string[], run: (targets: Locator[], watched: WatchedPage) => Promise<unknown>): Action => ({
     label,
     async run(watched) {
-      const target = watched.page.locator(`aria-ref=${ref}`)
-      if ((await target.count()) === 0) throw new Refusal(`${ref} is not on the page now; take a snapshot for its refs`)
-      await run(target, watched)
+      const targets = refs.map((ref) => watched.page.locator(`aria-ref=${ref}`))
+      for (const [i, target] of targets.entries()) {
+        if ((await target.count()) === 0) throw new Refusal(`${refs[i]} is not on the page now; take a snapshot for its refs`)
+      }
+      await run(targets, watched)
     },
   })
+  const onElement = (ref: string, run: (target: Locator, watched: WatchedPage) => Promise<unknown>) =>
+    onElements([ref], ([target], watched) => run(target, watched))
   switch (command) {
     case 'goto': {
       const [path] = args
@@ -70,9 +74,11 @@ function parseAction([command, ...args]: string[], site: string): Action | null 
       return onElement(ref, (target, { click }) => click(target, { position: { x: Number(x), y: Number(y) } }))
     }
     case 'fill': {
-      const [ref, text] = args
-      if (args.length !== 2) usage('fill <ref> <text>, the text as one argument')
-      return onElement(ref, (target) => target.fill(text))
+      if (args.length === 0 || args.length % 2 !== 0) usage('fill <ref> <text> [<ref> <text> ...], each text as one argument')
+      const refs = args.filter((_, i) => i % 2 === 0)
+      return onElements(refs, async (targets) => {
+        for (const [i, target] of targets.entries()) await target.fill(args[i * 2 + 1])
+      })
     }
     case 'select': {
       const [ref, option] = args
@@ -215,7 +221,7 @@ function commands(
     actions++
     const newProblems = recorder.problems.slice(reported)
     reported += newProblems.length
-    const over = actions > ACTION_BUDGET ? ' (over budget: finish now)' : ''
+    const over = actions > ACTION_BUDGET ? ' (over budget: finish, unless you are pinning down a finding)' : ''
     return {
       text: [
         `action ${actions} of ${ACTION_BUDGET}${over}: ${action.label}`,
