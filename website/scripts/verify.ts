@@ -16,7 +16,8 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import { type BrowserContext, type Page } from 'playwright'
+import { createRecorder, DESKTOP, firstLine, launch, submitSignIn } from './verifyBrowser.ts'
 
 const { values: args } = parseArgs({
   options: {
@@ -50,70 +51,7 @@ function parsePages(list: string | undefined): PageCheck[] {
     })
 }
 
-const failures: string[] = []
-const notes: string[] = []
-const thirdParty = new Map<string, number>()
-
-function fail(where: string, what: string) {
-  failures.push(`${where}: ${what}`)
-}
-
-function isThirdParty(url: string): boolean {
-  try {
-    const origin = new URL(url).origin
-    return origin !== SITE && origin !== API
-  } catch {
-    return false
-  }
-}
-
-// Vercel serves /_vercel/insights in production; vite preview does not.
-function isVercelOnly(url: string): boolean {
-  return url.startsWith(`${SITE}/_vercel/`)
-}
-
-function countThirdParty(url: string) {
-  const host = new URL(url).host
-  thirdParty.set(host, (thirdParty.get(host) ?? 0) + 1)
-}
-
-function watch(page: Page, label: () => string) {
-  page.on('pageerror', (err) => fail(label(), `uncaught exception: ${err.message}`))
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error') return
-    const url = msg.location().url
-    if (url && (isThirdParty(url) || isVercelOnly(url))) return
-    // A failed resource load is reported by the response and requestfailed
-    // handlers below, with its URL; the console's copy of it says less.
-    if (msg.text().startsWith('Failed to load resource')) return
-    // MapLibre logs a tile or style it could not fetch from the site's own
-    // bundle, so the location is ours but the failure is the other host's.
-    const thirdPartyUrl = (msg.text().match(/https?:\/\/[^\s)'"]+/g) ?? []).find(isThirdParty)
-    if (thirdPartyUrl) return countThirdParty(thirdPartyUrl)
-    fail(label(), `console error: ${msg.text()}`)
-  })
-  page.on('requestfailed', (req) => {
-    const url = req.url()
-    if (isThirdParty(url)) return countThirdParty(url)
-    if (isVercelOnly(url)) return
-    // A navigation away aborts whatever the old page had in flight.
-    if (req.failure()?.errorText === 'net::ERR_ABORTED') return
-    fail(label(), `${req.method()} ${url} failed: ${req.failure()?.errorText}`)
-  })
-  page.on('response', (res) => {
-    const url = res.url()
-    const status = res.status()
-    if (isThirdParty(url)) {
-      if (status >= 400) countThirdParty(url)
-      return
-    }
-    if (isVercelOnly(url)) return
-    const where = `${res.request().method()} ${url.replace(SITE, '').replace(API, '<api>')}`
-    if (status >= 500) fail(label(), `${where} answered ${status}`)
-    else if (status >= 400 && url.startsWith(API)) notes.push(`${label()}: ${where} answered ${status}`)
-    else if (status >= 400) fail(label(), `${where} answered ${status}`)
-  })
-}
+const { problems: failures, notes, thirdParty, problem: fail, watch } = createRecorder(SITE, API)
 
 function fileName(path: string, signedIn: boolean): string {
   const slug = path.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/-+$/, '') || 'home'
@@ -139,7 +77,7 @@ async function visit(page: Page, check: PageCheck, signedIn: boolean, current: {
     // keep the network busy indefinitely, so this is a bounded wait.
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
   } catch (err) {
-    fail(current.label, (err as Error).message.split('\n')[0])
+    fail(current.label, firstLine(err))
   }
   const shot = join(OUT, fileName(check.path, signedIn))
   await page.screenshot({ path: shot }).catch(() => {})
@@ -151,32 +89,15 @@ async function signIn(page: Page, current: { label: string }): Promise<boolean> 
   current.label = 'sign in at /login'
   const before = failures.length
   try {
-    await page.goto(`${SITE}/login`, { waitUntil: 'load' })
-    await page.getByTestId('email').fill(EMAIL)
-    await page.getByTestId('password').fill(PASSWORD)
-    await page.getByTestId('submit').click()
-    await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 })
+    await submitSignIn(page, SITE, { email: EMAIL, password: PASSWORD })
   } catch (err) {
-    fail(current.label, (err as Error).message.split('\n')[0])
+    fail(current.label, firstLine(err))
   }
   const shot = join(OUT, 'signed-in-landing.png')
   await page.screenshot({ path: shot }).catch(() => {})
   const ok = failures.length === before
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${current.label}, landed on ${new URL(page.url()).pathname}  -> ${shot}`)
   return ok
-}
-
-async function launch(): Promise<Browser> {
-  // An environment with Chromium installed outside Playwright's cache can
-  // point at it; otherwise `npx playwright install chromium` provides one.
-  const executablePath = process.env.VERIFY_CHROMIUM || undefined
-  try {
-    return await chromium.launch({ executablePath })
-  } catch (err) {
-    console.error((err as Error).message.split('\n').slice(0, 3).join('\n'))
-    console.error('\nNo Chromium for Playwright: run `npx playwright install chromium` in website/, or set VERIFY_CHROMIUM.')
-    process.exit(1)
-  }
 }
 
 async function main() {
@@ -204,7 +125,7 @@ async function main() {
 
   const browser = await launch()
   const current = { label: '' }
-  let context: BrowserContext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  let context: BrowserContext = await browser.newContext({ viewport: DESKTOP })
   let page = await context.newPage()
   watch(page, () => current.label)
 
@@ -213,7 +134,7 @@ async function main() {
 
   await context.close()
   if (EMAIL && PASSWORD) {
-    context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    context = await browser.newContext({ viewport: DESKTOP })
     page = await context.newPage()
     watch(page, () => current.label)
     console.log('verify: signed in')
