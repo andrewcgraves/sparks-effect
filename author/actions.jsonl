@@ -1,0 +1,118 @@
+{"at":0,"kind":"page","source":"driver","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":0,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":696,"kind":"page","source":"driver","label":"Page \"Sparks Effect\"","url":"/login"}
+{"at":697,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/login"}
+{"at":712,"kind":"chapter","source":"script","label":"Sign in","url":"/login"}
+{"at":1404,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":2641,"kind":"type","source":"script","label":"Type \"wrong-password-first\" into textbox \"Password\"","url":"/login"}
+{"at":2974,"kind":"click","source":"script","label":"Click button \"Sign in\"","x":720,"y":402,"url":"/login"}
+{"at":3027,"kind":"problem","source":"recorder","rule":"HTTP 401","label":"HTTP 401: POST http://127.0.0.1:28081/api/auth/login","url":"/login","more":"{\"error\":\"invalid email or password\"}"}
+{"at":3432,"kind":"check","source":"script","ok":true,"label":"A wrong password shows an error","url":"/login"}
+{"at":4422,"kind":"type","source":"script","label":"Type \"verify-local-only-password\" into textbox \"Password\"","url":"/login"}
+{"at":4719,"kind":"click","source":"script","label":"Click button \"Sign in\"","x":720,"y":402,"url":"/login"}
+{"at":5194,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/authoring"}
+{"at":5195,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/authoring"}
+{"at":5203,"kind":"chapter","source":"script","label":"My authoring: Lines, networks and transfers","url":"/authoring"}
+{"at":5895,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"← All lines and networks\"","button \"Decline\"","button \"Accept\"","link \"+ New line\"","link \"Bay Connector\"","link \"Valley Electric\"","link \"+ New network\"","link \"Central Valley network\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/authoring"}
+{"at":6816,"kind":"check","source":"script","ok":true,"label":"My authoring lists two lines and one network","url":"/authoring"}
+{"at":8136,"kind":"click","source":"script","label":"Click button \"Accept\"","x":1085.8900146484375,"y":352.92999267578125,"url":"/authoring"}
+{"at":8595,"kind":"check","source":"script","ok":true,"label":"Accepting a transfer moves the line to this author","url":"/authoring"}
+{"at":9334,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/authoring/services/valley-electric"}
+{"at":9335,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/authoring/services/valley-electric"}
+{"at":9349,"kind":"chapter","source":"script","label":"A line: Edit it, and cancel a delete","url":"/authoring/services/valley-electric"}
+{"at":10113,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"My authoring\"","link \"Edit\"","button \"Transfer…\"","disclosure \"More\"","button \"Delete line\"","link \"http://localhost:24173/services/valley-electric\"","button \"Copy link\"","button \"Unpublish\"","button \"Enter fullscreen\"","disclosure \"Toggle attribution\"","link \"OpenStreetMap\"","button \"Recenter map on the route\"","combobox \"Starting point\"","button \"Use my location\"","button \"Pick the starting point on the map\"","button \"Enter coordinates\"","textbox \"Latitude\"","textbox \"Longitude\"","textbox \"🚶Walk\"","textbox \"🚲Bike\"","textbox \"🚗Drive\"","textbox \"🚆Transit\"","textbox \"45 min\"","textbox \"60 min\"","textbox \"75 min\"","textbox \"120 min\"","textbox \"180 min\"","textbox \"240 min\"","disclosure \"›\"","textbox \"To Bakersfield\"","textbox \"To Fresno\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/authoring/services/valley-electric"}
+{"at":11535,"kind":"click","source":"script","label":"Click disclosure \"More\"","x":1319.9200439453125,"y":158.25,"url":"/authoring/services/valley-electric"}
+{"at":12552,"kind":"click","source":"script","label":"Click button \"Delete line\"","x":1279.3299560546875,"y":201,"url":"/authoring/services/valley-electric"}
+{"at":13008,"kind":"check","source":"script","ok":true,"label":"Delete asks before doing anything","url":"/authoring/services/valley-electric"}
+{"at":14335,"kind":"click","source":"script","label":"Click button \"Keep it\"","x":771.2100219726562,"y":512.3900146484375,"url":"/authoring/services/valley-electric"}
+{"at":14793,"kind":"check","source":"script","ok":true,"label":"Cancel keeps the line","url":"/authoring/services/valley-electric"}
+{"at":16035,"kind":"click","source":"script","label":"Click link \"Edit\"","x":1196.8599853515625,"y":158.25,"url":"/authoring/services/valley-electric"}
+{"at":18383,"kind":"type","source":"script","label":"Type \"Checked at 07:29:15\" into textbox \"Subtext (optional)\"","url":"/authoring/services/valley-electric/edit"}
+{"at":18701,"kind":"click","source":"script","label":"Click button \"Save changes\"","x":1260.4300537109375,"y":872,"url":"/authoring/services/valley-electric/edit"}
+{"at":19217,"kind":"check","source":"script","ok":true,"label":"Saving an edit reaches the database","url":"/authoring/services/valley-electric/edit"}
+{"at":20189,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/admin"}
+{"at":20191,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/admin"}
+{"at":20202,"kind":"chapter","source":"script","label":"Admin: Invite someone","url":"/admin"}
+{"at":20892,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","tab \"People\"","tab \"Published\"","button \"+ Invite\"","button \"Reset link\"","button \"Promote\"","button \"Disable\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/admin"}
+{"at":22384,"kind":"click","source":"script","label":"Click button \"+ Invite\"","x":1313,"y":256.3900146484375,"url":"/admin"}
+{"at":23096,"kind":"type","source":"script","label":"Type \"Guest Author\" into textbox \"Name\"","url":"/admin"}
+{"at":23434,"kind":"click","source":"script","label":"Click button \"Create invite link\"","x":191.75,"y":491.2900085449219,"url":"/admin"}
+{"at":23890,"kind":"check","source":"script","ok":true,"label":"Inviting someone gives a link to send them","url":"/admin"}
+{"at":24728,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/admin"}
+{"at":25097,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/admin"}
+{"at":25097,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/admin"}
+{"at":25122,"kind":"chapter","source":"script","label":"Admin on a phone","url":"/admin"}
+{"at":25798,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","tab \"People\"","tab \"Published\"","button \"+ Invite\"","button \"Reset link\"","button \"Promote\"","button \"Disable\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/admin"}
+{"at":26736,"kind":"click","source":"script","label":"Click button \"Menu\"","x":346.4200134277344,"y":26,"url":"/admin"}
+{"at":26742,"kind":"check","source":"script","ok":true,"label":"Sign out is in the phone menu","url":"/admin"}
+{"at":27449,"kind":"key","source":"script","label":"Press Escape on button \"Menu\"","url":"/admin"}
+{"at":27478,"kind":"check","source":"script","ok":true,"label":"The people table stays inside the phone screen","url":"/admin"}
+{"at":28737,"kind":"click","source":"script","label":"Click button \"Menu\"","x":346.4200134277344,"y":26,"url":"/admin"}
+{"at":29752,"kind":"click","source":"script","label":"Click button \"Sign out\"","x":195,"y":343.75,"url":"/admin"}
+{"at":30233,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/authoring"}
+{"at":30234,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring"}
+{"at":30240,"kind":"check","source":"script","ok":true,"label":"After signing out, My authoring asks to sign in again","url":"/login"}
+{"at":30934,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":31070,"kind":"chapter","source":"agent","label":"Exploring: An agent tries what the script does not","url":"/login"}
+{"at":31071,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/login"}
+{"at":162434,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/login"}
+{"at":162435,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/login"}
+{"at":162716,"kind":"note","source":"agent","label":"Signing back in","url":"/login"}
+{"at":163135,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","button \"Sign in\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":163351,"kind":"type","source":"agent","label":"Type \"verify-local-only-password\" into textbox \"Password\"","url":"/login"}
+{"at":166033,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/admin"}
+{"at":166034,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/admin"}
+{"at":166736,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":169413,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/login"}
+{"at":169414,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":169525,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":169591,"kind":"note","source":"agent","label":"Editing a line on a phone","url":"/login"}
+{"at":169983,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring"}
+{"at":169983,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring"}
+{"at":170094,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":170683,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":173024,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring/services/valley-electric/edit"}
+{"at":173024,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/services/valley-electric/edit"}
+{"at":173135,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":173725,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":176100,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring/scenarios/new"}
+{"at":176100,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/scenarios/new"}
+{"at":176209,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":176800,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":179143,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/account"}
+{"at":179144,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/account"}
+{"at":179254,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/login"}
+{"at":179844,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":204346,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/login"}
+{"at":204346,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/login"}
+{"at":204543,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/login"}
+{"at":204544,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/login"}
+{"at":205244,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","textbox \"Email\"","textbox \"Password\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/login"}
+{"at":205287,"kind":"type","source":"agent","label":"Type \"verify@example.test\" into textbox \"Email\"","url":"/login"}
+{"at":205724,"kind":"type","source":"agent","label":"Type \"verify-local-only-password\" into textbox \"Password\"","url":"/login"}
+{"at":205847,"kind":"key","source":"agent","label":"Press Enter on textbox \"Password\"","url":"/login"}
+{"at":208805,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/admin"}
+{"at":208806,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/admin"}
+{"at":209509,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","tab \"People\"","tab \"Published\"","button \"+ Invite\"","button \"Reset link\"","button \"Promote\"","button \"Disable\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/admin"}
+{"at":210294,"kind":"click","source":"agent","label":"Click tab \"Published\"","x":211.328125,"y":191,"url":"/admin"}
+{"at":212432,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/admin"}
+{"at":212432,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/admin"}
+{"at":212544,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/admin"}
+{"at":212617,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring"}
+{"at":212618,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring"}
+{"at":212728,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring"}
+{"at":213319,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"← All lines and networks\"","link \"+ New line\"","link \"Valley Electric\"","link \"Southland Local\"","link \"Bay Connector\"","link \"+ New network\"","link \"Central Valley network\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/authoring"}
+{"at":215653,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring/services/valley-electric/edit"}
+{"at":215653,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/services/valley-electric/edit"}
+{"at":215808,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/services/valley-electric/edit"}
+{"at":216354,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"My authoring\"","link \"Valley Electric\"","textbox \"Line name\"","textbox \"Subtext (optional)\"","combobox \"Pick a route  Select a route… Brightline West — Palmdale to Las Vegas (rail) CA HSR Merced — Madera (rail) CA HSR Phase 1 — San Francisco to Anaheim (rail)\"","button \"Put in route order\"","button \"Reverse order\"","textbox \"Rename Fresno\"","button \"Actions for Fresno\"","textbox \"Rename Kings/Tulare (Hanford)\"","button \"Actions for Kings/Tulare (Hanford)\"","textbox \"Rename Bakersfield\"","button \"Actions for Bakersfield\"","button \"Add stops by clicking the map\"","disclosure \"Add by coordinates\"","textbox \"Name\"","textbox \"Latitude\"","textbox \"Longitude\"","button \"Add stop\"","button \"Enter fullscreen\"","disclosure \"Toggle attribution\"","link \"OpenStreetMap\"","button \"Recenter map on the route\"","textbox \"High-speed rail\"","textbox \"Regional rail\"","textbox \"Light rail\"","textbox \"BRT / bus\"","textbox \"Custom\"","textbox \"km/h\"","textbox \"mph\"","textbox \"Max speed (km/h)\"","textbox \"Acceleration (m/s²)\"","textbox \"Deceleration (m/s²)\"","textbox \"Dwell (s)\"","button \"Remove the 06:00–22:00 window\"","textbox \"Start\"","textbox \"End\"","textbox \"Headway (min)\"","button \"Add\"","textbox \"Description\"","button \"Discard changes\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/authoring/services/valley-electric/edit"}
+{"at":219110,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/authoring/scenarios/new"}
+{"at":219110,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/scenarios/new"}
+{"at":219220,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/authoring/scenarios/new"}
+{"at":219811,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"My authoring\"","textbox \"Network name\"","textbox \"Description\"","textbox \"Valley Electric\"","textbox \"Southland Local\"","textbox \"Bay Connector\"","combobox \"Boarding wait Use defaultNoneHalf the headwayThe full headwayFixed\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/authoring/scenarios/new"}
+{"at":222173,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/account"}
+{"at":222175,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/account"}
+{"at":222282,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/account"}
+{"at":222875,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","button \"Bootstrap Admin\"","button \"Menu\"","link \"My authoring\"","textbox \"Display name\"","textbox","textbox \"Current password\"","textbox \"New password\"","button \"Sign out\"","button \"Sign out everywhere\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/account"}
+{"at":254841,"kind":"card","source":"agent","label":"author: works","url":"/account"}
+{"at":254963,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/account"}

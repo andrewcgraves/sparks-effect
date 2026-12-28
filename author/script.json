@@ -1,0 +1,128 @@
+{
+  "feature": "author",
+  "passed": true,
+  "url": "http://localhost:24173/login?redirect=/authoring",
+  "endState": "signed out, back at sign in",
+  "checks": [
+    {
+      "id": "wrong-password",
+      "step": "Sign in",
+      "description": "A wrong password shows an error",
+      "ok": true,
+      "detail": "Invalid email or password."
+    },
+    {
+      "id": "lists",
+      "step": "My authoring",
+      "description": "My authoring lists two lines and one network",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "transfer",
+      "step": "My authoring",
+      "description": "Accepting a transfer moves the line to this author",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "delete-asks",
+      "step": "A line",
+      "description": "Delete asks before doing anything",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "delete-cancel",
+      "step": "A line",
+      "description": "Cancel keeps the line",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "edit-saved",
+      "step": "A line",
+      "description": "Saving an edit reaches the database",
+      "ok": true,
+      "detail": "the API returns \"Checked at 07:29:15\""
+    },
+    {
+      "id": "invite",
+      "step": "Admin",
+      "description": "Inviting someone gives a link to send them",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "signs-out-phone",
+      "step": "Admin on a phone",
+      "description": "Sign out is in the phone menu",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "admin-phone-width",
+      "step": "Admin on a phone",
+      "description": "The people table stays inside the phone screen",
+      "ok": true,
+      "detail": "0px over"
+    },
+    {
+      "id": "signed-out",
+      "step": "Admin on a phone",
+      "description": "After signing out, My authoring asks to sign in again",
+      "ok": true,
+      "detail": "true"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "sign-in-error.png",
+      "step": "Sign in",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "my-authoring.png",
+      "step": "My authoring",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "delete-asks.png",
+      "step": "A line",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "edit-line.png",
+      "step": "A line",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "invite.png",
+      "step": "Admin",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "phone-admin.png",
+      "step": "Admin on a phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "feature": "design-match",
+  "passed": true,
+  "url": "http://localhost:24173/",
+  "endState": "every page measured",
+  "checks": [
+    {
+      "id": "match-page-background",
+      "step": "Against the live Agenda Wire site",
+      "description": "The page background is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "1 properties equal"
+    },
+    {
+      "id": "match-main-heading",
+      "step": "Against the live Agenda Wire site",
+      "description": "The main heading is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "6 properties equal"
+    },
+    {
+      "id": "match-intro-text",
+      "step": "Against the live Agenda Wire site",
+      "description": "The intro text is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "6 properties equal"
+    },
+    {
+      "id": "match-section-title",
+      "step": "Against the live Agenda Wire site",
+      "description": "The section title is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "6 properties equal"
+    },
+    {
+      "id": "match-header",
+      "step": "Against the live Agenda Wire site",
+      "description": "The header is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "4 properties equal"
+    },
+    {
+      "id": "match-header-link",
+      "step": "Against the live Agenda Wire site",
+      "description": "The header link is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "5 properties equal"
+    },
+    {
+      "id": "match-secondary-button",
+      "step": "Against the live Agenda Wire site",
+      "description": "The secondary button is styled the same as on agendawire.app",
+      "ok": true,
+      "detail": "6 properties equal"
+    },
+    {
+      "id": "pages-reached",
+      "step": "Every page, desktop and phone",
+      "description": "Every page opens at its own address with its content",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    },
+    {
+      "id": "pages-fonts",
+      "step": "Every page, desktop and phone",
+      "description": "Every word on every page is in Inter or Open Sans",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    },
+    {
+      "id": "pages-background",
+      "step": "Every page, desktop and phone",
+      "description": "Every page sits on the shared light grey",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    },
+    {
+      "id": "pages-width",
+      "step": "Every page, desktop and phone",
+      "description": "No page scrolls sideways",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    },
+    {
+      "id": "pages-contrast",
+      "step": "Every page, desktop and phone",
+      "description": "All text meets the 4.5:1 contrast guideline (WCAG AA, checked with axe)",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    },
+    {
+      "id": "pages-errors",
+      "step": "Every page, desktop and phone",
+      "description": "No page logs an error or gets a failed answer from the API",
+      "ok": true,
+      "detail": "46 of 46 page views"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "agenda-wire.png",
+      "step": "Against the live Agenda Wire site",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "sparks-effect.png",
+      "step": "Against the live Agenda Wire site",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    }
+  ]
+}

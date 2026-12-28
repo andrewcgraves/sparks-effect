@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// What a signed-out visitor does: find a network, look at a travel zone, take the tour, use a phone.
+import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
+
+await run("visitor", process.argv.slice(2), async ({ page, webUrl, chapter, goto, click, viewport, shot, check }) => {
+  const id = (name) => page.getByTestId(name);
+  await page.setViewportSize(DESKTOP);
+  await goto(webUrl);
+  await chapter("Home page", "Lines and networks to explore");
+  const network = page.getByRole("link", { name: /California High-Speed Rail & Brightline West/ });
+  const line = page.getByRole("link", { name: /Valley Electric/ });
+  await check("home-list", "The home page lists the network and the published line", async () => (await network.count()) === 1 && (await line.count()) === 1);
+  await shot("home");
+  await click(network);
+  await chapter("A network", "Look at a ready-made travel zone");
+  await check("network-map", "The network opens with its map drawn", async () => new URL(page.url()).pathname === "/scenario/ca-hsr" && (await page.locator(".maplibregl-canvas").isVisible()));
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  const example = id("prerendered-entry").filter({ hasText: "Downtown SF" });
+  await click(example);
+  await check("zone-selected", "Choosing an example travel zone marks it as chosen", async () => (await example.getAttribute("aria-pressed")) === "true");
+  await check("zone-times", "The stations show the time left at each one", async () => { const n = await id("station-time-left").count(); return { ok: n > 0, detail: `${n} stations with time left` }; });
+  await page.waitForTimeout(2500);
+  await shot("travel-zone");
+  await click(page.locator("label").filter({ has: id("plot-source-option-plot") }).or(id("plot-source-option-plot")).first());
+  await check("own", "Make your own swaps the examples for the form", async () => (await id("plot-own").isVisible()) && !(await id("plot-saved").isVisible()));
+  await goto(`${webUrl}/services/valley-electric`);
+  await chapter("A published line", "Set up a travel zone");
+  await click(id("mode-tile-bike"));
+  await check("mode", "Choosing Bike selects it", async () => id("mode-bike").isChecked());
+  await click(page.getByTestId("duration-slider").getByText("120 min"));
+  await click(id("enter-coordinates"));
+  await id("lat").fill("36.73");
+  await id("lng").fill("-119.79");
+  await page.keyboard.press("Tab");
+  await check("form", "The form takes a duration and a starting point", async () => (await id("lat").inputValue()) === "36.73" && (await id("duration-slider").locator("input:checked").count()) === 1);
+  await shot("make-your-own");
+  await click(page.locator("header").getByRole("link", { name: "How it works" }));
+  await chapter("How it works", "Step through the map tour");
+  await click(id("map-tour-next"));
+  await check("tour", "Next moves the tour to step 2", async () => /2 of 7/.test(await id("map-tour-card").innerText()));
+  await shot("tour");
+  await viewport(PHONE);
+  await goto(webUrl);
+  await chapter("On a phone");
+  await click(id("site-menu-button"));
+  await check("phone-menu", "The phone menu opens with every main link", async () => { const text = await id("site-menu-sheet").innerText(); return /How it works/i.test(text) && /About/i.test(text) && /Sign in/i.test(text); });
+  await shot("phone-menu");
+  await page.keyboard.press("Escape");
+  await check("phone-menu-closes", "Escape closes it", async () => !(await id("site-menu-sheet").isVisible()));
+  await click(page.getByRole("link", { name: /California High-Speed Rail & Brightline West/ }));
+  await check("phone-map", "The network opens on the phone map page", async () => id("phone-map-page").isVisible());
+  await click(id("prerendered-entry").filter({ hasText: "Downtown SF" }));
+  await page.waitForTimeout(2500);
+  await check("phone-width", "Nothing runs off the side of the phone screen", async () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  await shot("phone-map");
+  return "the network on a phone, with a travel zone shown";
+});

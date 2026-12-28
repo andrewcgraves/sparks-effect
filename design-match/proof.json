@@ -1,0 +1,77 @@
+{
+  "feature": "design-match",
+  "proven": true,
+  "verdict": "3 of 13 pass on `main`; it fails `match-page-background`, `match-main-heading`, `match-intro-text`, `match-section-title`, `match-header`, `match-header-link`, `match-secondary-button`, `pages-background`, `pages-width`, `pages-contrast`",
+  "failedOnBase": [
+    {
+      "id": "match-page-background",
+      "step": "Against the live Agenda Wire site",
+      "description": "The page background is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "backgroundColor: rgb(255, 255, 255), want rgb(250, 250, 250)"
+    },
+    {
+      "id": "match-main-heading",
+      "step": "Against the live Agenda Wire site",
+      "description": "The main heading is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "fontFamily: \"Inter Variable\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif, want \"Inter Variable\", Inter, system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif; fontSize: 64px, want 56px; fontWeight: 700, want 600; lineHeight: 64px, want 56px; letterSpacing: -1.28px, want -1.96px; color: rgb(0, 0, 0), want rgb(17, 17, 19)"
+    },
+    {
+      "id": "match-intro-text",
+      "step": "Against the live Agenda Wire site",
+      "description": "The intro text is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "fontFamily: \"Open Sans Variable\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif, want \"Open Sans Variable\", \"Open Sans\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif; fontSize: 21px, want 18px; lineHeight: 33.6px, want 27.9px; color: rgb(74, 74, 79), want rgb(91, 91, 99)"
+    },
+    {
+      "id": "match-section-title",
+      "step": "Against the live Agenda Wire site",
+      "description": "The section title is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "fontFamily: \"Inter Variable\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif, want \"Inter Variable\", Inter, system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif; fontSize: 28px, want 14px; fontWeight: 700, want 600; lineHeight: 32.2px, want 19.6px; letterSpacing: -0.28px, want -0.14px; color: rgb(0, 0, 0), want rgb(17, 17, 19)"
+    },
+    {
+      "id": "match-header",
+      "step": "Against the live Agenda Wire site",
+      "description": "The header is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "height: 64px, want 53px; borderBottomColor: rgb(229, 229, 229), want rgb(228, 228, 231)"
+    },
+    {
+      "id": "match-header-link",
+      "step": "Against the live Agenda Wire site",
+      "description": "The header link is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "fontFamily: \"Inter Variable\", system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif, want \"Inter Variable\", Inter, system-ui, -apple-system, \"Helvetica Neue\", Arial, sans-serif; fontWeight: 700, want 500; height: 63px, want 28px; borderRadius: 0px, want 6px"
+    },
+    {
+      "id": "match-secondary-button",
+      "step": "Against the live Agenda Wire site",
+      "description": "The secondary button is styled the same as on agendawire.app",
+      "ok": false,
+      "detail": "not found on this site"
+    },
+    {
+      "id": "pages-background",
+      "step": "Every page, desktop and phone",
+      "description": "Every page sits on the shared light grey",
+      "ok": false,
+      "detail": "home (desktop) rgb(255, 255, 255); home (phone) rgb(255, 255, 255); network (phone) rgb(255, 255, 255); how-it-works (desktop) rgb(255, 255, 255); 42 more"
+    },
+    {
+      "id": "pages-width",
+      "step": "Every page, desktop and phone",
+      "description": "No page scrolls sideways",
+      "ok": false,
+      "detail": "admin (phone) by 138px"
+    },
+    {
+      "id": "pages-contrast",
+      "step": "Every page, desktop and phone",
+      "description": "All text meets the 4.5:1 contrast guideline (WCAG AA, checked with axe)",
+      "ok": false,
+      "detail": "how-it-works (desktop) .p-2 2.99"
+    }
+  ]
+}

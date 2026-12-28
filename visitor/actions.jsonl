@@ -1,0 +1,95 @@
+{"at":0,"kind":"page","source":"driver","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":0,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":697,"kind":"inventory","source":"driver","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":1085,"kind":"page","source":"driver","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":1090,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":1122,"kind":"chapter","source":"script","label":"Home page: Lines and networks to explore","url":"/"}
+{"at":1789,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":2742,"kind":"check","source":"script","ok":true,"label":"The home page lists the network and the published line","url":"/"}
+{"at":4059,"kind":"click","source":"script","label":"Click link \"California High-Speed Rail & Brightline West\"","x":720,"y":583.2999877929688,"url":"/"}
+{"at":4874,"kind":"chapter","source":"script","label":"A network: Look at a ready-made travel zone","url":"/scenario/ca-hsr"}
+{"at":6479,"kind":"check","source":"script","ok":true,"label":"The network opens with its map drawn","url":"/scenario/ca-hsr"}
+{"at":7737,"kind":"click","source":"script","label":"Click button \"Downtown SF\"","x":1225.6600341796875,"y":434.6700134277344,"url":"/scenario/ca-hsr"}
+{"at":8199,"kind":"check","source":"script","ok":true,"label":"Choosing an example travel zone marks it as chosen","url":"/scenario/ca-hsr"}
+{"at":8903,"kind":"check","source":"script","ok":true,"label":"The stations show the time left at each one","url":"/scenario/ca-hsr"}
+{"at":12720,"kind":"click","source":"script","label":"Click label \"Make your own\"","x":1175.0899658203125,"y":374.7900085449219,"url":"/scenario/ca-hsr"}
+{"at":12972,"kind":"type","source":"script","label":"Type \"plot\" into textbox \"Make your own\"","url":"/scenario/ca-hsr"}
+{"at":13177,"kind":"check","source":"script","ok":true,"label":"Make your own swaps the examples for the form","url":"/scenario/ca-hsr"}
+{"at":13920,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/services/valley-electric"}
+{"at":13920,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/services/valley-electric"}
+{"at":13934,"kind":"chapter","source":"script","label":"A published line: Set up a travel zone","url":"/services/valley-electric"}
+{"at":14621,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"← All lines and networks\"","button \"Enter fullscreen\"","disclosure \"Toggle attribution\"","link \"OpenStreetMap\"","button \"Recenter map on the route\"","combobox \"Starting point\"","button \"Use my location\"","button \"Pick the starting point on the map\"","button \"Enter coordinates\"","textbox \"Latitude\"","textbox \"Longitude\"","textbox \"🚶Walk\"","textbox \"🚲Bike\"","textbox \"🚗Drive\"","textbox \"🚆Transit\"","textbox \"45 min\"","textbox \"60 min\"","textbox \"75 min\"","textbox \"120 min\"","textbox \"180 min\"","textbox \"240 min\"","disclosure \"›\"","textbox \"To Bakersfield\"","textbox \"To Fresno\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/services/valley-electric"}
+{"at":16121,"kind":"click","source":"script","label":"Click label \"🚲\"","x":1086.9000244140625,"y":450.7900085449219,"url":"/services/valley-electric"}
+{"at":16374,"kind":"type","source":"script","label":"Type \"bike\" into textbox \"🚲Bike\"","url":"/services/valley-electric"}
+{"at":16578,"kind":"check","source":"script","ok":true,"label":"Choosing Bike selects it","url":"/services/valley-electric"}
+{"at":17837,"kind":"click","source":"script","label":"Click label \"120 min\"","x":1202.010009765625,"y":544.7899780273438,"url":"/services/valley-electric"}
+{"at":18088,"kind":"type","source":"script","label":"Type \"120\" into textbox \"120 min\"","url":"/services/valley-electric"}
+{"at":18853,"kind":"click","source":"script","label":"Click button \"Enter coordinates\"","x":1299,"y":356.7900085449219,"url":"/services/valley-electric"}
+{"at":19315,"kind":"key","source":"script","label":"Press Tab on textbox \"Longitude\"","url":"/services/valley-electric"}
+{"at":19331,"kind":"check","source":"script","ok":true,"label":"The form takes a duration and a starting point","url":"/services/valley-electric"}
+{"at":19572,"kind":"type","source":"script","label":"Type \"-119.79\" into textbox \"Longitude\"","url":"/services/valley-electric"}
+{"at":20663,"kind":"click","source":"script","label":"Click link \"How it works\"","x":267.3299865722656,"y":26,"url":"/services/valley-electric"}
+{"at":21117,"kind":"chapter","source":"script","label":"How it works: Step through the map tour","url":"/how-it-works"}
+{"at":23270,"kind":"click","source":"script","label":"Click button \"Next\"","x":645.4500122070312,"y":881,"url":"/how-it-works"}
+{"at":23776,"kind":"check","source":"script","ok":true,"label":"Next moves the tour to step 2","url":"/how-it-works"}
+{"at":24671,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/how-it-works"}
+{"at":25035,"kind":"page","source":"script","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":25035,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/"}
+{"at":25041,"kind":"chapter","source":"script","label":"On a phone","url":"/"}
+{"at":25738,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":27220,"kind":"click","source":"script","label":"Click button \"Menu\"","x":346.4200134277344,"y":26,"url":"/"}
+{"at":27676,"kind":"check","source":"script","ok":true,"label":"The phone menu opens with every main link","url":"/"}
+{"at":28403,"kind":"key","source":"script","label":"Press Escape on button \"Menu\"","url":"/"}
+{"at":28406,"kind":"check","source":"script","ok":true,"label":"Escape closes it","url":"/"}
+{"at":29670,"kind":"click","source":"script","label":"Click link \"California High-Speed Rail & Brightline West\"","x":195,"y":539.22998046875,"url":"/"}
+{"at":30162,"kind":"check","source":"script","ok":true,"label":"The network opens on the phone map page","url":"/scenario/ca-hsr"}
+{"at":31419,"kind":"click","source":"script","label":"Click button \"Downtown SF\"","x":277.5,"y":624.3499755859375,"url":"/scenario/ca-hsr"}
+{"at":34377,"kind":"check","source":"script","ok":true,"label":"Nothing runs off the side of the phone screen","url":"/scenario/ca-hsr"}
+{"at":35509,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/scenario/ca-hsr"}
+{"at":35693,"kind":"chapter","source":"agent","label":"Exploring: An agent tries what the script does not","url":"/scenario/ca-hsr"}
+{"at":42454,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":42454,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":42736,"kind":"note","source":"agent","label":"Keyboard only: Tab, then Enter on Skip to content","url":"/"}
+{"at":43112,"kind":"key","source":"agent","label":"Press Tab on body \"Skip to content\"","url":"/"}
+{"at":43155,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":44240,"kind":"key","source":"agent","label":"Press Tab on link \"Skip to content\"","url":"/"}
+{"at":44628,"kind":"key","source":"agent","label":"Press Tab on link \"Sparks Effect\"","url":"/"}
+{"at":44999,"kind":"key","source":"agent","label":"Press Tab on link \"How it works\"","url":"/"}
+{"at":45366,"kind":"key","source":"agent","label":"Press Tab on link \"About\"","url":"/"}
+{"at":45735,"kind":"key","source":"agent","label":"Press Tab on link \"Sign in\"","url":"/"}
+{"at":46105,"kind":"key","source":"agent","label":"Press Tab on link \"How it works\"","url":"/"}
+{"at":46483,"kind":"key","source":"agent","label":"Press Tab on link \"California High-Speed Rail & Brightline West\"","url":"/"}
+{"at":68487,"kind":"note","source":"agent","label":"Enter opens the focused line","url":"/"}
+{"at":68867,"kind":"key","source":"agent","label":"Press Enter on link \"Valley Electric\"","url":"/"}
+{"at":72000,"kind":"note","source":"agent","label":"Arrow keys on Getting around by","url":"/services/valley-electric"}
+{"at":90007,"kind":"note","source":"agent","label":"Reverse the direction","url":"/services/valley-electric"}
+{"at":96514,"kind":"note","source":"agent","label":"Tablet width","url":"/services/valley-electric"}
+{"at":97026,"kind":"resize","source":"agent","label":"Viewport 768x1024","width":768,"height":1024,"url":"/services/valley-electric"}
+{"at":97830,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":97830,"kind":"resize","source":"agent","label":"Viewport 768x1024","width":768,"height":1024,"url":"/"}
+{"at":98531,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":98866,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":98866,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/"}
+{"at":98977,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/"}
+{"at":99038,"kind":"note","source":"agent","label":"The narrowest phones","url":"/"}
+{"at":99431,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/about"}
+{"at":99431,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/about"}
+{"at":99542,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/about"}
+{"at":100133,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"← All lines and networks\"","link \"Website\"","link \"Bluesky\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/about"}
+{"at":100285,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/"}
+{"at":100286,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/"}
+{"at":100395,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/"}
+{"at":100987,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"California High-Speed Rail & Brightline West\"","link \"Valley Electric\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"OpenStreetMap\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/"}
+{"at":101302,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/scenario/ca-hsr"}
+{"at":101303,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/scenario/ca-hsr"}
+{"at":101418,"kind":"resize","source":"agent","label":"Viewport 320x700","width":320,"height":700,"url":"/scenario/ca-hsr"}
+{"at":102004,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","button \"More map\"","button \"Enter fullscreen\"","disclosure \"Toggle attribution\"","link \"OpenStreetMap\"","button \"Recenter map on the route\"","tab \"Plot\"","tab \"Stations\"","tab \"About\"","textbox \"Example travel zones\"","textbox \"Make your own\"","combobox \"Starting point\"","button \"Use my location\"","button \"Pick the starting point on the map\"","button \"Enter coordinates\"","textbox \"Latitude\"","textbox \"Longitude\"","textbox \"🚶Walk\"","textbox \"🚲Bike\"","textbox \"🚗Drive\"","textbox \"🚆Transit\"","textbox \"45 min\"","textbox \"60 min\"","textbox \"75 min\"","textbox \"120 min\"","textbox \"180 min\"","textbox \"240 min\"","button \"Bakersfield\"","button \"Downtown SF\"","button \"Fresno (Chukchansi Park)\"","button \"Los Angeles (Union Station)\"","button \"San Jose (Diridon)\"","disclosure \"›CA HSR Phase 1 — San Francisco to Anaheim12 stops · 4 h ...\"","textbox \"To Anaheim (ARTIC)\"","textbox \"To San Francisco (Transbay)\"","disclosure \"›CA HSR Merced — Madera2 stops · 22 min\"","textbox \"To Madera\"","textbox \"To Merced\"","disclosure \"›Brightline West — Palmdale to Las Vegas3 stops · 1 h 46 min\"","link \"Sign the petition\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/scenario/ca-hsr"}
+{"at":132321,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/scenario/ca-hsr"}
+{"at":132321,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/scenario/ca-hsr"}
+{"at":132862,"kind":"page","source":"agent","label":"Page \"Sparks Effect\"","url":"/services/valley-electric"}
+{"at":132862,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/services/valley-electric"}
+{"at":133563,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to content\"","link \"Sparks Effect\"","link \"How it works\"","link \"About\"","link \"Sign in\"","button \"Menu\"","link \"← All lines and networks\"","button \"Enter fullscreen\"","disclosure \"Toggle attribution\"","link \"OpenStreetMap\"","button \"Recenter map on the route\"","combobox \"Starting point\"","button \"Use my location\"","button \"Pick the starting point on the map\"","button \"Enter coordinates\"","textbox \"Latitude\"","textbox \"Longitude\"","textbox \"🚶Walk\"","textbox \"🚲Bike\"","textbox \"🚗Drive\"","textbox \"🚆Transit\"","textbox \"45 min\"","textbox \"60 min\"","textbox \"75 min\"","textbox \"120 min\"","textbox \"180 min\"","textbox \"240 min\"","disclosure \"›\"","textbox \"To Bakersfield\"","textbox \"To Fresno\"","link \"Privacy\"","link \"Terms\"","link \"Attribution\"","link \"ODbL\"","link \"OpenFreeMap\"","link \"Data provided by 511.org\"","link \"these agencies\"","link \"Stadia Maps\""],"url":"/services/valley-electric"}
+{"at":175444,"kind":"type","source":"agent","label":"Type \"bike\" into textbox \"🚲Bike\"","url":"/services/valley-electric"}
+{"at":175823,"kind":"type","source":"agent","label":"Type \"drive\" into textbox \"🚗Drive\"","url":"/services/valley-electric"}
+{"at":182530,"kind":"type","source":"agent","label":"Type \"1\" into textbox \"To Fresno\"","url":"/services/valley-electric"}
+{"at":197324,"kind":"card","source":"agent","label":"visitor: works","url":"/services/valley-electric"}

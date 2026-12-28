@@ -1,0 +1,142 @@
+{
+  "feature": "visitor",
+  "passed": true,
+  "url": "http://localhost:24173/scenario/ca-hsr",
+  "endState": "the network on a phone, with a travel zone shown",
+  "checks": [
+    {
+      "id": "home-list",
+      "step": "Home page",
+      "description": "The home page lists the network and the published line",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "network-map",
+      "step": "A network",
+      "description": "The network opens with its map drawn",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "zone-selected",
+      "step": "A network",
+      "description": "Choosing an example travel zone marks it as chosen",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "zone-times",
+      "step": "A network",
+      "description": "The stations show the time left at each one",
+      "ok": true,
+      "detail": "17 stations with time left"
+    },
+    {
+      "id": "own",
+      "step": "A network",
+      "description": "Make your own swaps the examples for the form",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "mode",
+      "step": "A published line",
+      "description": "Choosing Bike selects it",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "form",
+      "step": "A published line",
+      "description": "The form takes a duration and a starting point",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "tour",
+      "step": "How it works",
+      "description": "Next moves the tour to step 2",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-menu",
+      "step": "On a phone",
+      "description": "The phone menu opens with every main link",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-menu-closes",
+      "step": "On a phone",
+      "description": "Escape closes it",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-map",
+      "step": "On a phone",
+      "description": "The network opens on the phone map page",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-width",
+      "step": "On a phone",
+      "description": "Nothing runs off the side of the phone screen",
+      "ok": true,
+      "detail": "true"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "home.png",
+      "step": "Home page",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "travel-zone.png",
+      "step": "A network",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "make-your-own.png",
+      "step": "A published line",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "tour.png",
+      "step": "How it works",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "phone-menu.png",
+      "step": "On a phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "phone-map.png",
+      "step": "On a phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}

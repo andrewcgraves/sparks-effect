@@ -1,0 +1,14 @@
+{
+  "feature": "author",
+  "proven": true,
+  "verdict": "9 of 10 pass on `main`; it fails `admin-phone-width`",
+  "failedOnBase": [
+    {
+      "id": "admin-phone-width",
+      "step": "Admin on a phone",
+      "description": "The people table stays inside the phone screen",
+      "ok": false,
+      "detail": "page is 138px too wide"
+    }
+  ]
+}

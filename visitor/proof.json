@@ -1,0 +1,6 @@
+{
+  "feature": "visitor",
+  "proven": false,
+  "verdict": "12 of 12 pass on `main`, so visitors can do the same things as before",
+  "failedOnBase": []
+}
