@@ -90,7 +90,7 @@ describe('IsochroneForm', () => {
 
   it('keeps the travel-time options out of the label, so they do not take its letter-spacing', () => {
     const wrapper = mount(IsochroneForm)
-    expect(wrapper.get('[data-testid="duration-slider"]').element.closest('.t-eyebrow')).toBeNull()
+    expect(wrapper.get('[data-testid="duration-slider"]').element.closest('.t-label')).toBeNull()
   })
 
   it('moves the duration to the option that was selected', async () => {
@@ -473,7 +473,7 @@ describe('IsochroneForm', () => {
 
       expect(lastPickArmed(wrapper)).toBe(true)
       expect(pickButton(wrapper).attributes('aria-pressed')).toBe('true')
-      expect(pickButton(wrapper).classes()).toEqual(expect.arrayContaining(['border-coral', 'bg-coral/10']))
+      expect(pickButton(wrapper).classes()).toEqual(expect.arrayContaining(['border-coral', 'bg-coral/8']))
       expect(pickButton(wrapper).classes()).not.toContain('bg-coral')
     })
 
@@ -821,7 +821,7 @@ describe('IsochroneForm', () => {
     it('marks the chosen tile', async () => {
       const wrapper = mount(IsochroneForm)
       await wrapper.get('input[data-testid="mode-bike"]').trigger('change')
-      expect(wrapper.get('[data-testid="mode-tile-bike"]').classes()).toEqual(expect.arrayContaining(['border-coral', 'bg-coral/10', 'text-ink']))
+      expect(wrapper.get('[data-testid="mode-tile-bike"]').classes()).toEqual(expect.arrayContaining(['border-coral', 'bg-coral/8', 'text-ink']))
       expect(wrapper.get('[data-testid="mode-tile-walk"]').classes()).not.toContain('border-coral')
     })
   })
@@ -876,7 +876,7 @@ describe('IsochroneForm', () => {
     const framed = mount(IsochroneForm)
     const bare = mount(IsochroneForm, { props: { framed: false } })
 
-    expect(framed.find('h2').text()).toBe('See Your Travel Zone')
+    expect(framed.find('h2').text()).toBe('See your travel zone')
     expect(framed.get('form').classes()).toContain('border')
     expect(bare.find('h2').exists()).toBe(false)
     expect(bare.get('form').classes()).not.toContain('border')

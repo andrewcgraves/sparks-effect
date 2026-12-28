@@ -7,6 +7,7 @@ import { SESSION_EXPIRED_FAULT } from '../api/authoringFault'
 import { PRIMARY_BUTTON_CLASS } from '../components/buttonStyles'
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../components/fieldStyles'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 const email = ref('')
 const password = ref('')
@@ -65,7 +66,7 @@ async function handleSubmit() {
 
       <p
         v-if="auth.sessionExpired"
-        class="t-error mt-4"
+        class="t-small text-error mt-4"
         role="status"
         data-testid="session-expired"
       >
@@ -73,7 +74,7 @@ async function handleSubmit() {
       </p>
 
       <form
-        class="mt-6 flex flex-col gap-4 rounded-(--radius-box) border border-border bg-surface p-4"
+        :class="[TILE_CLASS, 'mt-6 flex flex-col gap-4']"
         @submit.prevent="handleSubmit"
       >
         <label :class="FIELD_LABEL_CLASS">
@@ -108,7 +109,7 @@ async function handleSubmit() {
 
         <p
           v-if="error"
-          class="t-error"
+          class="t-small text-error"
           role="alert"
           data-testid="login-error"
         >

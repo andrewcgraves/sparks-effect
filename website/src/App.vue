@@ -24,11 +24,14 @@ function skipToContent(): void {
 </script>
 
 <template>
-  <div class="flex min-h-svh flex-col">
+  <div
+    class="flex min-h-svh flex-col"
+    :class="{ 'page-wide': route.meta.wide }"
+  >
     <a
       v-if="chrome"
       href="#content"
-      class="font-display text-btn sr-only z-50 rounded-(--radius-field) bg-white px-4 py-2 text-ink uppercase shadow-(--shadow-panel) focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      class="t-action sr-only z-50 rounded-(--radius-field) border border-border bg-white px-3.5 py-2 text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       data-testid="skip-link"
       @click.prevent="skipToContent"
     >

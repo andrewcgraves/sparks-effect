@@ -10,13 +10,13 @@ defineEmits<{ delete: [] }>()
 
 <template>
   <details
-    class="relative"
+    class="relative flex"
     :data-testid="`${noun}-actions`"
   >
     <summary :class="[ACTION_LINK_CLASS, 'list-none']">
       More
     </summary>
-    <div class="absolute right-0 z-10 mt-2 rounded-(--radius-box) border border-border bg-surface p-2 shadow-(--shadow-panel)">
+    <div class="absolute top-full right-0 z-10 mt-2 rounded-(--radius-card) border border-border bg-white p-2 shadow-(--shadow-panel)">
       <button
         type="button"
         :class="[DESTRUCTIVE_BUTTON_CLASS, 'whitespace-nowrap']"

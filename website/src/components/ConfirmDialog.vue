@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useConfirmHost } from '../composables/useConfirm'
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from './fieldStyles'
+import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS, FIELD_TEXTAREA_CLASS } from './fieldStyles'
 import { DESTRUCTIVE_BUTTON_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './buttonStyles'
 
 const { pending, note, settle } = useConfirmHost()
@@ -67,7 +67,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <dialog
     ref="dialog"
-    class="m-auto w-[min(440px,calc(100vw-32px))] rounded-(--radius-box) border border-border bg-surface p-5 text-ink shadow-(--shadow-panel) backdrop:bg-ink/40"
+    class="m-auto w-[min(440px,calc(100vw-32px))] rounded-(--radius-card) border border-border bg-white p-6 text-ink max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none shadow-(--shadow-panel) backdrop:bg-ink/40"
     aria-labelledby="confirm-dialog-title"
     aria-describedby="confirm-dialog-body"
     data-testid="confirm-dialog"
@@ -78,13 +78,13 @@ function onKeydown(event: KeyboardEvent): void {
     <template v-if="pending">
       <h2
         id="confirm-dialog-title"
-        class="font-display text-h3 text-ink-true"
+        class="t-title text-ink"
       >
         {{ pending.title }}
       </h2>
       <p
         id="confirm-dialog-body"
-        class="t-meta mt-3 text-ink"
+        class="t-body mt-3 text-ink-muted"
       >
         {{ pending.body }}
       </p>
@@ -97,7 +97,7 @@ function onKeydown(event: KeyboardEvent): void {
           ref="noteField"
           v-model="note"
           rows="3"
-          :class="FIELD_INPUT_CLASS"
+          :class="FIELD_TEXTAREA_CLASS"
           data-testid="confirm-dialog-note"
         />
       </label>

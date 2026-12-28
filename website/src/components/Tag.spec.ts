@@ -13,15 +13,15 @@ describe('Tag', () => {
   it('sets every tag in the one tag role, at one size and family', () => {
     for (const tone of ['neutral', 'caution', 'error'] as const) {
       const tag = mountTag(tone)
-      expect(tag.classes()).toEqual(expect.arrayContaining(['t-tag', 'rounded-(--radius-field)', 'border', 'px-1.5']))
+      expect(tag.classes()).toEqual(expect.arrayContaining(['t-label', 'rounded-(--radius-pill)', 'border', 'px-2']))
       expect(tag.text()).toBe('Out of date')
     }
   })
 
   it.each<[TagTone, string[]]>([
     ['neutral', ['border-border']],
-    ['caution', ['border-apricot', 'bg-apricot/15', 'text-ink']],
-    ['error', ['border-error', 'text-error']],
+    ['caution', ['border-border', 'text-ink', 'before:bg-coral']],
+    ['error', ['border-error/30', 'bg-error/8', 'text-error']],
   ])('draws a %s tag in its tone', (tone, classes) => {
     expect(mountTag(tone).classes()).toEqual(expect.arrayContaining(classes))
   })

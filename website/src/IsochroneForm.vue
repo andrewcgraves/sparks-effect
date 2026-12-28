@@ -17,6 +17,7 @@ import { DEFAULT_DURATION, DEFAULT_MODE, DURATION_OPTIONS, type IsochronePayload
 import { MODE_LABELS } from './copy/modes'
 import { formatPlotLabel } from './copy/plotLabel'
 import { OFFLINE_REASON } from './composables/useRoutingStatus'
+import { TILE_CLASS } from './components/tileStyles'
 
 const MODE_ICONS: Record<TravelMode, string> = {
   walk: '🚶',
@@ -32,9 +33,9 @@ const MODE_OPTIONS: { value: TravelMode; label: string; icon: string }[] = TRAVE
 }))
 
 const ICON_BUTTON_CLASS =
-  'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-(--radius-field) border transition-colors duration-200 ease-(--ease-smooth) pointer-coarse:size-11 disabled:cursor-not-allowed disabled:opacity-50'
+  'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-(--radius-field) border transition-colors duration-200 ease-(--ease-smooth) pointer-coarse:size-11 disabled:cursor-not-allowed disabled:bg-surface disabled:text-ink-faint'
 
-const ICON_BUTTON_IDLE_CLASS = 'border-border bg-white text-ink-muted hover:border-coral hover:text-ink'
+const ICON_BUTTON_IDLE_CLASS = 'border-border bg-white text-ink-muted hover:bg-surface hover:text-ink'
 
 function formatDuration(value: number): string {
   return `${value} min`
@@ -249,14 +250,14 @@ function handleSubmit() {
 <template>
   <form
     class="flex flex-col gap-5"
-    :class="{ 'rounded-(--radius-box) border border-border bg-surface p-4': framed }"
+    :class="{ [TILE_CLASS]: framed }"
     @submit.prevent="handleSubmit"
   >
     <h2
       v-if="framed"
-      class="font-display text-h3 text-ink-true"
+      class="t-title text-ink"
     >
-      See Your Travel Zone
+      See your travel zone
     </h2>
 
     <div class="flex flex-col gap-1.5">
@@ -266,18 +267,18 @@ function handleSubmit() {
       >
         <span :class="FIELD_LABEL_CLASS">Starting point</span>
         <div
-          class="flex items-center gap-3 rounded-(--radius-field) border border-coral bg-white px-3 py-2"
+          class="flex items-center gap-3 rounded-(--radius-field) border border-coral bg-coral/8 px-3 py-2"
           data-testid="origin-card"
         >
           <PinIcon class="size-5 shrink-0 text-coral" />
           <div class="min-w-0 flex-1">
             <p
-              class="t-field truncate text-ink"
+              class="t-small truncate text-ink"
               data-testid="origin-name"
             >
               {{ originName || 'Starting point' }}
             </p>
-            <p class="t-meta text-ink-muted tabular-nums">
+            <p class="t-small text-ink-muted tabular-nums">
               {{ coordsText }}
             </p>
           </div>
@@ -315,7 +316,7 @@ function handleSubmit() {
               @click="onUseCurrentLocation"
             >
               <LocateIcon
-                class="size-5"
+                class="size-4"
                 :class="{ 'animate-pulse': locating }"
               />
             </button>
@@ -328,7 +329,7 @@ function handleSubmit() {
               :aria-pressed="pickArmed"
               @click="pickArmed = !pickArmed"
             >
-              <PinIcon class="size-5" />
+              <PinIcon class="size-4" />
             </button>
             <button
               type="button"
@@ -340,7 +341,7 @@ function handleSubmit() {
               :aria-controls="coordinatesId"
               @click="coordinatesOpen = !coordinatesOpen"
             >
-              <GlobeIcon class="size-5" />
+              <GlobeIcon class="size-4" />
             </button>
           </template>
         </AddressAutocomplete>
@@ -393,23 +394,23 @@ function handleSubmit() {
 
       <p
         v-if="locationError"
-        class="t-error"
+        class="t-small text-error"
         data-testid="location-error"
       >
         {{ locationError }}
       </p>
     </div>
 
-    <fieldset class="flex flex-col gap-1 border-0 p-0">
-      <legend :class="FIELD_LABEL_CLASS">
+    <fieldset class="border-0 p-0">
+      <legend :class="[FIELD_LABEL_CLASS, 'mb-1.5']">
         Getting around by
       </legend>
       <div class="grid grid-cols-4 gap-2">
         <label
           v-for="option in MODE_OPTIONS"
           :key="option.value"
-          class="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-(--radius-field) border py-2.5 transition-colors duration-200 ease-(--ease-smooth) has-focus-visible:outline-(length:--focus-ring-width) has-focus-visible:outline-offset-(--focus-ring-offset) has-focus-visible:outline-focus"
-          :class="mode === option.value ? SELECTED_CHOICE_CLASS : 'border-border bg-white text-ink-muted hover:border-ink-faint'"
+          class="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-(--radius-field) border py-2.5 transition-colors duration-200 ease-(--ease-smooth) has-focus-visible:outline-(length:--focus-ring-width) has-focus-visible:outline-offset-(--focus-ring-offset) has-focus-visible:outline-coral"
+          :class="mode === option.value ? SELECTED_CHOICE_CLASS : 'border-border bg-white text-ink-muted hover:bg-surface hover:text-ink'"
           :data-testid="`mode-tile-${option.value}`"
         >
           <input
@@ -425,15 +426,15 @@ function handleSubmit() {
             aria-hidden="true"
             class="text-2xl leading-none"
           >{{ option.icon }}</span>
-          <span class="t-meta">{{ option.label }}</span>
+          <span class="t-label">{{ option.label }}</span>
         </label>
       </div>
     </fieldset>
 
     <!-- The label sits beside the control, not around it: wrapped, the options
-         would inherit the label's micro letter-spacing and stop matching the
+         would inherit the label's type and spacing and stop matching the
          same control on the Stations card. -->
-    <div class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1.5">
       <span :class="FIELD_LABEL_CLASS">For up to</span>
       <SegmentedControl
         v-model="duration"
@@ -464,7 +465,7 @@ function handleSubmit() {
 
     <p
       v-if="showError"
-      class="t-error"
+      class="t-small text-error"
       role="alert"
       data-testid="fetch-error"
     >

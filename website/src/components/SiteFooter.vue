@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRoutedPages, useRoutedPath } from '../composables/useRoutedPages'
 import { resolveTileCredit } from '../mapStyle'
-import { HIT_AREA_CLASS, INLINE_LINK_CLASS } from './linkStyles'
+import { FOOTER_LINK_CLASS, HIT_AREA_CLASS } from './linkStyles'
 
 const FOOTER_PAGES = [
   { label: 'About', path: '/about' },
@@ -21,7 +21,7 @@ const hasAttribution = useRoutedPath('/attribution')
 </script>
 
 <template>
-  <footer class="t-meta flex flex-col gap-2 px-(--page-gutter) pb-8 text-ink-muted">
+  <footer class="t-small flex flex-col gap-2 border-t border-border bg-white px-(--page-gutter) py-8 text-ink-muted">
     <nav
       v-if="links.length > 0"
       class="flex flex-wrap gap-x-4 gap-y-1"
@@ -31,40 +31,40 @@ const hasAttribution = useRoutedPath('/attribution')
         v-for="link in links"
         :key="link.path"
         :to="link.path"
-        :class="`${INLINE_LINK_CLASS} ${HIT_AREA_CLASS}`"
+        :class="`${FOOTER_LINK_CLASS} ${HIT_AREA_CLASS}`"
       >
         {{ link.label }}
       </RouterLink>
     </nav>
     <p>
       Map data © <a
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
         rel="noopener noreferrer"
       >OpenStreetMap</a> contributors, <a
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         href="https://opendatacommons.org/licenses/odbl/1-0/"
         target="_blank"
         rel="noopener noreferrer"
       >ODbL</a> · Tiles via <a
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         :href="tileCreditHref"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="tile-credit"
       >{{ tileCreditName }}</a> · <a
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         href="https://www.511.org"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="credit-511"
       >Data provided by 511.org</a><span v-if="hasAttribution"> · Transit schedules from <RouterLink
         to="/attribution#transit-schedules"
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         data-testid="agencies-link"
       >these agencies</RouterLink></span> · Search by <a
-        :class="INLINE_LINK_CLASS"
+        :class="FOOTER_LINK_CLASS"
         href="https://stadiamaps.com/attribution/"
         target="_blank"
         rel="noopener noreferrer"

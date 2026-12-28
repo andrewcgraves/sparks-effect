@@ -3,7 +3,7 @@ defineProps<{ tone: 'quiet' | 'caution' | 'busy' | 'error' }>()
 
 const TONE_CLASS = {
   quiet: 'bg-ink-faint',
-  caution: 'bg-apricot',
+  caution: 'border-2 border-coral',
   busy: 'animate-pulse bg-coral',
   error: 'bg-error',
 }

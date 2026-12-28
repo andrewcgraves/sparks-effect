@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const styleCss = readFileSync(resolve(process.cwd(), 'src/style.css'), 'utf8')
+const componentsCss = readFileSync(resolve(process.cwd(), 'node_modules/@andrewcgraves/a-theme/dist/components.css'), 'utf8')
 
 function rulesFor(selector: string, css: string): string[] {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -28,15 +28,15 @@ function reducedMotionBlocks(css: string): string {
 }
 
 describe('skeleton style', () => {
-  it('fills skeletons with the placeholder token', () => {
-    expect(rulesFor('.skeleton', styleCss).join('')).toContain('var(--color-placeholder)')
+  it('fills skeletons with the line colour', () => {
+    expect(rulesFor('.skeleton', componentsCss).join('')).toContain('var(--color-border)')
   })
 
   it('shimmers', () => {
-    expect(rulesFor('.skeleton', styleCss).join('')).toMatch(/animation:\s*skeleton-shimmer/)
+    expect(rulesFor('.skeleton', componentsCss).join('')).toMatch(/animation:\s*a-theme-skeleton-shimmer/)
   })
 
   it('holds still for readers who prefer reduced motion', () => {
-    expect(rulesFor('.skeleton', reducedMotionBlocks(styleCss)).join('')).toMatch(/animation:\s*none/)
+    expect(rulesFor('.skeleton', reducedMotionBlocks(componentsCss)).join('')).toMatch(/animation:\s*none/)
   })
 })

@@ -1,17 +1,19 @@
 <script setup lang="ts">
+import { TILE_CLASS } from './tileStyles'
+
 defineProps<{ stops: string[] }>()
 </script>
 
 <template>
-  <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-    <h2 class="font-display text-h3 text-ink-true">
+  <section :class="TILE_CLASS">
+    <h2 class="t-title text-ink">
       Stops
     </h2>
     <ol class="mt-3 flex flex-col gap-2">
       <li
         v-for="(name, index) in stops"
         :key="index"
-        class="t-meta text-ink"
+        class="t-small text-ink"
         data-testid="service-stop-row"
       >
         {{ index + 1 }}. {{ name }}

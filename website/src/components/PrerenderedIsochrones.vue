@@ -84,7 +84,7 @@ function summarise(entry: PrerenderedIsochroneSummary): string {
       >
         <button
           type="button"
-          class="t-field flex size-full cursor-pointer flex-col gap-0.5 rounded-(--radius-field) border border-border bg-white px-2.5 py-1.5 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:border-coral disabled:cursor-progress disabled:opacity-60"
+          class="t-small flex size-full cursor-pointer flex-col gap-0.5 rounded-(--radius-field) border border-border bg-white px-3 py-2 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:bg-surface disabled:cursor-progress disabled:opacity-60"
           :class="PRESSED_CHOICE_CLASS"
           :disabled="pendingId === entry.id"
           :aria-busy="pendingId === entry.id"
@@ -106,7 +106,7 @@ function summarise(entry: PrerenderedIsochroneSummary): string {
             </Tag>
           </span>
           <span
-            class="t-meta text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="prerendered-entry-detail"
           >
             {{ pendingId === entry.id ? 'Loading…' : summarise(entry) }}
@@ -117,7 +117,7 @@ function summarise(entry: PrerenderedIsochroneSummary): string {
 
     <p
       v-if="detailError"
-      class="t-error mt-3"
+      class="t-small text-error mt-3"
       role="alert"
       data-testid="prerendered-detail-error"
     >

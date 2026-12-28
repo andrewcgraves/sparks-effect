@@ -20,9 +20,9 @@ describe('SkeletonShape', () => {
     expect(wrapper.classes()).toContain('h-[70vh]')
   })
 
-  it('draws a card as a surface frame with a heading bar and the requested number of lines', () => {
+  it('draws a card as a white card with a heading bar and the requested number of lines', () => {
     const wrapper = mount(SkeletonShape, { props: { shape: 'card', lines: 4 } })
-    expect(wrapper.classes()).toContain('bg-surface')
+    expect(wrapper.classes()).toContain('bg-white')
     expect(wrapper.findAll('[data-skeleton-part="heading"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-skeleton-part="line"]')).toHaveLength(4)
   })

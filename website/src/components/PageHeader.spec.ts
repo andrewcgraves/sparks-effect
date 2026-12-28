@@ -4,22 +4,28 @@ import PageHeader from './PageHeader.vue'
 import { seriousA11yViolations } from '../test/axe'
 
 describe('PageHeader', () => {
-  it('renders a title alone as the page heading, in the display role', () => {
+  it('renders a title alone as the page heading, in the page-title role', () => {
     const header = mount(PageHeader, { props: { title: 'Admin' } })
     const heading = header.get('hgroup > h1')
     expect(heading.text()).toBe('Admin')
-    expect(heading.classes()).toEqual(['t-display', 'text-ink-true'])
+    expect(heading.classes()).toEqual(['text-balance', 'text-ink', 't-page-title'])
     expect(heading.attributes('tabindex')).toBe('-1')
     expect(header.findAll('p')).toHaveLength(0)
   })
 
-  it('puts the subtitle then the slug under the title, both in the meta role', () => {
+  it('sets the title in the display role when the page is for reading', () => {
+    const header = mount(PageHeader, { props: { title: 'About', display: true } })
+    expect(header.get('h1').classes()).toContain('t-display')
+    expect(header.get('h1').classes()).not.toContain('t-page-title')
+  })
+
+  it('puts the subtitle then the slug under the title, both muted', () => {
     const header = mount(PageHeader, {
       props: { title: 'CA HSR', subtitle: 'Electrified · High-speed rail', slug: 'ca-hsr', subtitleTestid: 'service-subtext' },
     })
     const lines = header.findAll('hgroup > p')
     expect(lines.map((line) => line.text())).toEqual(['Electrified · High-speed rail', 'ca-hsr'])
-    for (const line of lines) expect(line.classes()).toEqual(['t-meta', 'text-ink-muted'])
+    expect(lines.map((line) => line.classes())).toEqual([['t-body', 'text-ink-muted'], ['t-small', 'text-ink-muted']])
     expect(header.get('[data-testid="service-subtext"]').text()).toBe('Electrified · High-speed rail')
   })
 

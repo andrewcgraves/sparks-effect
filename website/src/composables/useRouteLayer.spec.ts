@@ -416,11 +416,11 @@ describe('useRouteLayer', () => {
 
   describe('the three states of a line', () => {
     it('draws the whole network in ink when there is no plot', () => {
-      expect(routeLineColor(false)).toBe('#121212')
+      expect(routeLineColor(false)).toBe('#111113')
     })
 
     it('drops the network to a faint grey once there is a plot to be unridden against', () => {
-      expect(routeLineColor(true)).toBe('#b8b8be')
+      expect(routeLineColor(true)).toBe('#a1a1aa')
     })
 
     it('paints the route line for the plot it was attached with', () => {
@@ -456,7 +456,7 @@ describe('useRouteLayer', () => {
         chainWithLegs([{ from: 'a', to: 'b', service_id: 'svc', secs: 600 }]),
       )
       expect(paintOf(map, RIDDEN_LINE_LAYER_ID)).toEqual({
-        'line-color': '#121212',
+        'line-color': '#111113',
         'line-width': ROUTE_LINE_WIDTH,
       })
 
@@ -477,7 +477,7 @@ describe('useRouteLayer', () => {
         chainWithProgress([progressEntry({ fraction: 0.5 })]),
       )
       const cap = paintOf(map, PROGRESS_CAP_LAYER_ID)
-      expect(cap['circle-color']).toBe('#121212')
+      expect(cap['circle-color']).toBe('#111113')
       expect(cap['circle-radius']).toBe(PROGRESS_CAP_RADIUS)
       expect(cap['circle-stroke-width']).toBeUndefined()
     })
@@ -653,7 +653,7 @@ describe('useRouteLayer', () => {
       // a solid line at the zoom a whole state is drawn at.
       const [dash, gap] = stub.paint['line-dasharray']
       expect(gap).toBeGreaterThan(dash + 2)
-      expect(stub.paint['line-color']).toBe('#121212')
+      expect(stub.paint['line-color']).toBe('#111113')
       expect(stub.paint['line-color']).not.toBe('#e1665b')
       expect(stub.paint['line-width']).toBe(ROUTE_LINE_WIDTH)
     })

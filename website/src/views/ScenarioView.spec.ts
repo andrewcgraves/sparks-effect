@@ -926,7 +926,7 @@ describe('ScenarioView', () => {
 
       const panels = wrapper.findAll('[data-testid="plot-panel"]')
       expect(panels).toHaveLength(1)
-      expect(panels[0].findAll('h2').map((h) => h.text())).toEqual(['See Your Travel Zone'])
+      expect(panels[0].findAll('h2').map((h) => h.text())).toEqual(['See your travel zone'])
       expect(panels[0].find('[data-testid="prerendered-isochrones"]').exists()).toBe(true)
       expect(panels[0].find('form').classes()).not.toContain('border')
     })
@@ -1099,7 +1099,7 @@ describe('ScenarioView', () => {
       for (const testid of ['routing-status', 'plot-unavailable']) {
         const notice = wrapper.get(`[data-testid="${testid}"]`)
         expect(notice.attributes('role')).toBe('status')
-        expect(notice.classes()).toEqual(expect.arrayContaining(['border-apricot', 'bg-apricot/15']))
+        expect(notice.classes()).toEqual(expect.arrayContaining(['border-coral', 'bg-coral/8']))
       }
       expect(wrapper.find('[data-testid="plot-panel"] [role="alert"]').exists()).toBe(false)
     })

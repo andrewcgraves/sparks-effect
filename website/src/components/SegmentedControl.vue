@@ -1,5 +1,8 @@
 <script setup lang="ts" generic="T extends string | number">
-import { SELECTED_CHOICE_CLASS } from './buttonStyles'
+import { SEGMENT_CLASS, SEGMENTED_CLASS } from '@andrewcgraves/a-theme/recipes'
+
+// SEGMENT_CLASS marks the chosen one by aria-pressed; here a radio does.
+const CHOSEN_CLASS = 'has-checked:border-border has-checked:bg-white has-checked:text-ink'
 
 withDefaults(
   defineProps<{
@@ -24,7 +27,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="inline-flex flex-wrap gap-1 rounded-(--radius-selector) border border-border bg-surface p-1"
+    :class="[SEGMENTED_CLASS, 'flex-wrap']"
     role="radiogroup"
     :aria-label="label"
     :data-testid="testid"
@@ -32,8 +35,8 @@ const emit = defineEmits<{
     <label
       v-for="option in options"
       :key="option"
-      class="t-meta cursor-pointer rounded-(--radius-selector) border px-3 py-1.5 transition-colors duration-200 ease-(--ease-smooth) has-focus-visible:outline-(length:--focus-ring-width) has-focus-visible:outline-offset-(--focus-ring-offset) has-focus-visible:outline-focus"
-      :class="option === modelValue ? SELECTED_CHOICE_CLASS : 'border-transparent text-ink-muted hover:text-ink'"
+      class="has-focus-visible:outline-(length:--focus-ring-width) has-focus-visible:outline-offset-(--focus-ring-offset) has-focus-visible:outline-coral pointer-coarse:h-10"
+      :class="[SEGMENT_CLASS, CHOSEN_CLASS]"
     >
       <input
         type="radio"

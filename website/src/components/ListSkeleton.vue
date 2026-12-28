@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { LIST_CARD_FRAME_CLASS } from './linkStyles'
 import LoadingRegion from './LoadingRegion.vue'
 import SkeletonShape from './SkeletonShape.vue'
+import { CARD_CLASS } from './tileStyles'
 
 const props = withDefaults(defineProps<{
   label?: string
   caption?: boolean
-  background?: 'surface' | 'white'
-}>(), { label: 'Loading', caption: true, background: 'surface' })
+}>(), { label: 'Loading', caption: true })
 
 const CARD_COUNT = 3
 const NAME_WIDTHS = ['w-1/2', 'w-2/3', 'w-2/5']
@@ -15,17 +14,17 @@ const NAME_WIDTHS = ['w-1/2', 'w-2/3', 'w-2/5']
 
 <template>
   <LoadingRegion :label="props.label">
-    <ul class="flex flex-col gap-2">
+    <ul :class="[CARD_CLASS, 'divide-y divide-border']">
       <li
         v-for="index in CARD_COUNT"
         :key="index"
-        :class="[LIST_CARD_FRAME_CLASS, props.background === 'white' ? 'bg-white' : 'bg-surface']"
+        class="flex flex-col gap-1 px-4 py-4 sm:px-5"
         data-testid="list-card-skeleton"
       >
-        <SkeletonShape :class="NAME_WIDTHS[(index - 1) % NAME_WIDTHS.length]" />
+        <SkeletonShape :class="['t-title', NAME_WIDTHS[(index - 1) % NAME_WIDTHS.length]]" />
         <SkeletonShape
           v-if="props.caption"
-          class="t-meta w-1/4"
+          class="t-small w-1/4"
         />
       </li>
     </ul>

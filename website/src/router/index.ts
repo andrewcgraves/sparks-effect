@@ -14,6 +14,8 @@ declare module 'vue-router' {
     // false leaves off the site header, footer and skip link, for a page
     // another site frames.
     chrome?: boolean
+    // A page built around a map or a table takes the wide column.
+    wide?: boolean
   }
 }
 
@@ -38,7 +40,7 @@ export const router = createRouter({
       name: 'scenario',
       component: () => import('../views/ScenarioView.vue'),
       props: true,
-      meta: { title: 'Network' },
+      meta: { wide: true, title: 'Network' },
     },
     {
       path: '/how-it-works',
@@ -87,7 +89,7 @@ export const router = createRouter({
       path: '/authoring/services/new',
       name: 'new-service',
       component: () => import('../views/ServiceAuthoringView.vue'),
-      meta: { requiresAuth: true, title: 'New line' },
+      meta: { wide: true, requiresAuth: true, title: 'New line' },
     },
     {
       path: '/authoring/scenarios/new',
@@ -100,7 +102,7 @@ export const router = createRouter({
       name: 'edit-service',
       component: () => import('../views/ServiceAuthoringView.vue'),
       props: true,
-      meta: { requiresAuth: true, title: 'Edit line' },
+      meta: { wide: true, requiresAuth: true, title: 'Edit line' },
     },
     {
       path: '/authoring/scenarios/:slug/edit',
@@ -114,20 +116,20 @@ export const router = createRouter({
       name: 'service-detail',
       component: () => import('../views/AuthoredServiceView.vue'),
       props: true,
-      meta: { requiresAuth: true, title: 'My line' },
+      meta: { wide: true, requiresAuth: true, title: 'My line' },
     },
     {
       path: '/authoring/scenarios/:slug',
       name: 'scenario-detail',
       component: () => import('../views/AuthoredScenarioView.vue'),
       props: true,
-      meta: { requiresAuth: true, title: 'My network' },
+      meta: { wide: true, requiresAuth: true, title: 'My network' },
     },
     {
       path: '/admin',
       name: 'admin',
       component: () => import('../views/AdminView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true, title: 'Admin' },
+      meta: { wide: true, requiresAuth: true, requiresAdmin: true, title: 'Admin' },
     },
     // A publication, which anyone may read. The owner's draft stays behind
     // sign-in at /authoring/services/:slug (ADR-0005 in sparks-effect-api).
@@ -136,14 +138,14 @@ export const router = createRouter({
       name: 'published-service',
       component: () => import('../views/PublishedServiceView.vue'),
       props: true,
-      meta: { title: 'Line' },
+      meta: { wide: true, title: 'Line' },
     },
     {
       path: '/routes/:slug',
       name: 'route',
       component: () => import('../views/RouteView.vue'),
       props: true,
-      meta: { title: 'Route' },
+      meta: { wide: true, title: 'Route' },
     },
     {
       path: '/about',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Crumb } from './crumbs'
-import { ACTION_LINK_CLASS } from './linkStyles'
+import { HIT_AREA_CLASS, TRAIL_LINK_CLASS } from './linkStyles'
 
 const props = defineProps<{ items: Crumb[] }>()
 
@@ -11,7 +11,7 @@ const current = computed(() => props.items.at(-1))
 
 <template>
   <nav aria-label="Breadcrumb">
-    <ol class="font-display text-btn flex flex-wrap items-center gap-x-2 gap-y-1 uppercase">
+    <ol class="t-small flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
       <li
         v-for="(crumb, index) in ancestors"
         :key="index"
@@ -20,24 +20,15 @@ const current = computed(() => props.items.at(-1))
         <RouterLink
           v-if="crumb.to"
           :to="crumb.to"
-          :class="ACTION_LINK_CLASS"
+          :class="[TRAIL_LINK_CLASS, HIT_AREA_CLASS]"
         >
           {{ crumb.label }}
         </RouterLink>
-        <span
-          v-else
-          class="text-ink-muted"
-        >{{ crumb.label }}</span>
-        <span
-          aria-hidden="true"
-          class="text-ink-muted"
-        >›</span>
+        <span v-else>{{ crumb.label }}</span>
+        <span aria-hidden="true">/</span>
       </li>
       <li v-if="current">
-        <span
-          aria-current="page"
-          class="text-ink"
-        >{{ current.label }}</span>
+        <span aria-current="page">{{ current.label }}</span>
       </li>
     </ol>
   </nav>

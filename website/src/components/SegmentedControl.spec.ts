@@ -32,14 +32,12 @@ describe('SegmentedControl', () => {
     expect((wrapper.find('input[data-testid="duration-slider-option-60"]').element as HTMLInputElement).checked).toBe(false)
   })
 
-  it('marks the option matching modelValue with the coral border and tint under ink text', () => {
+  it('raises whichever segment holds the checked radio, in white under ink text', () => {
     const wrapper = mount(SegmentedControl, { props: { modelValue: 120, options, label: 'Travel time', testid: 'duration-slider' } })
-    const selected = wrapper.find('input[data-testid="duration-slider-option-120"]').element.parentElement!.classList
-    const other = wrapper.find('input[data-testid="duration-slider-option-60"]').element.parentElement!.classList
-    expect([...selected]).toEqual(expect.arrayContaining(['border', 'border-coral', 'bg-coral/10', 'text-ink']))
-    expect(selected).not.toContain('text-white')
-    expect([...other]).toEqual(expect.arrayContaining(['border', 'border-transparent']))
-    expect(other).not.toContain('bg-coral/10')
+    for (const segment of wrapper.findAll('label')) {
+      expect(segment.classes()).toEqual(expect.arrayContaining(['has-checked:border-border', 'has-checked:bg-white', 'has-checked:text-ink']))
+    }
+    expect(wrapper.findAll('label:has(input:checked)').map((segment) => segment.text())).toEqual(['120'])
   })
 
   it('emits update:modelValue with the selected option when a segment is chosen', async () => {
@@ -74,6 +72,6 @@ describe('SegmentedControl', () => {
   it('rings the visible segment when its hidden radio has keyboard focus', () => {
     const wrapper = mount(SegmentedControl, { props: { modelValue: 60, options, label: 'Travel time', testid: 'duration-slider' } })
     const segment = wrapper.get('input[data-testid="duration-slider-option-30"]').element.parentElement
-    expect(segment?.className).toContain('has-focus-visible:outline-focus')
+    expect(segment?.className).toContain('has-focus-visible:outline-coral')
   })
 })

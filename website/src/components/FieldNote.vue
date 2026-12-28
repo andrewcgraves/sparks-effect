@@ -10,14 +10,14 @@ defineProps<{
 
 <template>
   <p
-    class="t-note text-ink-muted"
+    class="t-small text-ink-muted"
     :data-testid="`${testid}-help`"
   >
     {{ help }}
   </p>
   <p
     v-if="warning"
-    class="t-meta flex items-center gap-2 text-ink"
+    class="t-small flex items-center gap-2 text-ink"
     role="status"
     :data-testid="`${testid}-warning`"
   >
