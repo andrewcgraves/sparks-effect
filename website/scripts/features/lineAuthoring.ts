@@ -44,6 +44,7 @@ export const lineAuthoring: Feature = {
     'Bug: a headway under half a minute is saved and shown as "every 0 min".',
     'Bug: the alert for a refused frequency window does not say why, and stays after that window is removed.',
     'Bug: removing a frequency window leaves the focus on nothing.',
+    "Bug: on a desktop screen a stop's Actions menu can open underneath the save bar, out of sight.",
     'Earlier runs against the same database leave their "Verify line …" rows in My lines.',
   ],
   async script({ page, click, fill, select, shot, check, signIn }) {
