@@ -64,8 +64,8 @@ starts, behind the proxy that checks every answer against `openapi.yaml`), serve
    When something breaks, go over the 12 to find the shortest steps that show it,
    then finish. Use no other browser: only this one is watched and filmed.
 
-5. **Finish.** Answer every rule in a JSON file (`node scripts/explore.ts` prints
-   its shape), then:
+5. **Finish.** After the last action, answer every rule in a JSON file from what the
+   actions printed (`node scripts/explore.ts` prints its shape), then:
 
    ```bash
    node scripts/explore.ts finish <answers.json>
