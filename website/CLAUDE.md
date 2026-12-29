@@ -14,7 +14,8 @@ Use the Makefile for all build/test tasks (npm project).
   `verify-website` skill
 - `make verify-up` / `make verify-down` — keep that site and API running for
   `node scripts/explore.ts`, which runs a feature's script and then hands you the
-  open browser to explore what it did not cover
+  open browser to explore what it did not cover. It films both, and `publish`
+  shows the video on the pull request
 - `make verify-crayoning` — draw routes on real railways, build a line on one and
   plot its travel zone, with a report, screenshots and a film in
   `node_modules/.tmp/verify-crayoning`. Needs Docker. See the

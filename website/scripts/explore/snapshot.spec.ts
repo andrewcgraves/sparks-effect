@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { controls, summarize } from './snapshot.ts'
+import { controls, nameOf, summarize } from './snapshot.ts'
 
 const PAGE = `- generic [ref=e3]:
   - banner [ref=e5]:
@@ -45,6 +45,14 @@ describe('controls', () => {
   it('names the control inside a label the way the page does', () => {
     const label = '- generic [ref=e48] [cursor=pointer]:\n  - radio "Make your own" [ref=e49]\n  - text: Make your own'
     expect(controls(label)).toEqual(['radio "Make your own"'])
+  })
+})
+
+describe('nameOf', () => {
+  it('names the element behind a ref as the controls are named', () => {
+    expect(nameOf(PAGE, 'e49')).toBe('radio "Make your own"')
+    expect(nameOf(PAGE, 'e77')).toBe('summary "CA HSR Merced — Madera"')
+    expect(nameOf(PAGE, 'e4')).toBeUndefined()
   })
 })
 

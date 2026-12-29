@@ -3,9 +3,11 @@
 // into, and where either has been, lands in one place.
 
 import type { Browser, Locator } from 'playwright'
-import { createRecorder, DESKTOP, type Account } from '../verifyBrowser.ts'
+import type { ViewportName } from '../features/feature.ts'
+import { createRecorder, DESKTOP, PHONE, type Account } from '../verifyBrowser.ts'
+import { startRecording } from './recording.ts'
 import { untouched, unvisited, withoutQuery } from './remaining.ts'
-import { controls, summarize, type PageSummary } from './snapshot.ts'
+import { controls, nameOf, summarize, type PageSummary } from './snapshot.ts'
 
 export interface Stack extends Account {
   site: string
@@ -25,11 +27,13 @@ function pathOf(url: string): string {
   return pathname + search
 }
 
-export async function openWatchedPage(browser: Browser, stack: Stack) {
+export async function openWatchedPage(browser: Browser, stack: Stack, video: string) {
   const recorder = createRecorder(stack.site, stack.api)
   const context = await browser.newContext({ viewport: DESKTOP })
   const page = await context.newPage()
   page.setDefaultTimeout(TIMEOUT_MS)
+
+  const recording = await startRecording(page, video)
 
   let step = 'opening the browser'
   const where = () => `${step} on ${pathOf(page.url())}`
@@ -46,14 +50,19 @@ export async function openWatchedPage(browser: Browser, stack: Stack) {
   const touched = new Set<string>()
   const visited = new Set<string>()
 
+  let latest = ''
+  async function snapshot(): Promise<string> {
+    return (latest = await page.ariaSnapshot({ mode: 'ai' }))
+  }
+
   async function look(): Promise<PageState> {
-    const snapshot = await page.ariaSnapshot({ mode: 'ai' })
+    await snapshot()
     const path = pathOf(page.url())
     visited.add(path)
     const key = withoutQuery(path)
-    seen.set(key, new Set([...(seen.get(key) ?? []), ...controls(snapshot)]))
+    seen.set(key, new Set([...(seen.get(key) ?? []), ...controls(latest)]))
     return {
-      ...summarize(snapshot),
+      ...summarize(latest),
       path,
       title: await page.title(),
       sideways: await recorder.sidewaysScroll(page, where()),
@@ -63,25 +72,38 @@ export async function openWatchedPage(browser: Browser, stack: Stack) {
   return {
     page,
     recorder,
+    recording,
+    snapshot,
     look,
     newTabs,
     path: () => pathOf(page.url()),
     async act(label: string, action: () => Promise<unknown>, quietMs: number): Promise<PageState> {
       step = label
-      await action()
-      await recorder.settle(quietMs)
+      await recording.during(label, async () => {
+        await action()
+        await recorder.settle(quietMs)
+      })
       return look()
     },
     // The site draws its radios as pills: the input itself is out of sight, and
     // the label around it is what a visitor presses.
-    async click(target: Locator, options?: { position: { x: number; y: number } }) {
+    async click(target: Locator, name: string, options?: { position: { x: number; y: number } }) {
       const label = target.and(page.locator('input[type="radio"], input[type="checkbox"]')).locator('xpath=ancestor::label')
-      await ((await label.count()) === 1 ? label : target).click(options)
+      await ((await label.count()) === 1 ? label : target).describe(name).click(options)
     },
-    async touch(target: Locator) {
+    async viewport(name: ViewportName) {
+      await page.setViewportSize(name === 'phone' ? PHONE : DESKTOP)
+      recording.resized(name === 'phone')
+    },
+    async shot(file: string) {
+      await recording.undrawn(() => page.screenshot({ path: file }))
+    },
+    async touch(target: Locator): Promise<string> {
       const [control] = controls(await target.ariaSnapshot({ mode: 'ai' }))
       if (control) touched.add(control)
+      return control ?? 'the page'
     },
+    nameOf: (ref: string) => nameOf(latest, ref) ?? ref,
     untouched: () => untouched(seen, touched),
     unvisited: (pages: string[]) => unvisited(pages, visited),
   }

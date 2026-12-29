@@ -94,6 +94,12 @@ export function controls(snapshot: string): string[] {
   return [...new Set([...nodes].filter(isControl).map(describe))]
 }
 
+// What an action's ref stands for, in the words the rest of the output uses.
+export function nameOf(snapshot: string, ref: string): string | undefined {
+  const node = [...walk(parse(snapshot))].find((node) => node.flags.has(`ref=${ref}`))
+  return node && describe(node)
+}
+
 export function summarize(snapshot: string): PageSummary {
   const nodes = [...walk(parse(snapshot))]
   const focused = nodes.find((node) => node.flags.has('active'))

@@ -11,6 +11,7 @@ import { connect } from 'node:net'
 import { dirname } from 'node:path'
 import type { Feature } from './features/feature.ts'
 import { features } from './features/index.ts'
+import { publish } from './explore/publish.ts'
 import { EXPLORE_DIR, LOG_FILE, runSession, SESSION_FILE, STACK_FILE, type Reply, type SessionInfo } from './explore/session.ts'
 import type { Stack } from './explore/watchedPage.ts'
 import { firstLine } from './verifyBrowser.ts'
@@ -29,10 +30,14 @@ const USAGE = `usage: node scripts/explore.ts <command>
   shot <name>              save a screenshot
   problems                 every problem so far, and what the recorder leaves for you to judge
 
-  finish <answers.json>    check the answers, write report.md, print the verdict, close the browser
+  finish <answers.json>    check the answers, write report.md, print the verdict, close the browser, cut the video
                            { "varied": "...", "rules": { "<rule id>": { "result": "pass|fail|not run", "did": "..." } },
                              "findings": [{ "title": "...", "detail": "..." }], "expected": ["part of a problem you caused"] }
-  stop                     close the browser and report nothing`
+  stop                     close the browser and report nothing
+
+  publish <feature>... [--dry-run]
+                           show finished explorations, with their videos, in one comment on this branch's
+                           pull request; it replaces the last one, so name every feature it should show`
 
 function die(message: string): never {
   console.error(`explore: ${message}`)
@@ -124,6 +129,16 @@ switch (command) {
       die(firstLine(err))
     }
     await forward(['finish', answers])
+    break
+  }
+  case 'publish': {
+    const ids = process.argv.slice(3).filter((id) => id !== '--dry-run')
+    if (ids.length === 0) die('usage: publish <feature>... [--dry-run]')
+    try {
+      console.log(publish(EXPLORE_DIR, ids.map((id) => featureNamed(id).id), process.argv.includes('--dry-run')))
+    } catch (err) {
+      die(firstLine(err))
+    }
     break
   }
   default:

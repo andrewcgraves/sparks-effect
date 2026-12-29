@@ -1,15 +1,17 @@
 // The process that outlives each command: it owns the browser, runs the
 // feature's script, then answers one command at a time over a unix socket.
 
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Locator } from 'playwright'
 import type { Feature } from '../features/feature.ts'
-import { DESKTOP, explain, firstLine, launch, PHONE } from '../verifyBrowser.ts'
+import { explain, firstLine, launch } from '../verifyBrowser.ts'
 import { runScript } from './script.ts'
-import { AnswersError, judge, parseAnswers, report, withoutStack, type CheckResult, type Evidence } from './verdict.ts'
+import { AnswersError, judge, parseAnswers, report, summary, withoutStack, type CheckResult, type Evidence } from './verdict.ts'
+import { packageVideo } from './video.ts'
 import { openWatchedPage, type PageState, type Stack, type WatchedPage } from './watchedPage.ts'
 
 const VERIFY_DIR = join(import.meta.dirname, '../../node_modules/.tmp/verify')
@@ -40,64 +42,66 @@ class Refusal extends Error {}
 
 interface Action {
   label: string
-  run(watched: WatchedPage): Promise<unknown>
+  run(): Promise<unknown>
 }
 
-function parseAction([command, ...args]: string[], site: string): Action | null {
+function parseAction([command, ...args]: string[], watched: WatchedPage, site: string): Action | null {
+  const { page, nameOf } = watched
   const label = [command, ...args].join(' ')
   const usage = (form: string): never => {
     throw new Refusal(`usage: ${form}`)
   }
-  const onElements = (refs: string[], run: (targets: Locator[], watched: WatchedPage) => Promise<unknown>): Action => ({
-    label,
-    async run(watched) {
-      const targets = refs.map((ref) => watched.page.locator(`aria-ref=${ref}`))
-      for (const [i, target] of targets.entries()) {
-        if ((await target.count()) === 0) throw new Refusal(`${refs[i]} is not on the page now; take a snapshot for its refs`)
-      }
-      await run(targets, watched)
-    },
-  })
-  const onElement = (ref: string, run: (target: Locator, watched: WatchedPage) => Promise<unknown>) =>
-    onElements([ref], ([target], watched) => run(target, watched))
+  async function find(ref: string): Promise<Locator> {
+    const target = page.locator(`aria-ref=${ref}`).describe(nameOf(ref))
+    if ((await target.count()) === 0) throw new Refusal(`${ref} is not on the page now; take a snapshot for its refs`)
+    return target
+  }
   switch (command) {
     case 'goto': {
       const [path] = args
       if (args.length !== 1 || !path.startsWith('/') || path.startsWith('//')) usage('goto <path>, starting with /')
-      return { label, run: ({ page }) => page.goto(site + path) }
+      return { label, run: () => page.goto(site + path) }
     }
     case 'click': {
       const [ref, flag, at] = args
-      if (args.length === 1) return onElement(ref, (target, { click }) => click(target))
       const [, x, y] = at?.match(/^(\d+),(\d+)$/) ?? []
-      if (args.length !== 3 || flag !== '--at' || y === undefined) usage('click <ref> [--at x,y]')
-      return onElement(ref, (target, { click }) => click(target, { position: { x: Number(x), y: Number(y) } }))
+      if (args.length !== 1 && (args.length !== 3 || flag !== '--at' || y === undefined)) usage('click <ref> [--at x,y]')
+      const name = nameOf(ref)
+      return {
+        label: `click ${name}${at ? ` at ${at}` : ''}`,
+        run: async () => watched.click(await find(ref), name, at ? { position: { x: Number(x), y: Number(y) } } : undefined),
+      }
     }
     case 'fill': {
       if (args.length === 0 || args.length % 2 !== 0) usage('fill <ref> <text> [<ref> <text> ...], each text as one argument')
-      const refs = args.filter((_, i) => i % 2 === 0)
-      return onElements(refs, async (targets) => {
-        for (const [i, target] of targets.entries()) await target.fill(args[i * 2 + 1])
-      })
+      const fields = args.flatMap((ref, i) => (i % 2 === 0 ? [{ ref, text: args[i + 1] }] : []))
+      return {
+        label: `fill ${fields.map(({ ref, text }) => `${nameOf(ref)} with "${text}"`).join(', ')}`,
+        async run() {
+          const targets = []
+          for (const { ref } of fields) targets.push(await find(ref))
+          for (const [i, target] of targets.entries()) await target.fill(fields[i].text)
+        },
+      }
     }
     case 'select': {
       const [ref, option] = args
       if (args.length !== 2) usage('select <ref> <label>, the label as one argument')
-      return onElement(ref, (target) => target.selectOption({ label: option }))
+      return { label: `select "${option}" in ${nameOf(ref)}`, run: async () => (await find(ref)).selectOption({ label: option }) }
     }
     case 'press': {
       const [key] = args
       if (args.length !== 1) usage('press <key>, such as Tab, Enter or Shift+Tab')
-      return { label, run: ({ page }) => page.keyboard.press(key) }
+      return { label, run: () => page.keyboard.press(key) }
     }
     case 'back':
-      return { label, run: ({ page }) => page.goBack() }
+      return { label, run: () => page.goBack() }
     case 'reload':
-      return { label, run: ({ page }) => page.reload() }
+      return { label, run: () => page.reload() }
     case 'viewport': {
       const [size] = args
-      if (size !== 'phone' && size !== 'desktop') usage('viewport phone|desktop')
-      return { label, run: ({ page }) => page.setViewportSize(size === 'phone' ? PHONE : DESKTOP) }
+      if (size !== 'phone' && size !== 'desktop') return usage('viewport phone|desktop')
+      return { label, run: () => watched.viewport(size) }
     }
     default:
       return null
@@ -116,6 +120,12 @@ function describeState(state: PageState, newTabs: string[], newProblems: string[
     ...(state.sideways > 0 ? [`sideways scroll of ${state.sideways}px`] : []),
     ...newProblems.map((problem) => `PROBLEM ${withoutStack(problem)}`),
   ]
+}
+
+// What was explored: the site is built from the working tree, not the commit.
+function commitNow(): string {
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+  return `\`${git('rev-parse', '--short', 'HEAD')}\`${git('status', '--porcelain') ? ' with uncommitted changes' : ''}`
 }
 
 const bullets = (lines: string[]) => (lines.length === 0 ? ['  none'] : lines.map((line) => `  - ${line}`))
@@ -193,8 +203,9 @@ export async function runSession(feature: Feature, stack: Stack, startedWith: (r
 
   await inTurn(async () => {
     const browser = await launch()
-    const watched = await openWatchedPage(browser, stack)
+    const watched = await openWatchedPage(browser, stack, join(out, 'recording.webm'))
     const checks = await runScript(feature, watched, stack, out)
+    await watched.recording.actor('agent', 'Exploring', 'An agent tries what the script does not.')
     answer = commands(feature, stack, watched, checks, out, () => browser.close())
     startedWith({ text: handOff(feature, watched, checks, out), exitCode: checks.every((check) => check.ok) ? 0 : 1 })
   })
@@ -203,7 +214,7 @@ export async function runSession(feature: Feature, stack: Stack, startedWith: (r
 function commands(
   feature: Feature, stack: Stack, watched: WatchedPage, checks: CheckResult[], out: string, close: () => Promise<void>,
 ) {
-  const { page, recorder, newTabs } = watched
+  const { recorder, recording, newTabs } = watched
   let actions = 0
   // A problem can arrive between two actions; the next one to print reports it.
   let reported = recorder.problems.length
@@ -212,7 +223,7 @@ function commands(
     newTabs.length = 0
     let state: PageState
     try {
-      state = await watched.act(`action ${actions + 1} (${action.label})`, () => action.run(watched), QUIET_MS)
+      state = await watched.act(`action ${actions + 1} (${action.label})`, action.run, QUIET_MS)
     } catch (err) {
       if (err instanceof Refusal) throw err
       actions++
@@ -221,6 +232,7 @@ function commands(
     actions++
     const newProblems = recorder.problems.slice(reported)
     reported += newProblems.length
+    for (const problem of newProblems) await recording.note(false, withoutStack(problem))
     const over = actions > ACTION_BUDGET ? ' (over budget: finish, unless you are pinning down a finding)' : ''
     return {
       text: [
@@ -238,23 +250,36 @@ function commands(
     const answers = parseAnswers(json, evidence)
     const verdict = judge(evidence, answers)
     const file = join(out, 'report.md')
-    writeFileSync(file, report(evidence, answers))
+    writeFileSync(file, report(evidence, answers, commitNow()))
+    for (const { title } of answers.findings) await recording.card('Finding', title)
+    await recording.end(`${feature.id}: ${verdict}`, summary(evidence, answers))
     await close()
-    return { text: `VERDICT: ${verdict}\nREPORT: ${file}`, exitCode: verdict === 'works' ? 0 : 1, over: true }
+    return { text: [`VERDICT: ${verdict}`, `REPORT: ${file}`, ...video()].join('\n'), exitCode: verdict === 'works' ? 0 : 1, over: true }
+  }
+
+  // The verdict stands without its video, so a failure here only says why.
+  function video(): string[] {
+    try {
+      const { mp4, gif, timeline } = packageVideo(recording, out)
+      writeFileSync(join(out, 'timeline.md'), timeline)
+      return [`VIDEO: ${mp4}`, `PREVIEW: ${gif}`]
+    } catch (err) {
+      return [`NO VIDEO: ${firstLine(err)}. The recording as it was: ${recording.file}`]
+    }
   }
 
   return async function answer(argv: string[]): Promise<Reply & { over?: boolean }> {
     const [command, arg] = argv
     try {
-      const action = parseAction(argv, stack.site)
+      const action = parseAction(argv, watched, stack.site)
       if (action) return await act(action)
       switch (command) {
         case 'snapshot':
-          return { text: await page.ariaSnapshot({ mode: 'ai' }), exitCode: 0 }
+          return { text: await watched.snapshot(), exitCode: 0 }
         case 'shot': {
           if (!/^[\w-]+$/.test(arg ?? '')) throw new Refusal('usage: shot <name>, of letters, digits, - and _')
           const file = join(out, `${arg}.png`)
-          await page.screenshot({ path: file })
+          await watched.shot(file)
           return { text: file, exitCode: 0 }
         }
         case 'problems': {

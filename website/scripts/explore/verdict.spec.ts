@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Feature } from '../features/feature.ts'
-import { judge, parseAnswers, report, type Evidence } from './verdict.ts'
+import { judge, parseAnswers, report, summary, type Evidence } from './verdict.ts'
 
 const feature: Feature = {
   id: 'travel-zone',
@@ -79,9 +79,18 @@ describe('parseAnswers', () => {
 describe('report', () => {
   it('lists every rule, answered or not, and keeps a pipe from breaking the table', () => {
     const answers = parseAnswers(JSON.stringify({ varied: 'keyboard', rules: { url: { result: 'pass', did: 'read a|b' } } }), clean)
-    const text = report(clean, answers)
+    const text = report(clean, answers, '`abc1234`')
     expect(text).toContain('### travel-zone: incomplete')
+    expect(text).toContain('varying keyboard. Recorded at `abc1234`.')
     expect(text).toContain('| One example is pressed. | not run |  |')
     expect(text).toContain('| The URL is honest. | pass | read a\\|b |')
+  })
+})
+
+describe('summary', () => {
+  it('counts what held, and leaves out a problem caused on purpose', () => {
+    const evidence = { ...clean, actions: 1, problems: ['answered 503', 'uncaught exception'] }
+    const answers = parseAnswers(JSON.stringify({ ...complete, rules: { url: held }, expected: ['503'] }), evidence)
+    expect(summary(evidence, answers)).toBe('1 of 1 checks passed · 1 of 2 rules held in 1 action · 0 findings · 1 problem recorded')
   })
 })

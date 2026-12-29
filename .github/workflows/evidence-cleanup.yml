@@ -1,0 +1,27 @@
+name: Evidence cleanup
+
+# `node scripts/explore.ts publish` (the verify-website skill) keeps a pull
+# request's recordings on a branch of their own, claude/pr-assets/<number>.
+# Nothing needs them once the pull request closes.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete:
+    # A fork's pull request gets a read-only token, and has no such branch.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the recordings' branch, if there is one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: heads/claude/pr-assets/${{ github.event.pull_request.number }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/$REF" --silent; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/$REF"
+          fi

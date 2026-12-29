@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { join } from 'node:path'
 import type { CheckOutcome, Feature, Steps } from '../features/feature.ts'
-import { DESKTOP, explain, firstLine, PHONE, submitSignIn } from '../verifyBrowser.ts'
+import { explain, firstLine, submitSignIn } from '../verifyBrowser.ts'
 import type { CheckResult } from './verdict.ts'
 import type { Stack, WatchedPage } from './watchedPage.ts'
 
@@ -26,38 +26,38 @@ async function poll(predicate: () => Promise<CheckOutcome>): Promise<{ ok: boole
 }
 
 export async function runScript(feature: Feature, watched: WatchedPage, stack: Stack, out: string): Promise<CheckResult[]> {
-  const { page, act, look, touch, click } = watched
+  const { page, recording, act, look, touch, click } = watched
   const checks: CheckResult[] = []
   const step = async (label: string, action: () => Promise<unknown>) => void (await act(`script: ${label}`, action, QUIET_MS))
   const steps: Steps = {
     page,
     goto: (path) => step(`goto ${path}`, () => page.goto(stack.site + path)),
     async click(target) {
-      await touch(target)
-      await step('click', () => click(target))
+      const name = await touch(target)
+      await step(`click ${name}`, () => click(target, name))
     },
     async fill(target, text) {
-      await touch(target)
-      await step(`fill "${text}"`, () => target.fill(text))
+      const name = await touch(target)
+      await step(`fill ${name} with "${text}"`, () => target.describe(name).fill(text))
     },
     async select(target, label) {
-      await touch(target)
-      await step(`select "${label}"`, () => target.selectOption({ label }))
+      const name = await touch(target)
+      await step(`select "${label}" in ${name}`, () => target.describe(name).selectOption({ label }))
     },
     press: (key) => step(`press ${key}`, () => page.keyboard.press(key)),
-    viewport: (name) => step(name, () => page.setViewportSize(name === 'phone' ? PHONE : DESKTOP)),
-    async shot(name) {
-      await page.screenshot({ path: join(out, `${name}.png`) })
-    },
+    viewport: (name) => step(name, () => watched.viewport(name)),
+    shot: (name) => watched.shot(join(out, `${name}.png`)),
     async check(id, description, predicate) {
       const { ok, detail } = await poll(predicate)
       checks.push({ id, description, ok, detail })
+      await recording.note(ok, description)
       if (!ok) throw new Error(`check ${id} failed`)
       // A check waits for what a step brought up, which may be new controls.
       await look()
     },
-    signIn: () => step('sign in', () => submitSignIn(page, stack.site, stack)),
+    signIn: () => step('sign in', () => recording.unnamed(() => submitSignIn(page, stack.site, stack))),
   }
+  await recording.actor('script', feature.id, 'The script checks everything with a known answer.')
   try {
     await feature.script(steps)
   } catch (err) {

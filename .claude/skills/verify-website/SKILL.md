@@ -1,6 +1,6 @@
 ---
 name: verify-website
-description: Verify a website change in a real browser against the real API, with screenshots, then explore (fuzz) the behavior no script covers. Use after changing anything under website/ a visitor can see or trigger (a view, a component, routing, styling, an API call) and before calling the change done, or when asked to explore, fuzz or bug-hunt a page.
+description: Verify a website change in a real browser against the real API, with screenshots, then explore (fuzz) the behavior no script covers and show the video of it on the pull request. Use after changing anything under website/ a visitor can see or trigger (a view, a component, routing, styling, an API call) and before calling the change done, or when asked to explore, fuzz or bug-hunt a page, or for a video of a change working.
 ---
 
 # Verify the website
@@ -62,7 +62,7 @@ starts, behind the proxy that checks every answer against `openapi.yaml`), serve
      warnings that only you can judge.
 
    When something breaks, go over the 12 to find the shortest steps that show it,
-   then finish. Use no other browser: only this one is watched.
+   then finish. Use no other browser: only this one is watched and filmed.
 
 5. **Finish.** Answer every rule in a JSON file (`node scripts/explore.ts` prints
    its shape), then:
@@ -75,12 +75,29 @@ starts, behind the proxy that checks every answer against `openapi.yaml`), serve
    `not run` is an honest answer; `pass` for a rule you did not try is not. For
    one you tried in part, say in `did` what you left out. Done
    when you have a verdict for each feature and `verify-down` reports no spec
-   violations. Paste each `report.md` into the pull request under "How it was
-   checked", and never commit it.
+   violations.
+
+   `finish` also cuts `video.mp4` and `preview.gif` from the recording: the script,
+   your actions and the findings, without the waiting. Take a few frames
+   (`ffmpeg -ss <seconds> -i video.mp4 -frames:v 1 frame.png`) and Read them: a
+   reviewer should be able to follow what happened, and see nothing private.
 
    A finding you can state as an exact value becomes a check in the feature's
    script, in the change that fixes it. One you will not fix now goes in the
    feature's `known`.
+
+6. **Show it on the pull request**, once the branch is pushed and has one:
+
+   ```bash
+   node scripts/explore.ts publish <feature>... --dry-run   # prints the comment
+   node scripts/explore.ts publish <feature>...
+   ```
+
+   Name every feature you explored: the comment replaces the last one. The videos
+   go to the branch `claude/pr-assets/<number>`, which a workflow deletes when the
+   pull request closes; never commit them to yours. The repository is public, so
+   publish only what was recorded against the local API. Done when you have opened
+   the comment and the preview plays.
 
 ## Adding a feature
 
@@ -105,6 +122,8 @@ exists, add its check there. Never weaken a check to make it pass.
 - `explore.ts` verdicts: `works`; `problem found` (a failed check or rule, a finding,
   or a recorded problem you did not list as `expected`); `incomplete` (nothing
   explored, a rule not run, or a page not visited). Only `works` exits 0.
+- `NO VIDEO:` after a verdict: install `ffmpeg` (`brew install ffmpeg` or
+  `apt-get install ffmpeg`) and explore again. The verdict itself stands.
 - Another checkout may hold the default ports. Set `VERIFY_DB_PORT`,
   `VERIFY_API_PORT`, `VERIFY_PORT` and `VERIFY_SITE_PORT` for `verify-up`.
 - There is no routing worker, so plotting a visitor's own travel zone answers 503.

@@ -103,7 +103,20 @@ export function judge(evidence: Evidence, answers: Answers): Verdict {
   return evidence.actions === 0 || results.includes('not run') || evidence.unvisited.length > 0 ? 'incomplete' : 'works'
 }
 
-export function report(evidence: Evidence, answers: Answers): string {
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+export function summary({ feature, checks, actions, ...evidence }: Evidence, answers: Answers): string {
+  const held = feature.rules.filter((rule) => answers.rules.get(rule.id)?.result === 'pass')
+  const { unexpected } = splitProblems({ feature, checks, actions, ...evidence }, answers)
+  return [
+    `${checks.filter((check) => check.ok).length} of ${checks.length} checks passed`,
+    `${held.length} of ${feature.rules.length} rules held in ${plural(actions, 'action')}`,
+    plural(answers.findings.length, 'finding'),
+    plural(unexpected.length, 'problem') + ' recorded',
+  ].join(' · ')
+}
+
+export function report(evidence: Evidence, answers: Answers, commit: string): string {
   const { feature, checks, unvisited, actions } = evidence
   const { expected, unexpected } = splitProblems(evidence, answers)
   const failed = checks.filter((check) => !check.ok)
@@ -113,7 +126,7 @@ export function report(evidence: Evidence, answers: Answers): string {
   return [
     `### ${feature.id}: ${judge(evidence, answers)}`,
     '',
-    `Script: ${checks.length - failed.length} of ${checks.length} checks passed. Explored with ${actions} actions, varying ${answers.varied.replace(/\.$/, '')}.`,
+    `Script: ${checks.length - failed.length} of ${checks.length} checks passed. Explored with ${actions} actions, varying ${answers.varied.replace(/\.$/, '')}. Recorded at ${commit}.`,
     '',
     '| Rule | Result | What was done |',
     '| --- | --- | --- |',
