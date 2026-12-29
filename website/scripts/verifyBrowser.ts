@@ -141,6 +141,9 @@ export function createRecorder(site: string, api: string) {
       await sleep(50)
       if (pending.size > 0) quietSince = Date.now()
     }
+    // Whatever outlasted this wait is not waited for again: Chromium never says
+    // how the map's worker script ended once its page is gone.
+    if (Date.now() >= deadline) pending.clear()
   }
 
   // How far the page scrolls sideways. At phone width that is a problem, raised
