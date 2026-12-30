@@ -1,6 +1,6 @@
-// workos-import makes a WorkOS user for every account that has none, with the
-// password it has now, so its owner can go on using it. It reads DATABASE_URL
-// and the WORKOS_* variables the API does.
+// workos-import makes a WorkOS user for every account with a password and no
+// WorkOS user, so its owner can go on using that password. It reads
+// DATABASE_URL and the WORKOS_* variables the API does.
 //
 // It only says what it would do until given -apply. An account is linked as
 // soon as its WorkOS user exists, and one whose link was lost is found again
@@ -87,6 +87,11 @@ func run(ctx context.Context, out io.Writer, repo *postgres.Repo, idp *workos.Cl
 }
 
 func importUser(ctx context.Context, repo *postgres.Repo, idp *workos.Client, u account.Unlinked, apply bool) (outcome, string) {
+	// Linking it would only stop it being invited again, which is the one way
+	// its owner has in.
+	if u.PasswordHash == "" {
+		return skip, "never signed in; invite them again"
+	}
 	workosID, match, err := idp.FindUser(ctx, u.ID, u.Email)
 	if err != nil {
 		return fail, err.Error()
@@ -102,9 +107,6 @@ func importUser(ctx context.Context, repo *postgres.Repo, idp *workos.Client, u 
 		why = "WorkOS has a verified user with this address"
 	case workos.MatchNone:
 		did, why = create, "with the current password"
-		if u.PasswordHash == "" {
-			why = "with no password"
-		}
 		if apply {
 			workosID, err = idp.CreateUser(ctx, workos.NewUser{
 				ExternalID: u.ID, Email: u.Email, Name: u.Name, PasswordHash: u.PasswordHash,

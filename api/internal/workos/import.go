@@ -56,7 +56,7 @@ type NewUser struct {
 	ExternalID string
 	Email      string
 	Name       string
-	// A bcrypt hash, or empty for someone who has yet to choose a password.
+	// bcrypt's.
 	PasswordHash string
 }
 
@@ -70,14 +70,12 @@ func (c *Client) CreateUser(ctx context.Context, u NewUser) (userID string, err 
 		// This API never checked that an address was the person's own, so
 		// WorkOS has to: it emails them a code at their first sign-in.
 		EmailVerified: sdk.Bool(false),
+		Password: sdk.UserManagementPasswordHashed{
+			Hash: u.PasswordHash, HashType: sdk.CreateUserPasswordHashTypeBcrypt,
+		},
 	}
 	if u.Name != "" {
 		params.Name = sdk.String(u.Name)
-	}
-	if u.PasswordHash != "" {
-		params.Password = sdk.UserManagementPasswordHashed{
-			Hash: u.PasswordHash, HashType: sdk.CreateUserPasswordHashTypeBcrypt,
-		}
 	}
 	created, err := c.users.Create(ctx, params)
 	if err != nil {

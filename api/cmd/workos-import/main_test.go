@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
+	"github.com/andrewcgraves/sparks-effect-api/internal/handler"
 	"github.com/andrewcgraves/sparks-effect-api/internal/persistence/postgres"
 	"github.com/andrewcgraves/sparks-effect-api/internal/testdb"
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
@@ -84,10 +85,9 @@ func (i *importer) linkOf(t *testing.T, id string) string {
 func TestImportReportsThenAppliesThenHasNothingLeft(t *testing.T) {
 	i := newImporter(t)
 	i.account(t, aliceID, "alice@example.com", aliceHash)
-	i.account(t, bobID, "bob@example.com", "")
 
 	out, err := i.run(context.Background(), t, false)
-	if err != nil || !strings.Contains(out, "Dry run") || !strings.Contains(out, "create 2, link 0, skip 0, fail 0") {
+	if err != nil || !strings.Contains(out, "Dry run") || !strings.Contains(out, "create 1, link 0, skip 0, fail 0") {
 		t.Errorf("dry run: %v\n%s", err, out)
 	}
 	if _, made := i.fake.UserByEmail("alice@example.com"); made || i.linkOf(t, aliceID) != "" {
@@ -95,7 +95,7 @@ func TestImportReportsThenAppliesThenHasNothingLeft(t *testing.T) {
 	}
 
 	out, err = i.run(context.Background(), t, true)
-	if err != nil || !strings.Contains(out, "create 2, link 0, skip 0, fail 0") {
+	if err != nil || !strings.Contains(out, "create 1, link 0, skip 0, fail 0") {
 		t.Errorf("apply: %v\n%s", err, out)
 	}
 	alice, _ := i.fake.UserByEmail("alice@example.com")
@@ -106,13 +106,38 @@ func TestImportReportsThenAppliesThenHasNothingLeft(t *testing.T) {
 	if alice != want {
 		t.Errorf("WorkOS has %+v, want %+v", alice, want)
 	}
-	if bob, made := i.fake.UserByEmail("bob@example.com"); !made || bob.PasswordHash != "" || bob.ID != i.linkOf(t, bobID) {
-		t.Errorf("WorkOS has %+v for the account with no password", bob)
-	}
 
 	out, err = i.run(context.Background(), t, true)
 	if err != nil || !strings.Contains(out, "0 accounts without a WorkOS user") {
 		t.Errorf("second apply: %v\n%s", err, out)
+	}
+}
+
+func TestImportLeavesAnAccountWithNoPasswordToBeInvitedAgain(t *testing.T) {
+	i := newImporter(t)
+	i.account(t, bobID, "bob@example.com", "")
+
+	out, err := i.run(context.Background(), t, true)
+	if err != nil || !strings.Contains(out, "create 0, link 0, skip 1, fail 0") {
+		t.Errorf("apply: %v\n%s", err, out)
+	}
+
+	rec := httptest.NewRecorder()
+	handler.CreateInvite(i.repo, i.idp).ServeHTTP(rec,
+		httptest.NewRequest(http.MethodPost, "/api/admin/invites", strings.NewReader(`{"email":"bob@example.com"}`)))
+	if rec.Code != http.StatusCreated {
+		t.Errorf("inviting them after the import: status %d, want 201; body %s", rec.Code, rec.Body)
+	}
+}
+
+func TestImportIncludesADisabledAccount(t *testing.T) {
+	i := newImporter(t)
+	i.account(t, aliceID, "alice@example.com", aliceHash)
+	if err := i.repo.SetUserDisabled(context.Background(), aliceID, true); err != nil {
+		t.Fatalf("SetUserDisabled: %v", err)
+	}
+	if out, err := i.run(context.Background(), t, true); err != nil || i.linkOf(t, aliceID) == "" {
+		t.Errorf("the disabled account was not imported: %v\n%s", err, out)
 	}
 }
 

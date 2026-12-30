@@ -638,9 +638,9 @@ allow another port.
 
 ### Moving existing accounts to WorkOS
 
-`cmd/workos-import` makes a WorkOS user for each account that has none, with the
-password hash it has now, so people keep their password. WorkOS emails them a
-code the first time, because we never checked their address. It is not in the
+`cmd/workos-import` makes a WorkOS user for each account that has a password and
+no WorkOS user, with the hash it has now, so people keep their password. WorkOS
+emails them a code the first time, because we never checked their address. It is not in the
 Docker image; run it from a checkout, with `DATABASE_URL`, `WORKOS_API_KEY` and
 `WORKOS_CLIENT_ID` set:
 
@@ -649,10 +649,14 @@ go run ./cmd/workos-import          # says what it would do
 go run ./cmd/workos-import -apply
 ```
 
-It is safe to stop and to run again. It skips, and names, an account whose
-address WorkOS already holds but has not verified. That one is linked when its
-owner first signs in with the address verified, without the password it has here.
-It exits non-zero if any account failed.
+It is safe to stop and to run again. It exits non-zero if any account failed. It
+skips, and names:
+
+- An account with no password, whose owner never opened their old invite. There is
+  nothing to move; invite them again after the website release.
+- An account whose address WorkOS already holds but has not verified. It is linked
+  when its owner first signs in with the address verified, without the password it
+  has here.
 
 The order to roll out in:
 
@@ -826,10 +830,11 @@ BOOTSTRAP_ADMIN_EMAIL=you@example.com
 ```
 
 That person claims it by signing in. With sign-up off they need a WorkOS user
-first: create one, or send an invitation, in the WorkOS dashboard.
+first: create one, or send an invitation, in the WorkOS dashboard. The import
+does not make one, because the account has no password.
 
 `BOOTSTRAP_ADMIN_PASSWORD` also gives the account a password, for
-`POST /api/auth/login` and for the import to carry over. It must be at least 12
+`POST /api/auth/login`, and then the import does carry it over. It must be at least 12
 characters, at most 72 bytes, not the same as the email, and not a common
 password; a weak value fails the boot that would create the account.
 
