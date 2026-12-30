@@ -2,16 +2,16 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
   ApiError,
-  changePassword as changePasswordRequest,
+  completeSignIn as completeSignInRequest,
   fetchCurrentUser,
-  login as loginRequest,
   logout as logoutRequest,
   revokeAllSessions,
-  SessionExpiredError,
+  startSignIn,
   updateMe,
-  WrongCurrentPasswordError,
   type CurrentUser,
 } from '../api/authoring'
+import { leaveSiteFor } from '../auth/leaveSite'
+import { codeChallenge, newSignInAttempt, SIGN_IN_CALLBACK_PATH, storeSignInAttempt } from '../auth/signInAttempt'
 import { readJson, removeKey, writeJson } from './storage'
 
 export const AUTH_STORAGE_KEY = 'sparks-effect.auth'
@@ -91,12 +91,31 @@ export const useAuthStore = defineStore('auth', () => {
     sessionExpired.value = true
   }
 
+  // Leaves the site on success. The attempt is stored last, just before the
+  // one page load it has to outlive, so a failure here leaves nothing behind.
+  async function beginSignIn(returnTo: string): Promise<void> {
+    const attempt = newSignInAttempt(returnTo)
+    const url = await startSignIn({
+      redirect_uri: `${window.location.origin}${SIGN_IN_CALLBACK_PATH}`,
+      state: attempt.state,
+      code_challenge: await codeChallenge(attempt),
+    })
+    storeSignInAttempt(attempt)
+    leaveSiteFor(url)
+  }
+
   // There is no signup UI — accounts are provisioned by an admin. Leaves the
-  // store untouched on failure so the caller's error (e.g. invalid credentials)
-  // is the only visible effect.
-  async function login(email: string, password: string): Promise<void> {
-    const session = await loginRequest(email, password)
+  // store untouched on failure so the caller's error (e.g. no account for that
+  // address) is the only visible effect.
+  async function completeSignIn(code: string, codeVerifier: string): Promise<void> {
+    const session = await completeSignInRequest({ code, code_verifier: codeVerifier })
     signIn(session.token, session.user)
+  }
+
+  // Our session is only half of being signed in: while WorkOS's own lives, the
+  // next sign-in on this browser passes through without asking who it is.
+  function endWorkOSSession(logoutUrl: string | null): void {
+    if (logoutUrl) leaveSiteFor(logoutUrl)
   }
 
   // Signs out locally first, then revokes; an already-expired token can't be
@@ -106,7 +125,7 @@ export const useAuthStore = defineStore('auth', () => {
     signOut()
     if (!endingToken) return
     try {
-      await logoutRequest(endingToken)
+      endWorkOSSession(await logoutRequest(endingToken))
     } catch {
       // Token already invalid/expired server-side; nothing left to revoke.
     }
@@ -115,28 +134,13 @@ export const useAuthStore = defineStore('auth', () => {
   // Other devices are only signed out once the API confirms it, so a failed
   // revoke leaves this one signed in too rather than pretending it worked.
   async function logoutEverywhere(): Promise<void> {
-    await revokeAllSessions()
+    const logoutUrl = await revokeAllSessions()
     signOut()
+    endWorkOSSession(logoutUrl)
   }
 
   async function updateName(name: string): Promise<void> {
     user.value = await updateMe(name)
-  }
-
-  async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    const sessionToken = token.value
-    if (!sessionToken) throw new SessionExpiredError('no session to change the password of')
-    try {
-      await changePasswordRequest(currentPassword, newPassword, sessionToken)
-    } catch (err: unknown) {
-      if (!(err instanceof ApiError) || err.status !== 401) throw err
-      // The API gives a wrong current password and a dead session the same
-      // 401. Asking who we are on the ambient session tells them apart: if the
-      // session is gone, that request expires it through the usual path and
-      // its error propagates from here instead.
-      await fetchCurrentUser()
-      throw new WrongCurrentPasswordError()
-    }
   }
 
   // A 401 means the session was revoked or expired, so the stored token is
@@ -178,11 +182,11 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     signOut,
     expireSession,
-    login,
+    beginSignIn,
+    completeSignIn,
     logout,
     logoutEverywhere,
     updateName,
-    changePassword,
     restoreSession,
   }
 })

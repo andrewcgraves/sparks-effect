@@ -2,9 +2,7 @@
 import { reactive, ref } from 'vue'
 import {
   INVITE_LIFETIME_MS,
-  RESET_LIFETIME_MS,
   createInvite,
-  createResetLink,
   listUsers,
   updateUser,
   type AdminUser,
@@ -22,8 +20,7 @@ import CopyLinkField from './CopyLinkField.vue'
 import Tag from './Tag.vue'
 import { CARD_CLASS, TILE_CLASS } from './tileStyles'
 
-interface IssuedLink {
-  kind: 'Invite' | 'Reset'
+interface IssuedInvite {
   email: string
   url: string
   expiresAt: number
@@ -37,7 +34,7 @@ const users = ref<AdminUser[]>([])
 const loading = ref(true)
 const loadFailed = ref(false)
 const busyId = ref<string | null>(null)
-const issued = ref<IssuedLink | null>(null)
+const issued = ref<IssuedInvite | null>(null)
 
 const inviting = ref(false)
 const inviteBusy = ref(false)
@@ -96,7 +93,7 @@ async function toggleDisabled(user: AdminUser): Promise<void> {
       }
     : {
         title: `Re-enable ${user.email}?`,
-        body: 'They can sign in again with their existing password.',
+        body: 'They can sign in again, the same way they did before.',
         confirmLabel: 'Enable',
         destructive: false,
       })
@@ -106,18 +103,6 @@ async function toggleDisabled(user: AdminUser): Promise<void> {
     { disabled: disabling },
     disabling ? `${user.email} is disabled` : `${user.email} is enabled`,
   )
-}
-
-async function issueReset(user: AdminUser): Promise<void> {
-  busyId.value = user.id
-  try {
-    const { url } = await createResetLink(user.id)
-    issued.value = { kind: 'Reset', email: user.email, url, expiresAt: Date.now() + RESET_LIFETIME_MS }
-  } catch (err: unknown) {
-    if (!isSessionExpiry(err)) toast(adminFault(err, 'reset'), { kind: 'error' })
-  } finally {
-    busyId.value = null
-  }
 }
 
 function openInvite(): void {
@@ -133,7 +118,6 @@ async function sendInvite(): Promise<void> {
     const created = await createInvite({ email: invite.email.trim(), name: invite.name.trim(), is_admin: invite.isAdmin })
     inviting.value = false
     issued.value = {
-      kind: 'Invite',
       email: created.user.email ?? invite.email.trim(),
       url: created.url,
       expiresAt: Date.now() + INVITE_LIFETIME_MS,
@@ -218,7 +202,7 @@ async function sendInvite(): Promise<void> {
           :disabled="inviteBusy"
           data-testid="invite-submit"
         >
-          Create invite link
+          Send invite
         </button>
         <button
           type="button"
@@ -237,14 +221,14 @@ async function sendInvite(): Promise<void> {
       data-testid="issued-link"
     >
       <p class="t-small text-ink">
-        {{ issued.kind }} link for <strong>{{ issued.email }}</strong>. Send it to them however you like; it works once.
+        Invite emailed to <strong>{{ issued.email }}</strong>. This is the same link, should the email not arrive; it works once.
       </p>
       <CopyLinkField
         :url="issued.url"
-        :label="`${issued.kind} link for ${issued.email}`"
+        :label="`Invite link for ${issued.email}`"
       />
       <p class="t-small text-ink-muted">
-        Expires around {{ dateTimeFormat.format(issued.expiresAt) }}
+        Expires around {{ dateTimeFormat.format(issued.expiresAt) }}. If it runs out, invite the same address again.
       </p>
     </div>
 
@@ -362,15 +346,6 @@ async function sendInvite(): Promise<void> {
                   @click="toggleDisabled(user)"
                 >
                   {{ user.disabled_at ? 'Enable' : 'Disable' }}
-                </button>
-                <button
-                  type="button"
-                  :class="SECONDARY_BUTTON_CLASS"
-                  :disabled="busyId === user.id"
-                  data-testid="reset-link"
-                  @click="issueReset(user)"
-                >
-                  Reset link
                 </button>
               </div>
             </td>

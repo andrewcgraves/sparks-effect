@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { accountFault } from '../api/accountFault'
-import { isSessionExpiry, NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../api/authoring'
+import { isSessionExpiry, NAME_MAX_LENGTH } from '../api/authoring'
 import { useConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 import { DESTRUCTIVE_BUTTON_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '../components/buttonStyles'
@@ -48,35 +48,15 @@ async function saveName(): Promise<void> {
   }
 }
 
-const currentPassword = ref('')
-const newPassword = ref('')
-const changingPassword = ref(false)
-const passwordError = ref('')
-const passwordChanged = ref(false)
-
-async function changePassword(): Promise<void> {
-  if (!currentPassword.value || !newPassword.value || changingPassword.value) return
-  changingPassword.value = true
-  passwordError.value = ''
-  passwordChanged.value = false
-  try {
-    await auth.changePassword(currentPassword.value, newPassword.value)
-    currentPassword.value = ''
-    newPassword.value = ''
-    passwordChanged.value = true
-  } catch (err: unknown) {
-    if (!isSessionExpiry(err)) passwordError.value = accountFault(err)
-  } finally {
-    changingPassword.value = false
-  }
-}
-
 const sessionsError = ref('')
 const signingOutEverywhere = ref(false)
 
 async function signOut(): Promise<void> {
-  await auth.logout()
+  // At once, as useAccountNav does and for its reason. Waiting would also race
+  // the page load that ends the WorkOS session.
+  const revoking = auth.logout()
   await router.push('/login')
+  await revoking
 }
 
 async function signOutEverywhere(): Promise<void> {
@@ -169,74 +149,15 @@ async function signOutEverywhere(): Promise<void> {
         >
           Password
         </h2>
-        <form
-          :class="[SECTION_CLASS, 'mt-3']"
-          data-testid="password-form"
-          @submit.prevent="changePassword"
-        >
-          <!-- Lets a password manager tell which account the new password is for. -->
-          <input
-            type="text"
-            autocomplete="username"
-            :value="auth.user?.email ?? ''"
-            class="hidden"
-            readonly
-            tabindex="-1"
-            aria-hidden="true"
-          >
-          <label :class="FIELD_LABEL_CLASS">
-            Current password
-            <input
-              v-model="currentPassword"
-              :class="FIELD_INPUT_CLASS"
-              data-testid="current-password"
-              type="password"
-              autocomplete="current-password"
-            >
-          </label>
-          <label :class="FIELD_LABEL_CLASS">
-            New password
-            <input
-              v-model="newPassword"
-              :class="FIELD_INPUT_CLASS"
-              data-testid="new-password"
-              type="password"
-              autocomplete="new-password"
-              aria-describedby="account-password-policy"
-            >
-          </label>
+        <div :class="[SECTION_CLASS, 'mt-3']">
           <p
-            id="account-password-policy"
             class="t-small text-ink-muted"
-            data-testid="password-policy"
+            data-testid="password-note"
           >
-            Use at least {{ PASSWORD_MIN_LENGTH }} characters. Changing it signs you out on your other devices.
+            Your password and the other ways you sign in are kept by the sign-in page, not here. To
+            change your password, sign out, choose Sign in, and follow "Forgot password?".
           </p>
-          <button
-            type="submit"
-            :class="[PRIMARY_BUTTON_CLASS, 'self-start']"
-            data-testid="change-password"
-            :disabled="!currentPassword || !newPassword || changingPassword"
-          >
-            {{ changingPassword ? 'Changing…' : 'Change password' }}
-          </button>
-          <p
-            v-if="passwordError"
-            class="t-small text-error"
-            role="alert"
-            data-testid="password-error"
-          >
-            {{ passwordError }}
-          </p>
-          <p
-            v-if="passwordChanged"
-            class="t-small text-ink"
-            role="status"
-            data-testid="password-changed"
-          >
-            Password changed. Your other devices were signed out; this one stays signed in.
-          </p>
-        </form>
+        </div>
       </section>
 
       <section aria-labelledby="account-sessions-heading">

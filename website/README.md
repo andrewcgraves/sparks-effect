@@ -68,6 +68,27 @@ Pages sit in a 56rem column. A route with `meta: { wide: true }` gets 80rem, for
 a map, a form or a table. To change the look itself, change the shared theme and raise its version
 in `package.json`.
 
+## Signing in
+
+People sign in on WorkOS's hosted pages, not here. `/login` has one button. It
+makes a state and a PKCE code verifier (`src/auth/signInAttempt.ts`), asks the
+API where to go, keeps the attempt in session storage and leaves the site.
+WorkOS sends the browser back to `/auth/callback`, which hands the code and the
+verifier to the API and gets the session token this site has always used.
+
+`/auth/callback` spends a code only when this browser asked for it. WorkOS also
+sends people there on its own account, after an accepted invite or a password
+reset, with a code and no state. Those codes are dropped and a new sign-in
+begins, which passes straight through because they are already signed in at
+WorkOS. So a visit with no attempt stored is normal, not an error.
+
+Signing out ends the session here, then sends the browser to WorkOS to end its
+session too, and WorkOS sends it back to the front page. Without that second
+step the next sign-in would not ask who it is.
+
+The WorkOS dashboard settings, and how to sign in on your own machine, are in
+[the API's README](../api/README.md#signing-in).
+
 ## Analytics
 
 Page views come from `<Analytics />` (`@vercel/analytics/vue`, mounted in
@@ -77,10 +98,12 @@ whichever sink is configured — the console in dev, `vercelSink` in production
 builds (see `src/main.ts`). `vercelSink` deliberately drops `page_view` so
 navigations are not counted twice.
 
-A set-password link (`/welcome/:token`, or `/set-password?token=` as the API
-issues it) carries a one-time token that signs its holder in. Both page-view
-paths strip it through `src/analytics/redact.ts`: the router records `/welcome`,
-and `<Analytics />` is given a `beforeSend` that rewrites the URL the same way.
+The page WorkOS sends people back to (`/auth/callback`, see
+[Signing in](#signing-in)) has a sign-in code and state in its query, and the old
+set-password links (`/welcome/:token`, `/set-password?token=`) have a one-time
+token. Both page-view paths strip them through `src/analytics/redact.ts`: the
+router records the path alone, and `<Analytics />` is given a `beforeSend` that
+rewrites the URL the same way.
 
 Collection needs Web Analytics enabled for the project in the Vercel dashboard
 (Analytics → Enable), which is what serves `/_vercel/insights/*`.
@@ -128,9 +151,11 @@ and `www.sparks-effect.app`, `staging` anywhere else.
 
 Nothing leaves without passing `scrubItem` (`src/errorReporting/scrub.ts`), the
 `beforeSend` hook. It walks every string in the item and removes bearer tokens,
-the session token held in `sparks-effect.auth`, `token=` query values,
-`/welcome/<token>` links and the `/api/auth/tokens/<token>` path. It also blanks any field whose name contains
-`password`, `token`, `authorization`, `cookie` or `secret`. Console capture and
+the session token held in `sparks-effect.auth`, `token=`, `code=`, `state=` and
+`code_verifier=` query values, a `code_verifier` in a quoted request body,
+`/welcome/<token>` links and the `/api/auth/tokens/<token>` path. It also blanks
+any field whose name contains `password`, `token`, `authorization`, `cookie`,
+`secret` or `verifier`. Console capture and
 performance timings are off.
 
 ### Source maps
@@ -410,7 +435,7 @@ their cards are fixed copy (`STATIC_PAGES`). The tag building lives in
 ## Search engines
 
 - `/robots.txt` lets crawlers in, keeps them out of `/authoring`, `/login`,
-  `/account`, `/admin`, `/welcome`, `/set-password` and `/api/` (the functions
+  `/auth/`, `/account`, `/admin`, `/welcome`, `/set-password` and `/api/` (the functions
   behind these two paths), and names the sitemap.
   Its `Sitemap:` line must be absolute, and a build cannot know its host, so it
   is served by a function (`api/robots.ts`) rather than a file in `public/`.

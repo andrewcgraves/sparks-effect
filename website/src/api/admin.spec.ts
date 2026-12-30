@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './authoring/client'
-import { createInvite, createResetLink, listUsers, updateUser, type AdminUser } from './admin'
+import { createInvite, listUsers, updateUser, type AdminUser } from './admin'
 
 const ada: AdminUser = {
   id: 'u1',
@@ -63,7 +63,7 @@ describe('admin API', () => {
   })
 
   it('invites by email, name and admin flag, answering the new account and its link', async () => {
-    const answer = { user: { id: 'u2', email: 'bo@example.com', name: 'Bo', is_admin: false }, url: 'https://x/set-password?token=t' }
+    const answer = { user: { id: 'u2', email: 'bo@example.com', name: 'Bo', is_admin: false }, url: 'https://workos.example/invite?token=t' }
     respond(201, answer)
 
     const result = await createInvite({ email: 'bo@example.com', name: 'Bo', is_admin: false })
@@ -75,22 +75,11 @@ describe('admin API', () => {
     expect(result).toEqual(answer)
   })
 
-  it('issues a reset link for one account', async () => {
-    respond(201, { url: 'https://x/set-password?token=r' })
-
-    const result = await createResetLink('u2')
-
-    const { url, init } = sent()
-    expect(new URL(url).pathname).toBe('/api/admin/users/u2/reset-link')
-    expect(init.method).toBe('POST')
-    expect(result).toEqual({ url: 'https://x/set-password?token=r' })
-  })
-
   it('escapes the id into the path', async () => {
-    respond(201, { url: 'u' })
+    respond(200, ada)
 
-    await createResetLink('a/b')
+    await updateUser('a/b', { disabled: true })
 
-    expect(new URL(sent().url).pathname).toBe('/api/admin/users/a%2Fb/reset-link')
+    expect(new URL(sent().url).pathname).toBe('/api/admin/users/a%2Fb')
   })
 })

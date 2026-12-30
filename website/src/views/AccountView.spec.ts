@@ -125,67 +125,15 @@ describe('AccountView', () => {
     })
   })
 
-  describe('password', () => {
-    async function submitPassword(wrapper: Awaited<ReturnType<typeof mountAccount>>['wrapper'], next = 'a-long-new-password') {
-      await wrapper.get('[data-testid="current-password"]').setValue('old-password')
-      await wrapper.get('[data-testid="new-password"]').setValue(next)
-      await wrapper.get('[data-testid="password-form"]').trigger('submit')
-      await flushPromises()
-    }
-
-    it('states the policy beside the field, and leaves enforcing it to the API so its message shows', async () => {
-      const { wrapper } = await mountAccount()
-      expect(wrapper.get('[data-testid="password-policy"]').text()).toContain('at least 12 characters')
-      expect(wrapper.get('[data-testid="new-password"]').attributes('minlength')).toBeUndefined()
-    })
-
-    it('changes the password, clears the fields and says other devices were signed out', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(respond(204))
-      const { wrapper, auth } = await mountAccount()
-
-      await submitPassword(wrapper)
-
-      expect(JSON.parse(sentTo(0).init.body as string)).toEqual({
-        current_password: 'old-password',
-        new_password: 'a-long-new-password',
-      })
-      expect(wrapper.get('[data-testid="password-changed"]').text()).toContain('other devices')
-      expect((wrapper.get('[data-testid="current-password"]').element as HTMLInputElement).value).toBe('')
-      expect((wrapper.get('[data-testid="new-password"]').element as HTMLInputElement).value).toBe('')
-      expect(auth.isAuthenticated).toBe(true)
-    })
-
-    it('says so when the current password is wrong, and stays signed in', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(respond(401, { error: 'current password is incorrect' }))
-        .mockResolvedValueOnce(respond(200, { id: 'u1', email: 'a@example.com' }))
-      const { wrapper, router, auth } = await mountAccount()
-
-      await submitPassword(wrapper)
-
-      expect(wrapper.get('[data-testid="password-error"]').text()).toBe('Your current password is incorrect.')
-      expect(auth.isAuthenticated).toBe(true)
-      expect(router.currentRoute.value.path).toBe('/account')
-    })
-
-    it('says what is wrong with a weak new password', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(
-        respond(422, { code: 'validation', detail: { faults: [{ field: 'new_password', rule: 'min_length' }] } }),
-      )
-      const { wrapper } = await mountAccount()
-
-      await submitPassword(wrapper, 'short')
-
-      expect(wrapper.get('[data-testid="password-error"]').text()).toBe(
-        'Your new password must be at least 12 characters.',
-      )
-      expect(wrapper.find('[data-testid="password-changed"]').exists()).toBe(false)
-    })
+  it('says where the password is changed, and asks for none itself', async () => {
+    const { wrapper } = await mountAccount()
+    expect(wrapper.get('[data-testid="password-note"]').text()).toContain('Forgot password?')
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
   })
 
   describe('sessions', () => {
     it('signs out of this device and goes to sign in', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(respond(204))
+      vi.mocked(fetch).mockResolvedValueOnce(respond(200, { logout_url: null }))
       const { wrapper, router, auth } = await mountAccount()
 
       await wrapper.get('[data-testid="sign-out"]').trigger('click')
@@ -212,7 +160,7 @@ describe('AccountView', () => {
     })
 
     it('revokes every session once confirmed, then goes to sign in', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(respond(204))
+      vi.mocked(fetch).mockResolvedValueOnce(respond(200, { logout_url: null }))
       const { wrapper, router, auth } = await mountAccount()
 
       await wrapper.get('[data-testid="sign-out-everywhere"]').trigger('click')

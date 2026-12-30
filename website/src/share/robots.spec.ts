@@ -20,6 +20,7 @@ describe('robotsTxt', () => {
         'Allow: /',
         'Disallow: /authoring',
         'Disallow: /login',
+        'Disallow: /auth/',
         'Disallow: /account',
         'Disallow: /admin',
         'Disallow: /welcome',
@@ -39,10 +40,10 @@ describe('robotsTxt', () => {
   it('disallows every page that needs a session, and every page that carries a sign-in token', () => {
     const privatePaths = router
       .getRoutes()
-      .filter((route) => route.meta.requiresAuth || ['login', 'welcome'].includes(String(route.name)))
+      .filter((route) => route.meta.requiresAuth || ['login', 'auth-callback'].includes(String(route.name)))
       .map((route) => route.path)
     expect(privatePaths.length).toBeGreaterThan(5)
-    for (const path of [...privatePaths, '/set-password']) {
+    for (const path of [...privatePaths, '/welcome/one-time', '/set-password']) {
       expect(disallowed(path), path).toBe(true)
     }
   })

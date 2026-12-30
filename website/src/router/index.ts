@@ -3,6 +3,7 @@ import CoverPage from '../views/CoverPage.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import { trackPageView } from '../analytics/index'
 import { redactPath } from '../analytics/redact'
+import { SIGN_IN_CALLBACK_PATH } from '../auth/signInAttempt'
 import { formatPageTitle } from '../share/pageTitle'
 import { useAuthStore } from '../stores/auth'
 
@@ -54,24 +55,23 @@ export const router = createRouter({
       component: () => import('../views/LoginView.vue'),
       meta: { title: 'Sign in' },
     },
-    // An invite or reset link. Open to a signed-in user too: the page itself
-    // sends them away if the link is for someone else.
+    // Registered with WorkOS as the redirect and "Initiate login" URI, so the
+    // path changes there too (sparks-effect-api README, "Signing in").
+    {
+      path: SIGN_IN_CALLBACK_PATH,
+      name: 'auth-callback',
+      component: () => import('../views/AuthCallbackView.vue'),
+      meta: { title: 'Signing in' },
+    },
+    // Invite and reset links sent before sign-in moved to WorkOS. The token in
+    // one goes no further than here.
     {
       path: '/welcome/:token',
-      name: 'welcome',
-      component: () => import('../views/WelcomeView.vue'),
-      props: true,
-      meta: { title: 'Set your password' },
+      redirect: { path: '/login', query: {} },
     },
-    // The form of link sparks-effect-api issues (SPA-387).
     {
       path: '/set-password',
-      redirect: (to) => {
-        const token = to.query.token
-        return typeof token === 'string' && token
-          ? { name: 'welcome', params: { token }, query: {} }
-          : { path: '/login', query: {} }
-      },
+      redirect: { path: '/login', query: {} },
     },
     {
       path: '/authoring',

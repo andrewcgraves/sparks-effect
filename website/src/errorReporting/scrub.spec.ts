@@ -52,6 +52,29 @@ describe('scrubItem', () => {
     expect(serialised(scrubItem(issued, []))).not.toContain('one-time-xyz')
   })
 
+  it('drops the sign-in code and state from the page URL', () => {
+    const item = exceptionItem('boom')
+    item.meta.page.url = 'https://sparks-effect.app/auth/callback?code=code-abc&state=state-xyz'
+    const text = serialised(scrubItem(item, []))
+    expect(text).not.toContain('code-abc')
+    expect(text).not.toContain('state-xyz')
+    expect(text).toContain('/auth/callback?code=[redacted]')
+  })
+
+  it.each([
+    ['a field', { codeVerifier: 'verifier-abc' }],
+    ['a request body', { body: '{"code":"c","code_verifier":"verifier-abc"}' }],
+    ['a body quoted inside another', { body: '{\\"code_verifier\\":\\"verifier-abc\\"}' }],
+    ['a form-encoded body', { body: 'code_verifier=verifier-abc' }],
+  ])('drops the code verifier from %s', (_label, extra) => {
+    expect(serialised(scrubItem(exceptionItem('boom', extra), []))).not.toContain('verifier-abc')
+  })
+
+  it('keeps an error’s code, which is not the sign-in one', () => {
+    const item = scrubItem(exceptionItem('boom', { code: 'identity_provider_unavailable' }), [])
+    expect(serialised(item)).toContain('identity_provider_unavailable')
+  })
+
   it('drops the account-setup token from the API path that redeems it', () => {
     const item = exceptionItem('POST /api/auth/tokens/live-setup-abc failed: 500: internal error', {
       path: '/api/auth/tokens/live-setup-abc',

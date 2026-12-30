@@ -7,7 +7,7 @@ import { GENERIC_AUTHORING_FAULT, SESSION_EXPIRED_FAULT } from './authoringFault
 
 describe('adminFault', () => {
   it('says an invite’s email is taken', () => {
-    expect(adminFault(new ApiError('x', 409), 'invite')).toBe('An account with that email already exists.')
+    expect(adminFault(new ApiError('x', 409), 'invite')).toBe('Someone with that email can already sign in, or their account is disabled.')
   })
 
   it('says an admin can’t change their own access', () => {
@@ -15,7 +15,7 @@ describe('adminFault', () => {
   })
 
   it('says the account is gone', () => {
-    expect(adminFault(new ApiError('x', 404), 'reset')).toBe('That account no longer exists.')
+    expect(adminFault(new ApiError('x', 404), 'update')).toBe('That account no longer exists.')
   })
 
   it('names a lost admin role and an expired session', () => {
@@ -25,6 +25,12 @@ describe('adminFault', () => {
 
   it('treats a failure that never reached the API as unreachable', () => {
     expect(adminFault(new TypeError('Failed to fetch'), 'invite')).toBe("Couldn't reach the server. Try again.")
+  })
+
+  it('says an invite WorkOS never sent can be sent again', () => {
+    expect(adminFault(new ApiError('x', 502, 'identity_provider_unavailable'), 'invite')).toBe(
+      "The invite couldn't be sent. Send it again in a few minutes.",
+    )
   })
 
   it('falls back to the generic fault', () => {

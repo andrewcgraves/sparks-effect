@@ -31,96 +31,48 @@ describe('LoginView', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders email and password fields', async () => {
+  async function mountLogin(query: Record<string, string> = {}) {
     const router = makeRouter()
-    await router.push('/login')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
-    expect(wrapper.find('input[data-testid="email"]').exists()).toBe(true)
-    expect(wrapper.find('input[data-testid="password"]').exists()).toBe(true)
-  })
+    await router.push({ path: '/login', query })
+    return mount(LoginView, { global: { plugins: [router] } })
+  }
 
-  it('disables submit until both fields are filled', async () => {
-    const router = makeRouter()
-    await router.push('/login')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
-    expect((wrapper.find('[data-testid="submit"]').element as HTMLButtonElement).disabled).toBe(true)
-
-    await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-    await wrapper.find('input[data-testid="password"]').setValue('secret')
-    expect((wrapper.find('[data-testid="submit"]').element as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  it('logs in and redirects to /authoring by default', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ token: 'tok-1', expires_at: '2026-07-21T00:00:00Z', user: { id: 'u1', email: 'a@example.com' } }),
-    } as Response)
-
-    const router = makeRouter()
-    await router.push('/login')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
-
-    await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-    await wrapper.find('input[data-testid="password"]').setValue('secret')
-    await wrapper.find('form').trigger('submit')
+  async function signIn(wrapper: Awaited<ReturnType<typeof mountLogin>>): Promise<void> {
+    await wrapper.get('[data-testid="sign-in"]').trigger('click')
     await flushPromises()
+  }
 
-    expect(router.currentRoute.value.path).toBe('/authoring')
+  it('says accounts are by invitation, and asks for no credentials', async () => {
+    const wrapper = await mountLogin()
+    expect(wrapper.text()).toContain('Invite-only')
+    expect(wrapper.find('input').exists()).toBe(false)
   })
 
-  it('redirects to the ?redirect= destination on success', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ token: 'tok-1', expires_at: '2026-07-21T00:00:00Z', user: { id: 'u1', email: 'a@example.com' } }),
-    } as Response)
+  it.each([
+    [{}, '/authoring'],
+    [{ redirect: '/scenario/ca-hsr?origin=1' }, '/scenario/ca-hsr?origin=1'],
+    [{ redirect: 'https://evil.example/phish' }, '/authoring'],
+  ])('given %o, begins a sign-in that will end at %s', async (query, returnTo) => {
+    const begin = vi.spyOn(useAuthStore(), 'beginSignIn').mockResolvedValue()
 
-    const router = makeRouter()
-    await router.push('/login?redirect=/scenario/ca-hsr')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
+    await signIn(await mountLogin(query))
 
-    await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-    await wrapper.find('input[data-testid="password"]').setValue('secret')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe('/scenario/ca-hsr')
+    expect(begin).toHaveBeenCalledExactlyOnceWith(returnTo)
   })
 
-  it('shows a generic invalid-credentials message on a 401 and stays on the page', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 401,
-      json: async () => ({ error: 'invalid email or password' }),
-    } as Response)
+  it('says why when the sign-in could not begin, and can be pressed again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const wrapper = await mountLogin()
 
-    const router = makeRouter()
-    await router.push('/login')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
+    await signIn(wrapper)
 
-    await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-    await wrapper.find('input[data-testid="password"]').setValue('wrong')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="login-error"]').text()).toBe('Invalid email or password.')
-    expect(router.currentRoute.value.path).toBe('/login')
-  })
-
-  it('shows a generic error message on a server failure', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as Response)
-
-    const router = makeRouter()
-    await router.push('/login')
-    const wrapper = mount(LoginView, { global: { plugins: [router] } })
-
-    await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-    await wrapper.find('input[data-testid="password"]').setValue('secret')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="login-error"]').text()).toBe('Something went wrong signing in. Try again.')
+    // Hashing the code verifier happens off the thread, where flushPromises
+    // cannot see it.
+    await vi.waitFor(() => {
+      expect(wrapper.get('[data-testid="login-error"]').text()).toBe("Couldn't reach the server. Try again.")
+    })
+    expect((wrapper.get('[data-testid="sign-in"]').element as HTMLButtonElement).disabled).toBe(false)
   })
 
   describe('after a session expired', () => {
@@ -155,40 +107,6 @@ describe('LoginView', () => {
       const wrapper = mount(LoginView, { global: { plugins: [router] } })
 
       expect(wrapper.find('[data-testid="session-expired"]').exists()).toBe(false)
-    })
-  })
-
-  describe('the redirect destination', () => {
-    async function signInWith(redirect: string) {
-      vi.mocked(fetch).mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ token: 'tok-1', expires_at: '2026-07-21T00:00:00Z', user: { id: 'u1' } }),
-      } as Response)
-      const router = makeRouter()
-      await router.push({ path: '/login', query: { redirect } })
-      const wrapper = mount(LoginView, { global: { plugins: [router] } })
-      await wrapper.find('input[data-testid="email"]').setValue('a@example.com')
-      await wrapper.find('input[data-testid="password"]').setValue('secret')
-      await wrapper.find('form').trigger('submit')
-      await flushPromises()
-      return router
-    }
-
-    it.each([
-      ['an absolute URL', 'https://evil.example/phish'],
-      ['a protocol-relative URL', '//evil.example/phish'],
-      ['a backslash-smuggled host', '/\\evil.example'],
-      ['a javascript: URL', 'javascript:alert(1)'],
-      ['a relative path without a leading slash', 'authoring'],
-    ])('ignores %s and falls back to /authoring', async (_label, redirect) => {
-      const router = await signInWith(redirect)
-      expect(router.currentRoute.value.path).toBe('/authoring')
-    })
-
-    it('keeps the query string of a same-origin destination', async () => {
-      const router = await signInWith('/scenario/ca-hsr?origin=1')
-      expect(router.currentRoute.value.fullPath).toBe('/scenario/ca-hsr?origin=1')
     })
   })
 

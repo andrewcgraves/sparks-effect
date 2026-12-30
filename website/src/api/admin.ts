@@ -10,12 +10,9 @@ export type InviteRequest = Narrow<RequestBody<'createInvite'>, { name: string; 
 
 export type Invite = Omit<Schemas['InviteResponse'], 'user'> & { user: CurrentUser }
 
-export type ResetLink = Schemas['LinkResponse']
-
-// Neither answer carries its link's expiry; these are the API's fixed lifetimes
-// (sparks-effect-api README, "Invite and reset links").
+// The answer doesn't carry the link's expiry; this is the lifetime the API asks
+// WorkOS for (sparks-effect-api README, "Invites").
 export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
-export const RESET_LIFETIME_MS = 60 * 60 * 1000
 
 export async function listUsers(): Promise<AdminUser[]> {
   return apiRequest<AdminUser[]>('/api/admin/users')
@@ -31,9 +28,4 @@ export async function updateUser(id: string, change: UserChange): Promise<Curren
 
 export async function createInvite(invite: InviteRequest): Promise<Invite> {
   return apiRequest<Invite>('/api/admin/invites', { method: 'POST', body: JSON.stringify(invite) })
-}
-
-// Revokes the account's earlier unused reset link.
-export async function createResetLink(id: string): Promise<ResetLink> {
-  return apiRequest<ResetLink>(`/api/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST' })
 }

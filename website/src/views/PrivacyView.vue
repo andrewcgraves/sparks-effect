@@ -9,7 +9,7 @@ import {
 } from '../components/proseStyles'
 import { CONTACT_EMAIL, CONTACT_MAILTO, SOURCE_URL } from '../legal/contact'
 
-const UPDATED = '2026-12-25'
+const UPDATED = '2026-12-29'
 </script>
 
 <template>
@@ -18,7 +18,7 @@ const UPDATED = '2026-12-25'
     :updated="UPDATED"
   >
     <p :class="PROSE_LEAD_CLASS">
-      Sparks Effect sets no cookies, shows no ads and sells no data. The full detail is in the
+      Sparks Effect sets no cookies of its own, shows no ads and sells no data. The full detail is in the
       <ExternalLink :href="SOURCE_URL">source code</ExternalLink>. To have your data deleted, email
       <a
         :href="CONTACT_MAILTO"
@@ -51,9 +51,15 @@ const UPDATED = '2026-12-25'
         to Grafana Cloud and scrubbed of sign-in tokens and passwords.
       </li>
       <li>
-        <strong>Accounts:</strong> your email address, display name and a hash of your password. Your
-        browser's local storage holds your session token, which lasts 24 hours, and your drafts.
-        Published lines are public; your email address never is.
+        <strong>Accounts:</strong> your email address and display name. Your browser's local storage
+        holds your session token, which lasts 24 hours, and your drafts. Published lines are public;
+        your email address never is.
+      </li>
+      <li>
+        <strong>Signing in:</strong> WorkOS runs our sign-in pages. It holds your email address, name
+        and password, emails you invites and sign-in codes, and sets cookies on those pages to keep
+        you signed in. An account older than that arrangement still has a hash of its last password
+        in our own database.
       </li>
       <li>
         <strong>Hosting:</strong> our API and database run on Railway; map tiles come from OpenFreeMap,

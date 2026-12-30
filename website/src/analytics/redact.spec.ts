@@ -28,6 +28,10 @@ describe('redactUrl', () => {
     expect(redactUrl('https://sparks.example/set-password?token=abc123')).toBe('https://sparks.example/set-password')
   })
 
+  it('drops the code and state WorkOS sends a visitor back with', () => {
+    expect(redactUrl('https://sparks.example/auth/callback?code=c-1&state=s-1')).toBe('https://sparks.example/auth/callback')
+  })
+
   it('leaves other query parameters alone', () => {
     expect(redactUrl('https://sparks.example/scenario/ca-hsr?origin=1')).toBe('https://sparks.example/scenario/ca-hsr?origin=1')
   })
