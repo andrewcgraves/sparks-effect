@@ -10,6 +10,8 @@ describe('safeRedirect', () => {
     ['a javascript: URL', 'javascript:alert(1)'],
     ['a relative path without a leading slash', 'authoring'],
     ['the callback page itself', '/auth/callback?code=c'],
+    ['the callback page in another case', '/Auth/Callback'],
+    ['the callback page with a trailing slash', '/auth/callback/?code=c'],
     ['a repeated parameter', ['/account', '/admin']],
     ['nothing', undefined],
   ])('sends %s to /authoring', (_label, value) => {

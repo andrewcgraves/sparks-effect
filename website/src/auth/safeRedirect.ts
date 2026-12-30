@@ -12,8 +12,10 @@ export function safeRedirect(value: unknown): string {
   try {
     const resolved = new URL(value, window.location.origin)
     // The callback page is already open when this is read, so going "back" to
-    // it would leave the visitor on its loading line.
-    const usable = resolved.origin === window.location.origin && resolved.pathname !== SIGN_IN_CALLBACK_PATH
+    // it would leave the visitor on its loading line. Compared the way the
+    // router matches: in any case, with or without a trailing slash.
+    const path = resolved.pathname.toLowerCase().replace(/\/$/, '')
+    const usable = resolved.origin === window.location.origin && path !== SIGN_IN_CALLBACK_PATH
     return usable ? value : SIGNED_IN_HOME
   } catch {
     return SIGNED_IN_HOME
