@@ -13,8 +13,8 @@ export interface FaroOptions {
   sessionToken: () => string | null
 }
 
-// The pattern (`/welcome/:token`), never the path a visitor is on: it groups
-// reports by page and cannot carry the token a set-password link does.
+// The pattern (`/scenario/:slug`), never the path a visitor is on: it groups
+// reports by page and cannot carry anything a link had in it.
 function routePattern(router: Router): string {
   const matched = router.currentRoute.value.matched
   return matched[matched.length - 1]?.path ?? 'unmatched'

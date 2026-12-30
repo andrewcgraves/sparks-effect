@@ -37,7 +37,7 @@ describe('PrivacyView', () => {
 
   it('names every third party that receives data', async () => {
     const text = (await mountView()).text()
-    for (const name of ['Vercel', 'Railway', 'Stadia Maps', 'OpenFreeMap', 'Grafana Cloud']) {
+    for (const name of ['Vercel', 'Railway', 'Stadia Maps', 'OpenFreeMap', 'Grafana Cloud', 'WorkOS']) {
       expect(text).toContain(name)
     }
   })
@@ -48,7 +48,7 @@ describe('PrivacyView', () => {
     expect(text).toMatch(/use my location.*asks your permission/s)
   })
 
-  it('says there are no cookies, and what local storage holds instead', async () => {
+  it('says the site sets no cookies, and what local storage holds instead', async () => {
     const text = (await mountView()).text()
     expect(text).toContain('sets no cookies')
     expect(text).toMatch(/local storage.*session token/s)
@@ -57,8 +57,17 @@ describe('PrivacyView', () => {
 
   it('says what an account stores and when a session ends', async () => {
     const text = (await mountView()).text()
-    expect(text).toMatch(/email address.*display name.*hash of your password/s)
+    expect(text).toMatch(/Accounts:.*email address.*display name/s)
     expect(text).toContain('24 hours')
+  })
+
+  it('says who holds the password, and that the sign-in pages do set cookies', async () => {
+    const text = (await mountView()).text()
+    expect(text).toMatch(/WorkOS.*holds your email address, name\s+and password/s)
+    expect(text).toMatch(/sets cookies on those pages/)
+    // The column stays until the password endpoints go, so the copy must not
+    // claim every password has left.
+    expect(text).toMatch(/hash of its last password/)
   })
 
   it('describes the error reports and what is scrubbed from them', async () => {

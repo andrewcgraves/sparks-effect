@@ -22,6 +22,7 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/routing"
 	"github.com/andrewcgraves/sparks-effect-api/internal/traceid"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 type AuthDeps interface {
@@ -49,6 +50,8 @@ type AuthDeps interface {
 	handler.HandoverStore
 	handler.AdminHandoverStore
 	handler.AccountTokenStore
+	handler.SignInStore
+	handler.InviteStore
 	handler.RetentionStore
 	handler.RoutingQueueStore
 	GetSessionUser(ctx context.Context, tokenHash string) (account.User, bool, error)
@@ -273,6 +276,7 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 			"/api/auth/login", "/api/auth/logout", "/api/auth/me",
 			"/api/auth/password", "/api/auth/sessions/revoke-all",
 			"/api/auth/tokens/",
+			"/api/auth/sign-in", "/api/auth/sign-in/complete",
 			"/api/me/scenarios", "/api/me/services",
 			// The owner-scoped seeded-model CRUD. Each collection needs its own
 			// entry alongside its subtree: "/api/me/routes/" does not serve
@@ -302,8 +306,25 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 	// where it is bcrypt.MinCost.
 	hasher := auth.NewHasher(cfg.PasswordHashCost)
 
+	// Revoke-all is not behind requireWorkOS: password sessions still have to
+	// end where WorkOS is not set up.
+	idp := workos.New(cfg.WorkOS)
+	requireWorkOS := func(next http.Handler) http.Handler {
+		if missing := cfg.WorkOS.Missing(); len(missing) > 0 {
+			return serviceUnavailable("sign-in is unavailable: no " + strings.Join(missing, " or ") + " configured")
+		}
+		return next
+	}
+
 	// Public. There is deliberately no registration endpoint — accounts come
-	// from an admin, by invite or POST /api/admin/users.
+	// from an admin's invite, and signing in never creates one.
+	mux.Handle("POST /api/auth/sign-in", requireWorkOS(handler.StartSignIn(idp)))
+	mux.Handle("POST /api/auth/sign-in/complete",
+		requireWorkOS(limitLogin(handler.CompleteSignIn(deps, idp, cfg.SessionTTL))))
+
+	// The password routes, here and in POST /api/admin/users and its
+	// reset-link, serve only the website from before WorkOS. They go once it
+	// is no longer live (ADR-0006).
 	mux.Handle("POST /api/auth/login", limitLogin(handler.Login(deps, cfg.SessionTTL, hasher)))
 	// Invite and reset links (SPA-387). Behind the login limiter, and the same
 	// instance of it: redeeming a link is signing in by another route, so a
@@ -318,7 +339,7 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 	// Shares login's limiter instance, not just its policy: each attempt runs
 	// bcrypt, and a separate bucket would double a caller's guessing allowance.
 	mux.Handle("POST /api/auth/password", authenticated(limitLogin(handler.ChangePassword(deps, hasher))))
-	mux.Handle("POST /api/auth/sessions/revoke-all", authenticated(handler.RevokeAllSessions(deps)))
+	mux.Handle("POST /api/auth/sessions/revoke-all", authenticated(handler.RevokeAllSessions(deps, idp)))
 	mux.Handle("GET /api/me/scenarios", authenticated(handler.MyScenarios(deps)))
 	mux.Handle("GET /api/me/services", authenticated(handler.MyServices(deps, cfg.BoardingWait)))
 	// Async compile jobs: any authenticated caller may trigger a compile or
@@ -462,7 +483,7 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 	mux.Handle("POST /api/admin/users", adminOnly(handler.CreateUser(deps, hasher)))
 	mux.Handle("GET /api/admin/users", adminOnly(handler.ListUsers(deps)))
 	mux.Handle("PATCH /api/admin/users/{id}", adminOnly(handler.PatchUser(deps)))
-	mux.Handle("POST /api/admin/invites", adminOnly(handler.CreateInvite(deps, cfg.WebsiteURL)))
+	mux.Handle("POST /api/admin/invites", adminOnly(requireWorkOS(handler.CreateInvite(deps, idp))))
 	mux.Handle("POST /api/admin/users/{id}/reset-link", adminOnly(handler.CreateResetLink(deps, cfg.WebsiteURL)))
 	mux.Handle("POST /api/admin/routes", adminOnly(handler.CreateRoute(deps)))
 	// A human dry-runs this against production and then sends apply. It does

@@ -36,45 +36,20 @@ func redeem(t *testing.T, h http.Handler, tok, password string) (string, int) {
 	return resp.Token, rec.Code
 }
 
-func TestIntegration_InviteThenResetLinkSetPasswordsWithoutAnAdminKnowingThem(t *testing.T) {
+func TestIntegration_AResetLinkSetsThePasswordOnceAndEndsOlderSessions(t *testing.T) {
 	h, repo := integrationServer(t)
 	adminToken := provisionAdminAndLogin(t, h, repo)
-
-	rec := request(t, h, http.MethodPost, "/api/admin/invites", adminToken,
-		`{"email":"invitee@example.com","name":"Invitee"}`)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("invite: status %d, body %s", rec.Code, rec.Body.String())
+	provisionMember(t, h, adminToken, "member@example.com", "member-password")
+	member, _, err := repo.GetUserByEmail(context.Background(), "member@example.com")
+	if err != nil {
+		t.Fatalf("GetUserByEmail: %v", err)
 	}
-	var invited struct {
-		User struct {
-			ID string `json:"id"`
-		} `json:"user"`
-		URL string `json:"url"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &invited); err != nil {
-		t.Fatalf("decode invite: %v", err)
-	}
-	inviteTok := linkToken(t, invited.URL)
-
-	if _, status := login(t, h, "invitee@example.com", ""); status != http.StatusUnauthorized {
-		t.Fatalf("invited account signed in before setting a password: status %d", status)
-	}
-	if rec := request(t, h, http.MethodGet, "/api/auth/tokens/"+inviteTok, ""); rec.Code != http.StatusOK {
-		t.Fatalf("GET invite token: status %d, body %s", rec.Code, rec.Body.String())
-	}
-
-	session, status := redeem(t, h, inviteTok, "invitee-chosen-password")
+	session, status := login(t, h, "member@example.com", "member-password")
 	if status != http.StatusOK {
-		t.Fatalf("redeem invite: status %d", status)
-	}
-	if rec := request(t, h, http.MethodGet, "/api/auth/me", session); rec.Code != http.StatusOK {
-		t.Fatalf("session from the invite does not work: status %d", rec.Code)
-	}
-	if _, status := redeem(t, h, inviteTok, "another-chosen-password"); status != http.StatusNotFound {
-		t.Fatalf("second redeem of the invite: status %d, want 404", status)
+		t.Fatalf("login: status %d", status)
 	}
 
-	rec = request(t, h, http.MethodPost, "/api/admin/users/"+invited.User.ID+"/reset-link", adminToken)
+	rec := request(t, h, http.MethodPost, "/api/admin/users/"+member.ID+"/reset-link", adminToken)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("reset-link: status %d, body %s", rec.Code, rec.Body.String())
 	}
@@ -84,14 +59,22 @@ func TestIntegration_InviteThenResetLinkSetPasswordsWithoutAnAdminKnowingThem(t 
 	if err := json.Unmarshal(rec.Body.Bytes(), &reset); err != nil {
 		t.Fatalf("decode reset: %v", err)
 	}
+	tok := linkToken(t, reset.URL)
 
-	if _, status := redeem(t, h, linkToken(t, reset.URL), "reset-chosen-password"); status != http.StatusOK {
+	fresh, status := redeem(t, h, tok, "reset-chosen-password")
+	if status != http.StatusOK {
 		t.Fatalf("redeem reset: status %d", status)
 	}
-	if rec := request(t, h, http.MethodGet, "/api/auth/me", session); rec.Code != http.StatusUnauthorized {
-		t.Errorf("the invite's session survived the reset: status %d, want 401", rec.Code)
+	if rec := request(t, h, http.MethodGet, "/api/auth/me", fresh); rec.Code != http.StatusOK {
+		t.Errorf("session from the reset does not work: status %d", rec.Code)
 	}
-	if _, status := login(t, h, "invitee@example.com", "reset-chosen-password"); status != http.StatusOK {
+	if rec := request(t, h, http.MethodGet, "/api/auth/me", session); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the older session survived the reset: status %d, want 401", rec.Code)
+	}
+	if _, status := redeem(t, h, tok, "another-chosen-password"); status != http.StatusNotFound {
+		t.Errorf("second redeem: status %d, want 404", status)
+	}
+	if _, status := login(t, h, "member@example.com", "reset-chosen-password"); status != http.StatusOK {
 		t.Errorf("login with the reset password: status %d", status)
 	}
 }

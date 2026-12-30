@@ -19,7 +19,7 @@ vi.mock('../views/AuthoredScenarioView.vue', () => ({ default: { props: ['slug']
 vi.mock('../views/PublishedServiceView.vue', () => ({ default: { props: ['slug'], template: '<div />' } }))
 vi.mock('../views/NotFoundView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/AdminView.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../views/WelcomeView.vue', () => ({ default: { props: ['token'], template: '<div />' } }))
+vi.mock('../views/AuthCallbackView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/HowItWorksView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/PrivacyView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('../views/TermsView.vue', () => ({ default: { template: '<div />' } }))
@@ -109,38 +109,28 @@ describe('router', () => {
     expect(trackPageView).not.toHaveBeenCalled()
   })
 
-  describe('set-password links', () => {
-    it('opens the set-password page for a /welcome/:token link', async () => {
-      await router.push('/welcome/secret-token')
-      expect(router.currentRoute.value.name).toBe('welcome')
-      expect(router.currentRoute.value.params.token).toBe('secret-token')
-    })
+  describe('invite and reset links from before WorkOS', () => {
+    it.each(['/welcome/secret-token', '/set-password?token=secret-token', '/set-password'])(
+      'sends %s to sign in, leaving the token behind',
+      async (link) => {
+        await router.push('/')
+        await router.push(link)
+        expect(router.currentRoute.value.fullPath).toBe('/login')
+        expect(JSON.stringify(vi.mocked(trackPageView).mock.calls)).not.toContain('secret-token')
+      },
+    )
+  })
 
-    it('records the page view as /welcome, keeping the token out of analytics', async () => {
-      await router.push('/')
-      await router.push('/welcome/secret-token')
-      expect(trackPageView).toHaveBeenCalledWith('/welcome')
-      expect(JSON.stringify(vi.mocked(trackPageView).mock.calls)).not.toContain('secret-token')
-    })
+  it('opens the page WorkOS sends people back to, signed in or not, and tracks it without the code', async () => {
+    await router.push('/')
+    await router.push('/auth/callback?code=secret-code&state=secret-state')
+    expect(router.currentRoute.value.name).toBe('auth-callback')
+    expect(trackPageView).toHaveBeenLastCalledWith('/auth/callback')
 
-    it('forwards the link the API issues, /set-password?token=, to the same page', async () => {
-      await router.push('/set-password?token=secret-token')
-      expect(router.currentRoute.value.name).toBe('welcome')
-      expect(router.currentRoute.value.params.token).toBe('secret-token')
-      expect(router.currentRoute.value.query).toEqual({})
-      expect(JSON.stringify(vi.mocked(trackPageView).mock.calls)).not.toContain('secret-token')
-    })
-
-    it('sends a /set-password link with no token to sign in', async () => {
-      await router.push('/set-password')
-      expect(router.currentRoute.value.path).toBe('/login')
-    })
-
-    it('lets a signed-in user open a link, so the page can check whose it is', async () => {
-      useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      await router.push('/welcome/secret-token')
-      expect(router.currentRoute.value.name).toBe('welcome')
-    })
+    await router.push('/')
+    useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+    await router.push('/auth/callback?code=secret-code')
+    expect(router.currentRoute.value.name).toBe('auth-callback')
   })
 
   describe('auth gating', () => {

@@ -1,8 +1,13 @@
-// A set-password link carries a one-time token that signs its holder in, so it
-// must never reach an analytics store. Both the router's page views and Vercel's
-// own <Analytics /> pass through here. Anything under /welcome/ is caught, so a
-// mangled link that falls through to the not-found page is redacted too.
+// A set-password link carries a one-time token that signs its holder in, and the
+// way back from WorkOS carries a code and state that do the same, so none may
+// reach an analytics store. The site no longer opens those links, but they are
+// still in inboxes and the API may still honour one. Both the router's page
+// views and Vercel's own <Analytics /> pass through here. Anything under
+// /welcome/ is caught, so a mangled link that falls through to the not-found
+// page is redacted too.
 const SET_PASSWORD_PATH = /^\/welcome\/./
+
+export const SIGN_IN_PARAMS = ['token', 'code', 'state', 'code_verifier']
 
 export function redactPath(path: string): string {
   return SET_PASSWORD_PATH.test(path) ? '/welcome' : path
@@ -16,7 +21,7 @@ export function redactUrl(url: string): string {
     return url
   }
   parsed.pathname = redactPath(parsed.pathname)
-  parsed.searchParams.delete('token')
+  for (const param of SIGN_IN_PARAMS) parsed.searchParams.delete(param)
   return parsed.toString()
 }
 

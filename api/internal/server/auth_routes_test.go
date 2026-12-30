@@ -17,6 +17,7 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/logger"
 	"github.com/andrewcgraves/sparks-effect-api/internal/routing"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 type stubAuthDeps struct {
@@ -81,15 +82,23 @@ func (s *stubAuthDeps) UpdateUserName(context.Context, string, string) (account.
 func (s *stubAuthDeps) ChangePassword(context.Context, account.PasswordChange) (bool, error) {
 	return false, nil
 }
-func (s *stubAuthDeps) DeleteUserSessions(context.Context, string) error       { return nil }
-func (s *stubAuthDeps) CreateSession(context.Context, account.Session) error   { return nil }
-func (s *stubAuthDeps) DeleteSession(context.Context, string) error            { return nil }
+func (s *stubAuthDeps) DeleteUserSessions(context.Context, string) error     { return nil }
+func (s *stubAuthDeps) CreateSession(context.Context, account.Session) error { return nil }
+func (s *stubAuthDeps) DeleteSession(context.Context, string) error          { return nil }
+func (s *stubAuthDeps) GetWorkOSLink(context.Context, string, string) (account.WorkOSLink, error) {
+	return account.WorkOSLink{}, nil
+}
+func (s *stubAuthDeps) SignInWithWorkOS(context.Context, workos.Identity, account.Session) (account.User, bool, error) {
+	return account.User{}, false, nil
+}
+func (s *stubAuthDeps) SaveInvitee(_ context.Context, u account.User) (account.User, bool, error) {
+	return u, true, nil
+}
 func (s *stubAuthDeps) CreateUser(context.Context, account.User, string) error { return nil }
 func (s *stubAuthDeps) GetUserByID(_ context.Context, id string) (account.User, bool, error) {
 	return account.User{ID: id}, true, nil
 }
-func (s *stubAuthDeps) CreateInvite(context.Context, account.User, account.Token) error { return nil }
-func (s *stubAuthDeps) CreateResetToken(context.Context, account.Token) error           { return nil }
+func (s *stubAuthDeps) CreateResetToken(context.Context, account.Token) error { return nil }
 func (s *stubAuthDeps) GetAccountToken(context.Context, string) (account.Token, account.User, bool, error) {
 	return account.Token{}, account.User{}, false, nil
 }

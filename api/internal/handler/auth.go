@@ -13,6 +13,7 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
 	"github.com/andrewcgraves/sparks-effect-api/internal/fault"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 type AuthStore interface {
@@ -30,6 +31,10 @@ type loginResponse struct {
 	Token     string       `json:"token"`
 	ExpiresAt time.Time    `json:"expires_at"`
 	User      account.User `json:"user"`
+	// Null for a session that came from a password. Given at sign-in because
+	// only the browser can end its WorkOS session, and it has to be able to
+	// when our own has expired or this API is down.
+	LogoutURL *string `json:"logout_url"`
 }
 
 const invalidCredentials = "invalid email or password"
@@ -117,6 +122,7 @@ type AccountStore interface {
 	GetUserCredentialsByEmail(ctx context.Context, email string) (account.User, string, bool, error)
 	UpdateUserName(ctx context.Context, id, name string) (account.User, bool, error)
 	ChangePassword(ctx context.Context, c account.PasswordChange) (bool, error)
+	GetWorkOSLink(ctx context.Context, userID, tokenHash string) (account.WorkOSLink, error)
 	DeleteUserSessions(ctx context.Context, userID string) error
 }
 
@@ -230,12 +236,28 @@ func ChangePassword(store AccountStore, hasher auth.Hasher) http.HandlerFunc {
 	}
 }
 
-func RevokeAllSessions(store AccountStore) http.HandlerFunc {
+func RevokeAllSessions(store AccountStore, idp *workos.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := auth.UserFrom(r.Context())
-		if !ok {
+		token, hasToken := auth.BearerToken(r)
+		if !ok || !hasToken {
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
+		}
+		link, err := store.GetWorkOSLink(r.Context(), user.ID, auth.HashToken(token))
+		if err != nil {
+			writeInternalError(r.Context(), w, "reading WorkOS link", err)
+			return
+		}
+		// WorkOS first. Once our own sessions are gone the caller cannot ask
+		// again, and a browser still signed in there gets back in with no
+		// password. Theirs is spared because only visiting the logout URL also
+		// clears its cookie.
+		if link.UserID != "" {
+			if err := idp.RevokeUserSessions(r.Context(), link.UserID, link.SessionID); err != nil {
+				writeIdentityProviderUnavailable(r.Context(), w, "revoking WorkOS sessions", err)
+				return
+			}
 		}
 		if err := store.DeleteUserSessions(r.Context(), user.ID); err != nil {
 			writeInternalError(r.Context(), w, "revoking sessions", err)

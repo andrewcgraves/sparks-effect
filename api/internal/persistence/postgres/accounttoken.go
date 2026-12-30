@@ -8,27 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (r *Repo) CreateInvite(ctx context.Context, u account.User, t account.Token) error {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return wrap("CreateInvite begin", err)
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck // rollback after commit is a no-op
-
-	// password_hash '' is "no password yet": login rejects it outright (00002).
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO users (id, email, name, is_admin, password_hash) VALUES ($1, $2, $3, $4, '')`,
-		u.ID, u.Email, u.Name, u.IsAdmin); err != nil {
-		return wrap("CreateInvite user", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, $3, $4)`,
-		t.TokenHash, u.ID, t.Purpose, t.ExpiresAt); err != nil {
-		return wrap("CreateInvite token", err)
-	}
-	return wrap("CreateInvite commit", tx.Commit(ctx))
-}
-
 func (r *Repo) CreateResetToken(ctx context.Context, t account.Token) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

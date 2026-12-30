@@ -28,17 +28,23 @@ var testHasher = auth.NewHasher(bcrypt.MinCost)
 
 func integrationServer(t *testing.T) (http.Handler, *postgres.Repo) {
 	t.Helper()
-	return integrationServerCapped(t, 0)
+	return integrationServerWith(t, func(*config.Config) {})
 }
 
 func integrationServerCapped(t *testing.T, maxInFlight int) (http.Handler, *postgres.Repo) {
+	t.Helper()
+	return integrationServerWith(t, func(cfg *config.Config) { cfg.MaxInFlightIsochrones = maxInFlight })
+}
+
+func integrationServerWith(t *testing.T, configure func(*config.Config)) (http.Handler, *postgres.Repo) {
 	t.Helper()
 	ctx := context.Background()
 
 	// A migrated database of this test's own, rather than a global reset of one
 	// shared with every other test in the repository. See internal/testdb for
 	// why that sharing was what forced `go test -p 1`.
-	repo, err := postgres.Connect(ctx, testdb.Fresh(t), 0)
+	databaseURL := testdb.Fresh(t)
+	repo, err := postgres.Connect(ctx, databaseURL, 0)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -49,11 +55,12 @@ func integrationServerCapped(t *testing.T, maxInFlight int) (http.Handler, *post
 		t.Fatalf("NewStore: %v", err)
 	}
 	cfg := config.Config{
-		Port:                  "8080",
-		SessionTTL:            time.Hour,
-		MaxInFlightIsochrones: maxInFlight,
-		PasswordHashCost:      testHasher.Cost(),
+		Port:             "8080",
+		DatabaseURL:      databaseURL,
+		SessionTTL:       time.Hour,
+		PasswordHashCost: testHasher.Cost(),
 	}
+	configure(&cfg)
 	h := New(cfg, store, repo, &routing.FakePublisher{}, compile.NewRunner(repo, cfg.BoardingWait, nil), logger.Discard(), nil, nil).Handler
 	return conformsToSpec(t, h), repo
 }

@@ -57,7 +57,6 @@ func (f *fakeBootstrapStore) CreateUser(_ context.Context, u account.User, hash 
 func TestBootstrapDisabledSkipsValidation(t *testing.T) {
 	store := &fakeBootstrapStore{}
 	cases := []config.Config{
-		{BootstrapAdminEmail: "admin@example.com"},
 		{BootstrapAdminPassword: "shortpw"},
 		{BootstrapAdminEmail: "   ", BootstrapAdminPassword: "password123456"},
 	}
@@ -150,6 +149,21 @@ func TestBootstrapStrongPasswordCreatesAdmin(t *testing.T) {
 	}
 	if !auth.VerifyPassword(store.hashes[0], pw) {
 		t.Error("stored hash does not verify the password")
+	}
+}
+
+func TestBootstrapEmailAloneCreatesAnAdminWithNoPassword(t *testing.T) {
+	store := &fakeBootstrapStore{}
+	err := bootstrapAdmin(context.Background(),
+		config.Config{BootstrapAdminEmail: "admin@example.com"}, store, internlog.Discard())
+	if err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	if len(store.created) != 1 || !store.created[0].IsAdmin {
+		t.Fatalf("created = %+v, want one admin", store.created)
+	}
+	if store.hashes[0] != "" {
+		t.Errorf("stored hash = %q, want none", store.hashes[0])
 	}
 }
 

@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { join } from 'node:path'
 import type { CheckOutcome, Feature, Steps } from '../features/feature.ts'
-import { explain, firstLine, submitSignIn } from '../verifyBrowser.ts'
+import { signInAs } from '../sign-in.ts'
+import { explain, firstLine } from '../verifyBrowser.ts'
 import type { CheckResult } from './verdict.ts'
 import type { Stack, WatchedPage } from './watchedPage.ts'
 
@@ -55,7 +56,7 @@ export async function runScript(feature: Feature, watched: WatchedPage, stack: S
       // A check waits for what a step brought up, which may be new controls.
       await look()
     },
-    signIn: () => step('sign in', () => recording.unnamed(() => submitSignIn(page, stack.site, stack))),
+    signIn: () => step('sign in', () => signInAs(page, stack.site, stack.email)),
   }
   await recording.actor('script', feature.id, 'The script checks everything with a known answer.')
   try {

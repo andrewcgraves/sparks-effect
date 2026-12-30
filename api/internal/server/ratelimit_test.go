@@ -16,6 +16,7 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/ratelimit"
 	"github.com/andrewcgraves/sparks-effect-api/internal/routing"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 func tinyPolicy() config.RateLimitPolicy {
@@ -183,6 +184,18 @@ func TestAccountTokenRoutesShareTheLoginLimiter(t *testing.T) {
 			assertRateLimited(t, request(t, h, method, "/api/auth/tokens/some-token", "", `{"password":"x"}`))
 		})
 	}
+}
+
+func TestCompletingASignInSharesTheLoginLimiter(t *testing.T) {
+	h := newRateLimitedServer(t, newStubDeps(), config.Config{
+		RateLimitLogin: tinyPolicy(),
+		WorkOS:         workos.Config{APIKey: "sk_test", ClientID: "client_test"},
+	})
+	first := request(t, h, http.MethodPost, "/api/auth/login", "", loginBody)
+	if first.Code == http.StatusTooManyRequests {
+		t.Fatalf("first request was 429; body %s", first.Body.String())
+	}
+	assertRateLimited(t, request(t, h, http.MethodPost, "/api/auth/sign-in/complete", "", `{}`))
 }
 
 func TestSnapStopsSecondRequestFromSameIPIsRateLimited(t *testing.T) {

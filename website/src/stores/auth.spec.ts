@@ -1,23 +1,39 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
+import { beforeEach, afterEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore, AUTH_STORAGE_KEY } from './auth'
+import { SIGN_IN_ATTEMPT_KEY, SignInStorageError } from '../auth/signInAttempt'
 import {
   ApiError,
-  SessionExpiredError,
-  WrongCurrentPasswordError,
   setAuthTokenProvider,
-  setUnauthorizedHandler,
 } from '../api/authoring'
 
+const LOGOUT_URL = 'https://workos.example/logout?session_id=s1'
+
+function ok(body: unknown): Response {
+  return { ok: true, status: 200, json: async () => body } as Response
+}
+
+const NO_CONTENT = { ok: true, status: 204 } as Response
+
+function failed(status: number): Response {
+  return { ok: false, status, json: async () => ({ error: 'refused' }) } as Response
+}
+
 describe('useAuthStore', () => {
+  let leave: MockInstance<Location['replace']>
+
   beforeEach(() => {
     window.localStorage.clear()
+    window.sessionStorage.clear()
+    leave = vi.spyOn(window.location, 'replace').mockImplementation(() => {})
     setActivePinia(createPinia())
     vi.stubGlobal('fetch', vi.fn())
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('starts signed out', () => {
@@ -45,13 +61,14 @@ describe('useAuthStore', () => {
     expect(restored.isAuthenticated).toBe(true)
   })
 
-  it('persists only the token and the account id, so nothing can go stale', () => {
-    useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com', is_admin: true })
-    // The id can never go stale for a given token; email and is_admin can, and
-    // is_admin gates admin-only UI, so neither is written.
+  it('persists only what belongs to the session itself, so nothing can go stale', () => {
+    useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com', is_admin: true }, LOGOUT_URL)
+    // The id and logout URL can never go stale for a given token; email and
+    // is_admin can, and is_admin gates admin-only UI, so neither is written.
     expect(JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) as string)).toEqual({
       token: 'tok-1',
       userId: 'u1',
+      logoutUrl: LOGOUT_URL,
     })
 
     setActivePinia(createPinia())
@@ -204,70 +221,167 @@ describe('useAuthStore', () => {
     })
   })
 
-  describe('login', () => {
-    it('exchanges credentials for a session and signs in', async () => {
+  describe('beginSignIn', () => {
+    const AUTHORIZE_URL = 'https://workos.example/authorize?client_id=c'
+
+    function s256(verifier: string): string {
+      return createHash('sha256').update(verifier).digest('base64url')
+    }
+
+    it('asks for a sign-in tied to this browser, remembers it, and sends the browser there', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(ok({ url: AUTHORIZE_URL }))
+
+      await useAuthStore().beginSignIn('/account')
+
+      const [url, init] = vi.mocked(fetch).mock.calls[0]
+      expect(url).toContain('/api/auth/sign-in')
+      const kept = JSON.parse(window.sessionStorage.getItem(SIGN_IN_ATTEMPT_KEY) as string)
+      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+        redirect_uri: `${window.location.origin}/auth/callback`,
+        state: kept.state,
+        code_challenge: s256(kept.codeVerifier),
+      })
+      expect(kept.returnTo).toBe('/account')
+      expect(leave).toHaveBeenCalledExactlyOnceWith(AUTHORIZE_URL)
+    })
+
+    it('stays put when the browser keeps no session storage, or drops what it is given', async () => {
+      vi.mocked(fetch).mockImplementation(async () => ok({ url: AUTHORIZE_URL }))
+
+      vi.stubGlobal('sessionStorage', { setItem: () => { throw new Error('SecurityError') } })
+      await expect(useAuthStore().beginSignIn('/account')).rejects.toBeInstanceOf(SignInStorageError)
+      vi.stubGlobal('sessionStorage', { setItem: () => {}, getItem: () => null })
+      await expect(useAuthStore().beginSignIn('/account')).rejects.toBeInstanceOf(SignInStorageError)
+
+      expect(leave).not.toHaveBeenCalled()
+    })
+
+    it('stays put when the API is unreachable', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+      await expect(useAuthStore().beginSignIn('/account')).rejects.toBeInstanceOf(TypeError)
+
+      expect(leave).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('completeSignIn', () => {
+    it('exchanges the code for a session and signs in', async () => {
       const session = {
         token: 'tok-1',
         expires_at: '2026-07-21T00:00:00Z',
         user: { id: 'u1', email: 'a@example.com', is_admin: false },
+        logout_url: LOGOUT_URL,
       }
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => session } as Response)
+      vi.mocked(fetch).mockResolvedValueOnce(ok(session))
 
       const auth = useAuthStore()
-      await auth.login('a@example.com', 'secret')
+      await auth.completeSignIn('the-code', 'the-verifier')
 
-      const [url, init] = vi.mocked(fetch).mock.calls[0]
-      expect(url).toContain('/api/auth/login')
-      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-        email: 'a@example.com',
-        password: 'secret',
-      })
       expect(auth.token).toBe('tok-1')
       expect(auth.user).toEqual(session.user)
       expect(auth.isAuthenticated).toBe(true)
+      expect(JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) as string).logoutUrl).toBe(LOGOUT_URL)
     })
 
-    it('leaves the store signed out and propagates the error on invalid credentials', async () => {
+    it('leaves the store signed out and propagates the error when refused', async () => {
       vi.mocked(fetch).mockResolvedValueOnce({
         ok: false,
-        status: 401,
-        json: async () => ({ error: 'invalid email or password' }),
+        status: 403,
+        json: async () => ({ code: 'no_account' }),
       } as Response)
 
       const auth = useAuthStore()
-      await expect(auth.login('a@example.com', 'wrong')).rejects.toBeInstanceOf(ApiError)
+      await expect(auth.completeSignIn('the-code', 'the-verifier')).rejects.toBeInstanceOf(ApiError)
       expect(auth.isAuthenticated).toBe(false)
     })
   })
 
   describe('logout', () => {
-    it('revokes the session server-side and signs out locally', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 204 } as Response)
+    it('signs out locally at once, revokes, then ends the WorkOS session', async () => {
+      let answer!: (res: Response) => void
+      vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      await auth.logout()
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+      const leaving = auth.logout()
 
+      expect(auth.isAuthenticated).toBe(false)
+      expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull()
+      expect(leave).not.toHaveBeenCalled()
       const [url, init] = vi.mocked(fetch).mock.calls[0]
       expect(url).toContain('/api/auth/logout')
-      expect((init as RequestInit).method).toBe('POST')
-      expect(auth.isAuthenticated).toBe(false)
-      expect(auth.token).toBeNull()
+      expect(new Headers((init as RequestInit).headers).get('Authorization')).toBe('Bearer tok-1')
+
+      answer(NO_CONTENT)
+      await leaving
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
     })
 
-    it('still signs out locally when revocation fails (e.g. an already-expired token)', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        json: async () => ({ error: 'session expired' }),
-      } as Response)
+    // Otherwise the next person at this browser is let straight in as them.
+    it.each<[string, () => Promise<Response>]>([
+      ['has already ended the session', async () => failed(401)],
+      ['fails', async () => failed(500)],
+      ['cannot be reached', async () => { throw new TypeError('Failed to fetch') }],
+    ])('still ends the WorkOS session when the API %s', async (_label, respond) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.mocked(fetch).mockImplementationOnce(respond)
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       await auth.logout()
 
       expect(auth.isAuthenticated).toBe(false)
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
     })
+
+    it('does not wait for ever on an API that never answers', async () => {
+      vi.useFakeTimers()
+      try {
+        vi.mocked(fetch).mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+
+        const auth = useAuthStore()
+        auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+        void auth.logout()
+        await vi.advanceTimersByTimeAsync(10_000)
+
+        expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('ends the WorkOS session of a sign-in from before a reload', async () => {
+      useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+      setActivePinia(createPinia())
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
+
+      await useAuthStore().logout()
+
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
+    })
+
+    it('stays on the site when the session was stored with no logout URL', async () => {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: 'tok-1', userId: 'u1' }))
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
+
+      const auth = useAuthStore()
+      await auth.logout()
+
+      expect(auth.isAuthenticated).toBe(false)
+      expect(leave).not.toHaveBeenCalled()
+    })
+  })
+
+  it('leaves the WorkOS session alone when ours expires', () => {
+    const auth = useAuthStore()
+    auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+    auth.expireSession()
+
+    expect(auth.isAuthenticated).toBe(false)
+    expect(leave).not.toHaveBeenCalled()
   })
 
   describe('updateName', () => {
@@ -299,103 +413,12 @@ describe('useAuthStore', () => {
     })
   })
 
-  describe('changePassword', () => {
-    // As installStores wires them: requests ride on the store's token, and a
-    // 401 for that token expires the session.
-    function wireClient(auth: ReturnType<typeof useAuthStore>) {
-      setAuthTokenProvider(() => auth.token)
-      setUnauthorizedHandler((sent) => {
-        if (auth.token === sent) auth.expireSession()
-      })
-    }
-
-    afterEach(() => {
-      setAuthTokenProvider(null)
-      setUnauthorizedHandler(null)
-    })
-
-    it('sends both passwords and keeps this session signed in', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 204 } as Response)
-
-      const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      wireClient(auth)
-      await auth.changePassword('old-password', 'a-new-password')
-
-      const [url] = vi.mocked(fetch).mock.calls[0]
-      expect(url).toContain('/api/auth/password')
-      expect(auth.isAuthenticated).toBe(true)
-    })
-
-    it('reports a wrong current password without signing out, when the session is still good', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 401,
-          json: async () => ({ error: 'current password is incorrect' }),
-        } as Response)
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          json: async () => ({ id: 'u1', email: 'a@example.com' }),
-        } as Response)
-
-      const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      wireClient(auth)
-
-      await expect(auth.changePassword('wrong', 'a-new-password')).rejects.toBeInstanceOf(WrongCurrentPasswordError)
-      expect(auth.isAuthenticated).toBe(true)
-      expect(auth.sessionExpired).toBe(false)
-    })
-
-    it('expires the session when the 401 was the session dying, not the password', async () => {
-      const unauthorized = {
-        ok: false,
-        status: 401,
-        json: async () => ({ error: 'authentication required' }),
-      } as Response
-      vi.mocked(fetch).mockResolvedValueOnce(unauthorized).mockResolvedValueOnce(unauthorized)
-
-      const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      wireClient(auth)
-
-      await expect(auth.changePassword('old-password', 'a-new-password')).rejects.toBeInstanceOf(SessionExpiredError)
-      expect(auth.isAuthenticated).toBe(false)
-      expect(auth.sessionExpired).toBe(true)
-    })
-
-    it('treats having no session as an expiry, not a wrong password', async () => {
-      await expect(useAuthStore().changePassword('old-password', 'a-new-password'))
-        .rejects.toBeInstanceOf(SessionExpiredError)
-      expect(fetch).not.toHaveBeenCalled()
-    })
-
-    it('passes a weak-password refusal through untouched', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({
-        ok: false,
-        status: 422,
-        json: async () => ({ code: 'validation', detail: { faults: [{ field: 'new_password', rule: 'min_length' }] } }),
-      } as Response)
-
-      const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
-      wireClient(auth)
-
-      const err = await auth.changePassword('old-password', 'short').catch((e: unknown) => e)
-      expect(err).toBeInstanceOf(ApiError)
-      expect((err as ApiError).status).toBe(422)
-      expect(fetch).toHaveBeenCalledTimes(1)
-    })
-  })
-
   describe('logoutEverywhere', () => {
-    it('revokes every session, then signs out locally', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 204 } as Response)
+    it('revokes every session, then signs out locally and ends the WorkOS session', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       setAuthTokenProvider(() => auth.token)
       await auth.logoutEverywhere()
       setAuthTokenProvider(null)
@@ -405,15 +428,17 @@ describe('useAuthStore', () => {
       expect(new Headers((init as RequestInit).headers).get('Authorization')).toBe('Bearer tok-1')
       expect(auth.isAuthenticated).toBe(false)
       expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull()
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
     })
 
     it('stays signed in when the other sessions could not be revoked', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as Response)
+      vi.mocked(fetch).mockResolvedValueOnce(failed(500))
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       await expect(auth.logoutEverywhere()).rejects.toBeInstanceOf(ApiError)
       expect(auth.isAuthenticated).toBe(true)
+      expect(leave).not.toHaveBeenCalled()
     })
   })
 

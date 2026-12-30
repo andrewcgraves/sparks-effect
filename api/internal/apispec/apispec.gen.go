@@ -649,7 +649,10 @@ type InterchangePair struct {
 
 // InviteResponse defines model for InviteResponse.
 type InviteResponse struct {
-	// Url The website's set-password link carrying the invite token.
+	// ExpiresAt When the invitation lapses. Sending one again may not move it.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Url WorkOS's page for accepting the invitation, the same link it emails.
 	Url  string `json:"url"`
 	User User   `json:"user"`
 }
@@ -719,6 +722,9 @@ type LinkResponse struct {
 // LoginResponse defines model for LoginResponse.
 type LoginResponse struct {
 	ExpiresAt time.Time `json:"expires_at"`
+
+	// LogoutUrl Where to send the browser to end its WorkOS session when the person signs out. Given now so that it does not depend on this API answering then. Null when the session came from a password.
+	LogoutUrl *string `json:"logout_url"`
 
 	// Token Bearer session token.
 	Token string `json:"token"`
@@ -1249,6 +1255,11 @@ type ServiceSummary struct {
 	VehicleType      VehicleTypeSummary `json:"vehicle_type"`
 }
 
+// SignInResponse defines model for SignInResponse.
+type SignInResponse struct {
+	Url string `json:"url"`
+}
+
 // SnapCoord defines model for SnapCoord.
 type SnapCoord struct {
 	Lat float64 `json:"lat"`
@@ -1576,6 +1587,20 @@ type ChangePasswordJSONBody struct {
 	NewPassword     *string `json:"new_password,omitempty"`
 }
 
+// StartSignInJSONBody defines parameters for StartSignIn.
+type StartSignInJSONBody struct {
+	// CodeChallenge The S256 PKCE challenge, base64url without padding.
+	CodeChallenge string `json:"code_challenge"`
+	RedirectUri   string `json:"redirect_uri"`
+	State         string `json:"state"`
+}
+
+// CompleteSignInJSONBody defines parameters for CompleteSignIn.
+type CompleteSignInJSONBody struct {
+	Code         string `json:"code"`
+	CodeVerifier string `json:"code_verifier"`
+}
+
 // RedeemAccountTokenJSONBody defines parameters for RedeemAccountToken.
 type RedeemAccountTokenJSONBody struct {
 	Password *string `json:"password,omitempty"`
@@ -1667,21 +1692,35 @@ type CreateRouteJSONRequestBody CreateRouteJSONBody
 type ForceHandoverJSONRequestBody ForceHandoverJSONBody
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CreateUserJSONRequestBody CreateUserJSONBody
 
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody UpdateUserJSONBody
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type LoginJSONRequestBody LoginJSONBody
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody UpdateMeJSONBody
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ChangePasswordJSONRequestBody ChangePasswordJSONBody
 
+// StartSignInJSONRequestBody defines body for StartSignIn for application/json ContentType.
+type StartSignInJSONRequestBody StartSignInJSONBody
+
+// CompleteSignInJSONRequestBody defines body for CompleteSignIn for application/json ContentType.
+type CompleteSignInJSONRequestBody CompleteSignInJSONBody
+
 // RedeemAccountTokenJSONRequestBody defines body for RedeemAccountToken for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RedeemAccountTokenJSONRequestBody RedeemAccountTokenJSONBody
 
 // PutWorkerCacheJSONRequestBody defines body for PutWorkerCache for application/json ContentType.

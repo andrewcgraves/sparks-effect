@@ -8,11 +8,6 @@ import { chromium, type Browser, type Page, type Request } from 'playwright'
 export const DESKTOP = { width: 1280, height: 800 }
 export const PHONE = { width: 390, height: 844 }
 
-export interface Account {
-  email: string
-  password: string
-}
-
 export async function launch(): Promise<Browser> {
   // An environment with Chromium installed outside Playwright's cache can
   // point at it; otherwise `npx playwright install chromium` provides one.
@@ -24,14 +19,6 @@ export async function launch(): Promise<Browser> {
     console.error('\nNo Chromium for Playwright: run `npx playwright install chromium` in website/, or set VERIFY_CHROMIUM.')
     process.exit(1)
   }
-}
-
-export async function submitSignIn(page: Page, site: string, { email, password }: Account) {
-  await page.goto(`${site}/login`, { waitUntil: 'load' })
-  await page.getByTestId('email').fill(email)
-  await page.getByTestId('password').fill(password)
-  await page.getByTestId('submit').click()
-  await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 })
 }
 
 export function firstLine(err: unknown): string {

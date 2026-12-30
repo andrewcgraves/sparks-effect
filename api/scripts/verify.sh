@@ -4,9 +4,10 @@
 # whole thing; the subcommands let an agent poke at a change in between:
 #
 #   scripts/verify.sh            up, smoke, down; fails on any failed check or spec violation
-#   scripts/verify.sh up         build and start the API, its database and the proxy
+#   scripts/verify.sh up         build and start the API, its database, a fake
+#                                WorkOS and the proxy
 #   scripts/verify.sh smoke      run the smoke checks against what `up` started
-#   scripts/verify.sh token      print a bearer token for the bootstrap admin
+#   scripts/verify.sh token      sign the bootstrap admin in and print a bearer token
 #   scripts/verify.sh down       stop everything; fails if the proxy saw a spec violation
 #
 # The database, in order of preference:
@@ -17,8 +18,9 @@
 #                         answer 503 and their checks are skipped
 #
 # Any other variable the API reads (BOARDING_WAIT_POLICY, AMQP_URL, ...) passes
-# through from the caller's environment. The API runs from the state directory,
-# so a .env in api/ is not picked up.
+# through from the caller's environment, except WORKOS_*: sign-in always goes
+# through cmd/fakeworkos, never the real WorkOS. The API runs from the state
+# directory, so a .env in api/ is not picked up.
 
 set -euo pipefail
 
@@ -27,15 +29,18 @@ STATE=$API_DIR/bin/verify
 API_PORT=${VERIFY_API_PORT:-18080}
 PROXY_PORT=${VERIFY_PORT:-18081}
 BASE=http://127.0.0.1:$PROXY_PORT
+WORKOS_PORT=${VERIFY_WORKOS_PORT:-18082}
+WORKOS=http://127.0.0.1:$WORKOS_PORT
+# Where ../website/scripts/verify.sh serves the site.
+SITE=http://localhost:${VERIFY_SITE_PORT:-14173}
 DB_PORT=${VERIFY_DB_PORT:-15432}
 # Named after its port, so a run in another checkout never removes this one's.
 DB_CONTAINER=sparks-effect-verify-db-$DB_PORT
 DOCKER=${DOCKER:-docker}
 
-# Local-only credentials for a throwaway database. `up` refuses a database
-# that is not on this machine, so they never reach a real one.
+# An admin anyone can sign in as through the fake WorkOS. `up` refuses a
+# database that is not on this machine, so it is never made in a real one.
 ADMIN_EMAIL=verify@example.test
-ADMIN_PASSWORD=verify-local-only-password
 
 say() { printf 'verify: %s\n' "$*"; }
 die() { printf 'verify: %s\n' "$*" >&2; exit 1; }
@@ -71,7 +76,7 @@ is_local_url() {
 start_database() {
 	if [ -n "${VERIFY_DATABASE_URL:-}" ]; then
 		is_local_url "$VERIFY_DATABASE_URL" ||
-			die "VERIFY_DATABASE_URL must be a database on this machine: up provisions an admin with a known password"
+			die "VERIFY_DATABASE_URL must be a database on this machine: up provisions an admin anyone can sign in as"
 		echo "$VERIFY_DATABASE_URL" >"$STATE/database_url"
 		say "database: VERIFY_DATABASE_URL"
 		return
@@ -100,16 +105,18 @@ start_database() {
 }
 
 cmd_up() {
-	need go curl jq
+	need go curl jq openssl
 	[ -f "$STATE/api.pid" ] && die "already up (run 'scripts/verify.sh down' first)"
 	port_busy "$API_PORT" && die "port $API_PORT is in use; set VERIFY_API_PORT"
 	port_busy "$PROXY_PORT" && die "port $PROXY_PORT is in use; set VERIFY_PORT"
+	port_busy "$WORKOS_PORT" && die "port $WORKOS_PORT is in use; set VERIFY_WORKOS_PORT"
 	mkdir -p "$STATE"
 	rm -f "$STATE"/*.log "$STATE/violations"
 	trap 'cmd_down >/dev/null 2>&1 || true' EXIT
 
-	say "building the API and specproxy"
-	(cd "$API_DIR" && go build -o "$STATE/sparks-effect-api" ./cmd/api && go build -o "$STATE/specproxy" ./cmd/specproxy)
+	say "building the API, fakeworkos and specproxy"
+	(cd "$API_DIR" && go build -o "$STATE/sparks-effect-api" ./cmd/api &&
+		go build -o "$STATE/" ./cmd/fakeworkos ./cmd/specproxy)
 
 	start_database
 	local database_url
@@ -121,13 +128,17 @@ cmd_up() {
 		cd "$STATE"
 		export PORT=$API_PORT
 		export DATABASE_URL=$database_url
-		export BOOTSTRAP_ADMIN_EMAIL=$ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASSWORD
+		export BOOTSTRAP_ADMIN_EMAIL=$ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD=
+		export WORKOS_API_KEY=sk_fake_verify WORKOS_CLIENT_ID=client_fake_verify WORKOS_BASE_URL=$WORKOS
 		export WORKER_TOKEN=${WORKER_TOKEN:-verify-worker-token}
 		export ALLOW_LOCALHOST_CORS=true TRUSTED_PROXY_COUNT=0
 		export RATE_LIMIT_LOGIN_PER_MIN=${RATE_LIMIT_LOGIN_PER_MIN:-0}
 		export RATE_LIMIT_COMPILE_PER_MIN=${RATE_LIMIT_COMPILE_PER_MIN:-0}
 		export RATE_LIMIT_ISOCHRONE_PER_MIN=${RATE_LIMIT_ISOCHRONE_PER_MIN:-0}
 		export RATE_LIMIT_SNAP_STOPS_PER_MIN=${RATE_LIMIT_SNAP_STOPS_PER_MIN:-0}
+		nohup ./fakeworkos -listen "127.0.0.1:$WORKOS_PORT" -api-key "$WORKOS_API_KEY" -client-id "$WORKOS_CLIENT_ID" \
+			-redirect-uris "$SITE/auth/callback" -sign-out-uri "$SITE/" -users "$ADMIN_EMAIL" >workos.log 2>&1 &
+		echo $! >workos.pid
 		nohup ./sparks-effect-api >api.log 2>&1 &
 		echo $! >api.pid
 		nohup ./specproxy -listen "127.0.0.1:$PROXY_PORT" -upstream "http://127.0.0.1:$API_PORT" \
@@ -145,17 +156,30 @@ cmd_up() {
 
   API, spec-checked:  $BASE   (every response is checked against openapi.yaml)
   API, direct:        http://127.0.0.1:$API_PORT
-  Admin:              $ADMIN_EMAIL / $ADMIN_PASSWORD
+  Admin:              $ADMIN_EMAIL (the fake WorkOS asks for no password)
   Bearer token:       TOKEN=\$(scripts/verify.sh token)
-  Logs:               $STATE/api.log, $STATE/proxy.log
+  Logs:               $STATE/api.log, $STATE/proxy.log, $STATE/workos.log
   Stop:               scripts/verify.sh down   (fails if the proxy saw a spec violation)
 
 EOF
 }
 
+# The website's sign-in, with curl as the browser. Prints the API's answer.
+sign_in() {
+	local verifier challenge page back code
+	verifier=$(openssl rand -hex 32)
+	challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+	page=$(curl -sf -X POST "$BASE/api/auth/sign-in" -H 'Content-Type: application/json' \
+		-d "{\"redirect_uri\":\"$SITE/auth/callback\",\"state\":\"verify\",\"code_challenge\":\"$challenge\"}" | jq -er .url)
+	back=$(curl -sf -o /dev/null -w '%{redirect_url}' --data-urlencode "email=$ADMIN_EMAIL" \
+		"${page/user_management\/authorize/authkit/sign-in}")
+	code=${back#*code=}
+	curl -sf -X POST "$BASE/api/auth/sign-in/complete" -H 'Content-Type: application/json' \
+		-d "{\"code\":\"${code%%&*}\",\"code_verifier\":\"$verifier\"}"
+}
+
 cmd_token() {
-	curl -sf -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
-		-d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | jq -er .token
+	sign_in | jq -er .token
 }
 
 FAILED=0
@@ -205,9 +229,18 @@ cmd_smoke() {
 		check 401 GET /api/internal/worker
 
 		say "smoke: signed in"
-		local token
-		token=$(cmd_token) || { echo "  FAIL  could not log in as $ADMIN_EMAIL"; FAILED=1; token=""; }
-		if [ -n "$token" ]; then
+		local session token
+		session=$(sign_in) || { echo "  FAIL  could not sign in as $ADMIN_EMAIL"; FAILED=1; session=""; }
+		if [ -n "$session" ]; then
+			token=$(jq -r .token <<<"$session")
+			local logout_url
+			logout_url=$(jq -r .logout_url <<<"$session")
+			if [ "${logout_url#"$WORKOS/"}" != "$logout_url" ]; then
+				printf '  ok    signing in says where to end the WorkOS session\n'
+			else
+				printf '  FAIL  logout_url is %s, want one at %s\n' "$logout_url" "$WORKOS"
+				FAILED=1
+			fi
 			local auth=(-H "Authorization: Bearer $token")
 			check 200 GET /api/auth/me "${auth[@]}"
 			check 200 GET /api/me/scenarios "${auth[@]}"
@@ -254,6 +287,7 @@ stop_pid() {
 cmd_down() {
 	stop_pid proxy
 	stop_pid api
+	stop_pid workos
 	if [ -f "$STATE/docker" ]; then
 		"$DOCKER" rm -f "$(cat "$STATE/docker")" >/dev/null 2>&1 || true
 		rm -f "$STATE/docker"

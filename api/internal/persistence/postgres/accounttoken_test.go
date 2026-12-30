@@ -21,43 +21,6 @@ func mustNewToken(t *testing.T) (raw, hash string) {
 	return raw, hash
 }
 
-func TestInviteCreatesAPasswordlessUserAndALiveToken(t *testing.T) {
-	ctx := context.Background()
-	repo, url := freshRepo(t)
-
-	raw, hash := mustNewToken(t)
-	u := account.User{ID: ownerAID, Email: "invitee@example.com", Name: "Invitee"}
-	expires := time.Now().Add(7 * 24 * time.Hour)
-	if err := repo.CreateInvite(ctx, u, account.Token{
-		TokenHash: hash, Purpose: account.TokenPurposeInvite, ExpiresAt: expires,
-	}); err != nil {
-		t.Fatalf("CreateInvite: %v", err)
-	}
-
-	if _, _, found, err := repo.GetUserCredentialsByEmail(ctx, u.Email); err != nil || !found {
-		t.Fatalf("invited user: found=%v err=%v", found, err)
-	}
-	if n := queryInt(t, url, `SELECT count(*) FROM users WHERE email = $1 AND password_hash = ''`, u.Email); n != 1 {
-		t.Errorf("invited user should have no usable password; matching rows = %d", n)
-	}
-
-	tok, owner, found, err := repo.GetAccountToken(ctx, auth.HashToken(raw))
-	if err != nil || !found {
-		t.Fatalf("GetAccountToken: found=%v err=%v", found, err)
-	}
-	if tok.Purpose != account.TokenPurposeInvite || owner.Email != u.Email {
-		t.Errorf("GetAccountToken = %+v, %+v", tok, owner)
-	}
-	if !tok.ExpiresAt.Round(time.Second).Equal(expires.Round(time.Second)) {
-		t.Errorf("expires_at = %v, want %v", tok.ExpiresAt, expires)
-	}
-
-	if n := queryInt(t, url,
-		`SELECT count(*) FROM account_tokens t WHERE strpos(t::text, $1) > 0`, raw); n != 0 {
-		t.Errorf("raw token appears in %d account_tokens rows; only its hash may be stored", n)
-	}
-}
-
 func TestRedeemingATokenSetsThePasswordAndReplacesSessions(t *testing.T) {
 	ctx := context.Background()
 	repo, url := freshRepo(t)

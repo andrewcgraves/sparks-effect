@@ -14,8 +14,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a passwordless account and a seven-day invite link
-         * @description The email is trimmed and lower-cased. 400 when email is missing, 409 when an account with that email exists.
+         * Create an account and have WorkOS email its owner an invitation
+         * @description The email is trimmed and lower-cased. The invitation lasts seven days. Inviting an address again while nobody has signed in with it updates the name and is_admin and sends the invitation again, which is how an expired one is reissued and how a 502 is retried. 400 when email is not an email address; 409 when the account already has a way to sign in or is disabled; 502 (code identity_provider_unavailable) when the account was saved but WorkOS did not send the invitation; 503 when the API has no WorkOS credentials.
          */
         post: operations["createInvite"];
         delete?: never;
@@ -96,6 +96,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account with a password
+         * @deprecated
          * @description The email is trimmed and lower-cased. 400 when email or password is missing, 422 (code validation) when the password fails the policy, 409 when an account with that email exists.
          */
         post: operations["createUser"];
@@ -136,6 +137,7 @@ export interface paths {
         put?: never;
         /**
          * Mint a one-hour password-reset link for an account
+         * @deprecated
          * @description Issued for a disabled account too; the link does nothing until the account is re-enabled. No request body is read.
          */
         post: operations["createResetLink"];
@@ -156,6 +158,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password and receive a session token
+         * @deprecated
          * @description Public and behind the login rate limiter (shared with the account-token routes and password change). An unknown email and a wrong password both answer 401 with the same body. There is no registration endpoint.
          */
         post: operations["login"];
@@ -174,7 +177,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the caller's current session */
+        /**
+         * End the caller's current session
+         * @description A browser that signed in through WorkOS still holds a session there, and is signed straight back in until it visits the logout_url its sign-in answered.
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -214,6 +220,7 @@ export interface paths {
         put?: never;
         /**
          * Change the signed-in user's password
+         * @deprecated
          * @description Keeps the calling session and revokes the others. 401 when the current password is wrong; 422 (code validation, field new_password) when the new one fails the password policy; 409 when the account changed during the request (concurrent change, revoked session or disable). Shares the login rate limiter.
          */
         post: operations["changePassword"];
@@ -232,8 +239,51 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign the caller out everywhere, including this session */
+        /**
+         * Sign the caller out everywhere, including this session
+         * @description Ends the caller's other WorkOS sessions too; this browser's own ends when it visits the logout_url its sign-in answered. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code identity_provider_unavailable), so the caller can try again.
+         */
         post: operations["revokeAllSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the WorkOS page to send the browser to
+         * @description Public. The caller keeps the state and the PKCE code verifier; WorkOS sends the browser back to redirect_uri with a code and that state. WorkOS holds the list of redirect URIs it allows. 400 when any field is missing; 503 when the API has no WorkOS credentials.
+         */
+        post: operations["startSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-in/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange the code WorkOS sent back for a session token
+         * @description Public and behind the login rate limiter. A code works once. Never 401, which means a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account here is theirs; accounts are by invitation and this never creates one. Its detail carries logout_url: the person is still signed in at WorkOS, so they must visit it before they can try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not be asked. 503 when the API has no WorkOS credentials.
+         */
+        post: operations["completeSignIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,12 +302,14 @@ export interface paths {
         };
         /**
          * Look up an invite or reset link before setting a password
+         * @deprecated
          * @description Public, behind the login rate limiter. Unknown, used, expired and disabled-account tokens all answer the same 404.
          */
         get: operations["getAccountToken"];
         put?: never;
         /**
          * Set a password with an invite or reset link and sign in
+         * @deprecated
          * @description Public, behind the login rate limiter. Consumes the token, sets the password and starts a session. 422 (code validation) when the password fails the policy; 404 for any token that is not usable.
          */
         post: operations["redeemAccountToken"];
@@ -1455,8 +1507,13 @@ export interface components {
         };
         InviteResponse: {
             user: components["schemas"]["User"];
-            /** @description The website's set-password link carrying the invite token. */
+            /** @description WorkOS's page for accepting the invitation, the same link it emails. */
             url: string;
+            /**
+             * Format: date-time
+             * @description When the invitation lapses. Sending one again may not move it.
+             */
+            expires_at: string;
         };
         IsochroneKey: {
             compile_job_id: string;
@@ -1516,6 +1573,8 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             user: components["schemas"]["User"];
+            /** @description Where to send the browser to end its WorkOS session when the person signs out. Given now so that it does not depend on this API answering then. Null when the session came from a password. */
+            logout_url: string | null;
         };
         /** @description Always present on a TransitGraph (omitempty has no effect on a struct); {} when there is nothing to report. */
         MergeReport: {
@@ -1964,6 +2023,9 @@ export interface components {
             stop_count: number;
             frequency_windows: components["schemas"]["FrequencyWindow"][] | null;
         };
+        SignInResponse: {
+            url: string;
+        };
         SnapCoord: {
             /** Format: double */
             lat: number;
@@ -2227,7 +2289,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new account and its invite link. */
+            /** @description The invited account and its invitation link. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2241,6 +2303,7 @@ export interface operations {
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             413: components["responses"]["Error"];
+            502: components["responses"]["Error"];
             503: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
@@ -2652,6 +2715,74 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    redirect_uri: string;
+                    state: string;
+                    /** @description The S256 PKCE challenge, base64url without padding. */
+                    code_challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Where to send the browser. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    completeSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    code_verifier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
             503: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };

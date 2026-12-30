@@ -45,9 +45,13 @@ paths:
       operationId: createInvite
       tags:
       - admin
-      summary: Create a passwordless account and a seven-day invite link
-      description: The email is trimmed and lower-cased. 400 when email is missing, 409 when an account
-        with that email exists.
+      summary: Create an account and have WorkOS email its owner an invitation
+      description: The email is trimmed and lower-cased. The invitation lasts seven days. Inviting an
+        address again while nobody has signed in with it updates the name and is_admin and sends the
+        invitation again, which is how an expired one is reissued and how a 502 is retried. 400 when
+        email is not an email address; 409 when the account already has a way to sign in or is disabled; 502 (code
+        identity_provider_unavailable) when the account was saved but WorkOS did not send the
+        invitation; 503 when the API has no WorkOS credentials.
       security:
       - session: []
       requestBody:
@@ -67,7 +71,7 @@ paths:
                   type: boolean
       responses:
         '201':
-          description: The new account and its invite link.
+          description: The invited account and its invitation link.
           content:
             application/json:
               schema:
@@ -81,6 +85,8 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '413':
+          $ref: '#/components/responses/Error'
+        '502':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -305,6 +311,7 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: createUser
+      deprecated: true
       tags:
       - admin
       summary: Create an account with a password
@@ -408,6 +415,7 @@ paths:
   /api/admin/users/{id}/reset-link:
     post:
       operationId: createResetLink
+      deprecated: true
       tags:
       - admin
       summary: Mint a one-hour password-reset link for an account
@@ -441,6 +449,7 @@ paths:
   /api/auth/login:
     post:
       operationId: login
+      deprecated: true
       tags:
       - auth
       summary: Sign in with email and password and receive a session token
@@ -484,6 +493,8 @@ paths:
       tags:
       - auth
       summary: End the caller's current session
+      description: A browser that signed in through WorkOS still holds a session there, and is signed
+        straight back in until it visits the logout_url its sign-in answered.
       security:
       - session: []
       responses:
@@ -557,6 +568,7 @@ paths:
   /api/auth/password:
     post:
       operationId: changePassword
+      deprecated: true
       tags:
       - auth
       summary: Change the signed-in user's password
@@ -602,12 +614,109 @@ paths:
       tags:
       - auth
       summary: Sign the caller out everywhere, including this session
+      description: Ends the caller's other WorkOS sessions too; this browser's own ends when it visits
+        the logout_url its sign-in answered. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code
+        identity_provider_unavailable), so the caller can try again.
       security:
       - session: []
       responses:
         '204':
           description: Every session of the caller is deleted.
         '401':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/sign-in:
+    post:
+      operationId: startSignIn
+      tags:
+      - auth
+      summary: Get the WorkOS page to send the browser to
+      description: Public. The caller keeps the state and the PKCE code verifier; WorkOS sends the browser
+        back to redirect_uri with a code and that state. WorkOS holds the list of redirect URIs it
+        allows. 400 when any field is missing; 503 when the API has no WorkOS credentials.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - redirect_uri
+              - state
+              - code_challenge
+              properties:
+                redirect_uri:
+                  type: string
+                state:
+                  type: string
+                code_challenge:
+                  type: string
+                  description: The S256 PKCE challenge, base64url without padding.
+      responses:
+        '200':
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/auth/sign-in/complete:
+    post:
+      operationId: completeSignIn
+      tags:
+      - auth
+      summary: Exchange the code WorkOS sent back for a session token
+      description: 'Public and behind the login rate limiter. A code works once. Never 401, which means
+        a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or
+        the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account
+        here is theirs; accounts are by invitation and this never creates one. Its detail carries
+        logout_url: the person is still signed in at WorkOS, so they must visit it before they can
+        try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not
+        be asked. 503 when the API has no WorkOS credentials.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - code_verifier
+              properties:
+                code:
+                  type: string
+                code_verifier:
+                  type: string
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -623,6 +732,7 @@ paths:
         type: string
     get:
       operationId: getAccountToken
+      deprecated: true
       tags:
       - auth
       summary: Look up an invite or reset link before setting a password
@@ -646,6 +756,7 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: redeemAccountToken
+      deprecated: true
       tags:
       - auth
       summary: Set a password with an invite or reset link and sign in
@@ -3226,7 +3337,7 @@ components:
     session:
       type: http
       scheme: bearer
-      description: The session token from POST /api/auth/login or a redeemed account token.
+      description: The session token from POST /api/auth/sign-in/complete.
     worker:
       type: http
       scheme: bearer
@@ -3539,10 +3650,15 @@ components:
           $ref: '#/components/schemas/User'
         url:
           type: string
-          description: The website's set-password link carrying the invite token.
+          description: WorkOS's page for accepting the invitation, the same link it emails.
+        expires_at:
+          type: string
+          format: date-time
+          description: When the invitation lapses. Sending one again may not move it.
       required:
       - user
       - url
+      - expires_at
     IsochroneKey:
       type: object
       properties:
@@ -3673,10 +3789,17 @@ components:
           format: date-time
         user:
           $ref: '#/components/schemas/User'
+        logout_url:
+          type: string
+          nullable: true
+          description: Where to send the browser to end its WorkOS session when the person signs out.
+            Given now so that it does not depend on this API answering then. Null when the session
+            came from a password.
       required:
       - token
       - expires_at
       - user
+      - logout_url
     MergeReport:
       type: object
       properties:
@@ -4760,6 +4883,13 @@ components:
       - provenance
       - stop_count
       - frequency_windows
+    SignInResponse:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+      - url
     SnapCoord:
       type: object
       properties:

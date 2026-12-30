@@ -29,8 +29,7 @@ export async function startRecording(page: Page, file: string) {
   const now = () => Date.now() - began
   const moments: Moment[] = []
   const phone: Span[] = []
-  const nameActions = () => screencast.showActions({ position: 'bottom', duration: ACTION_MS, fontSize: 18 })
-  await nameActions()
+  await screencast.showActions({ position: 'bottom', duration: ACTION_MS, fontSize: 18 })
   let strip = await screencast.showOverlay('')
 
   async function during<T>(label: string, work: () => Promise<T>): Promise<T> {
@@ -72,12 +71,6 @@ export async function startRecording(page: Page, file: string) {
       const last = phone.at(-1)
       if (toPhone && last?.to !== Infinity) phone.push({ from: now(), to: Infinity })
       if (!toPhone && last?.to === Infinity) last.to = now()
-    },
-    // An action's name includes the text it types, which here is a password.
-    async unnamed(work: () => Promise<unknown>) {
-      await screencast.hideActions()
-      await work()
-      await nameActions()
     },
     // A screenshot is of the site, without anything the recording draws on it.
     async undrawn(work: () => Promise<unknown>) {

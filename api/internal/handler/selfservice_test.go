@@ -12,6 +12,7 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
 	"github.com/andrewcgraves/sparks-effect-api/internal/handler"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 func (f *fakeAuthStore) recordByID(id string) (string, userRecord, bool) {
@@ -55,6 +56,10 @@ func (f *fakeAuthStore) ChangePassword(_ context.Context, c account.PasswordChan
 		}
 	}
 	return true, nil
+}
+
+func (f *fakeAuthStore) GetWorkOSLink(context.Context, string, string) (account.WorkOSLink, error) {
+	return account.WorkOSLink{}, f.failWith
 }
 
 func (f *fakeAuthStore) DeleteUserSessions(_ context.Context, userID string) error {
@@ -190,7 +195,7 @@ func TestRevokeAllSessionsLeavesTheUserNone(t *testing.T) {
 	store.addSession(t, signedInUser.ID)
 	_, admins := store.addSession(t, "admin-1")
 
-	rec := callAs(t, handler.RevokeAllSessions(store), http.MethodPost, "/api/auth/sessions/revoke-all", token, signedInUser, "")
+	rec := callAs(t, handler.RevokeAllSessions(store, workos.New(workos.Config{})), http.MethodPost, "/api/auth/sessions/revoke-all", token, signedInUser, "")
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204; body %s", rec.Code, rec.Body.String())

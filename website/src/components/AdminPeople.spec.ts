@@ -7,7 +7,6 @@ vi.mock('../api/admin', async (importOriginal) => ({
   listUsers: vi.fn(),
   updateUser: vi.fn(),
   createInvite: vi.fn(),
-  createResetLink: vi.fn(),
 }))
 
 const confirm = vi.fn()
@@ -17,7 +16,7 @@ vi.mock('../composables/useToast', () => ({ useToast: () => ({ show: toast }) })
 
 import AdminPeople from './AdminPeople.vue'
 import { seriousA11yViolations } from '../test/axe'
-import { createInvite, createResetLink, listUsers, updateUser, type AdminUser } from '../api/admin'
+import { createInvite, listUsers, updateUser, type AdminUser } from '../api/admin'
 import { ApiError } from '../api/authoring/client'
 import { useAuthStore } from '../stores/auth'
 
@@ -73,7 +72,6 @@ describe('AdminPeople', () => {
     vi.mocked(listUsers).mockReset()
     vi.mocked(updateUser).mockReset().mockResolvedValue({ id: 'x' })
     vi.mocked(createInvite).mockReset()
-    vi.mocked(createResetLink).mockReset()
     confirm.mockReset()
     toast.mockReset()
   })
@@ -186,48 +184,17 @@ describe('AdminPeople', () => {
     })
   })
 
-  describe('reset links', () => {
-    it('shows the link for one account with its expiry, ready to copy', async () => {
-      vi.mocked(createResetLink).mockResolvedValue({ url: 'https://site/set-password?token=r1' })
-      const wrapper = await mountPeople()
-
-      await action(wrapper, 'bo', 'reset-link').trigger('click')
-      await flushPromises()
-
-      expect(createResetLink).toHaveBeenCalledWith('bo')
-      const issued = wrapper.get('[data-testid="issued-link"]')
-      expect(issued.text()).toContain('bo@example.com')
-      expect(issued.text()).toContain('Expires')
-      expect((issued.get('input').element as HTMLInputElement).value).toBe('https://site/set-password?token=r1')
-      expect(issued.find('[data-testid="copy-link"]').exists()).toBe(true)
-    })
-
-    it('replaces an earlier link with the new one', async () => {
-      vi.mocked(createResetLink)
-        .mockResolvedValueOnce({ url: 'https://site/a' })
-        .mockResolvedValueOnce({ url: 'https://site/b' })
-      const wrapper = await mountPeople()
-
-      await action(wrapper, 'bo', 'reset-link').trigger('click')
-      await flushPromises()
-      await action(wrapper, 'cy', 'reset-link').trigger('click')
-      await flushPromises()
-
-      expect(wrapper.findAll('[data-testid="issued-link"]')).toHaveLength(1)
-      expect(wrapper.get('[data-testid="issued-link"]').text()).toContain('cy@example.com')
-    })
-  })
-
   describe('inviting', () => {
     async function openInvite(wrapper: VueWrapper) {
       await wrapper.get('[data-testid="invite-open"]').trigger('click')
       return wrapper.get('[data-testid="invite-form"]')
     }
 
-    it('creates the account and shows its link, then reads the list again', async () => {
+    it('says the invite was emailed and shows its link and expiry, then reads the list again', async () => {
       vi.mocked(createInvite).mockResolvedValue({
         user: { id: 'di', email: 'di@example.com', name: 'Di', is_admin: true },
-        url: 'https://site/set-password?token=i1',
+        url: 'https://workos.example/invite?token=i1',
+        expires_at: '2031-03-04T12:00:00Z',
       })
       const wrapper = await mountPeople()
 
@@ -241,8 +208,11 @@ describe('AdminPeople', () => {
       expect(createInvite).toHaveBeenCalledWith({ email: 'di@example.com', name: 'Di', is_admin: true })
       expect(wrapper.find('[data-testid="invite-form"]').exists()).toBe(false)
       const issued = wrapper.get('[data-testid="issued-link"]')
-      expect(issued.text()).toContain('di@example.com')
-      expect((issued.get('input').element as HTMLInputElement).value).toBe('https://site/set-password?token=i1')
+      expect(issued.text()).toContain('emailed to di@example.com')
+      expect(issued.text()).toMatch(/Expires .*2031/)
+      expect(issued.text()).toContain('invite the same address again')
+      expect(issued.find('[data-testid="copy-link"]').exists()).toBe(true)
+      expect((issued.get('input').element as HTMLInputElement).value).toBe('https://workos.example/invite?token=i1')
       expect(listUsers).toHaveBeenCalledTimes(2)
     })
 

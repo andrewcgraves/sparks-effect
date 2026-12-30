@@ -14,6 +14,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type Locator, type Page } from 'playwright'
+import { acceptInvitation, sessionToken, signInAs } from './sign-in.ts'
 
 type LngLat = [number, number]
 
@@ -29,7 +30,6 @@ const API = new URL(args.api).origin
 const DIST = args.dist
 const OUT = args.out
 const EMAIL = process.env.VERIFY_EMAIL ?? ''
-const PASSWORD = process.env.VERIFY_PASSWORD ?? ''
 const BASEMAP = 'https://tiles.openfreemap.org/styles/positron'
 
 // A database can outlive a run, so every name is new.
@@ -214,14 +214,6 @@ async function standIn(page: Page, realBasemap: boolean): Promise<void> {
   })
 }
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto(`${SITE}/login`)
-  await id(page, 'email').fill(EMAIL)
-  await id(page, 'password').fill(PASSWORD)
-  await id(page, 'submit').click()
-  await page.waitForURL((url) => url.pathname !== '/login')
-}
-
 async function api(token: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   const response = await fetch(API + path, {
     method,
@@ -230,12 +222,6 @@ async function api(token: string, method: string, path: string, body?: unknown):
   })
   const text = await response.text()
   return { status: response.status, body: text ? JSON.parse(text) : null }
-}
-
-async function signInByApi(email: string, password: string): Promise<string> {
-  const { status, body } = await api('', 'POST', '/api/auth/login', { email, password })
-  if (status !== 200) throw new Error(`signing in as ${email} answered ${status}`)
-  return (body as { token: string }).token
 }
 
 interface OwnedRoute {
@@ -263,7 +249,7 @@ async function film(browser: Browser, realBasemap: boolean): Promise<void> {
   page.setDefaultTimeout(20_000)
   watch(page)
   await standIn(page, realBasemap)
-  await signIn(page)
+  await signInAs(page, SITE, EMAIL)
   await openBuilder(page)
   await page.waitForTimeout(3_000)
   const glide = async (at: LngLat) => {
@@ -299,8 +285,8 @@ async function main(): Promise<void> {
   page.setDefaultTimeout(20_000)
   watch(page)
   await standIn(page, realBasemap)
-  await signIn(page)
-  const token = await signInByApi(EMAIL, PASSWORD)
+  await signInAs(page, SITE, EMAIL)
+  const token = await sessionToken(page)
 
   await check('SPA-90', 'tells a new author a route from a line, and leads to drawing one', async () => {
     await page.goto(`${SITE}/authoring`)
@@ -560,10 +546,13 @@ async function main(): Promise<void> {
   }, page, '10-my-routes')
 
   await check('SPA-407', "keeps the route out of another author's sight", async () => {
-    const other = { email: `verify-${RUN}@example.test`, password: `verify-other-${RUN}-local-only` }
-    const created = await api(token, 'POST', '/api/admin/users', other)
-    expect(created.status === 201, `creating a second author answered ${created.status}`)
-    const theirs = await signInByApi(other.email, other.password)
+    const invited = await api(token, 'POST', '/api/admin/invites', { email: `verify-${RUN}@example.test` })
+    expect(invited.status === 201, `inviting a second author answered ${invited.status}`)
+    const elsewhere = await browser.newContext()
+    const guest = await elsewhere.newPage()
+    await acceptInvitation(guest, SITE, (invited.body as { url: string }).url)
+    const theirs = await sessionToken(guest)
+    await elsewhere.close()
     const mine = (await api(theirs, 'GET', '/api/me/routes')).body as OwnedRoute[]
     const curated = (await api(theirs, 'GET', '/api/routes')).body as OwnedRoute[]
     const seen = [...mine, ...curated].some((r) => r.name === ROUTE_NAME)
@@ -588,7 +577,7 @@ async function main(): Promise<void> {
   small.setDefaultTimeout(20_000)
   watch(small)
   await standIn(small, realBasemap)
-  await signIn(small)
+  await signInAs(small, SITE, EMAIL)
   await openBuilder(small)
   await check('SPA-90', 'works on a phone: two taps, nothing off the side of the screen', async () => {
     for (const at of [SAN_FRANCISCO, SAN_JOSE]) {

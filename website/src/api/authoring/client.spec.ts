@@ -311,7 +311,7 @@ describe('unauthorized handler', () => {
     setUnauthorizedHandler(onUnauthorized)
     vi.mocked(fetch).mockResolvedValueOnce(unauthorized)
 
-    await expect(apiRequest('/api/auth/login', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 })
+    await expect(apiRequest('/api/auth/sign-in/complete', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 })
     expect(onUnauthorized).not.toHaveBeenCalled()
   })
 
@@ -348,7 +348,7 @@ describe('unauthorized handler', () => {
   it('does not mark a 401 sent without a session as a session expiry', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(unauthorized)
 
-    const err = await apiRequest('/api/auth/login', { method: 'POST', body: '{}' }).catch((e: unknown) => e)
+    const err = await apiRequest('/api/auth/sign-in/complete', { method: 'POST', body: '{}' }).catch((e: unknown) => e)
     expect(isSessionExpiry(err)).toBe(false)
   })
 })

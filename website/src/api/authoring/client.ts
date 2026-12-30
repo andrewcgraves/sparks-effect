@@ -32,7 +32,7 @@ function retryAfterSeconds(res: Response): number | undefined {
 }
 
 // A 401 on a request sent with the session token: the session itself is gone,
-// unlike a 401 without one (a wrong password at login). Still an ApiError(401),
+// unlike a 401 on an explicit token (an ended session being revoked). Still an ApiError(401),
 // so authoringFault words it like any other expiry.
 export class SessionExpiredError extends ApiError {
   constructor(message: string, code?: string, detail?: unknown) {

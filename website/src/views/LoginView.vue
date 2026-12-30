@@ -1,57 +1,35 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { ApiError } from '../api/authoring'
 import { SESSION_EXPIRED_FAULT } from '../api/authoringFault'
+import { signInFault } from '../api/signInFault'
+import { safeRedirect } from '../auth/safeRedirect'
 import { PRIMARY_BUTTON_CLASS } from '../components/buttonStyles'
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../components/fieldStyles'
 import PageHeader from '../components/PageHeader.vue'
 import { TILE_CLASS } from '../components/tileStyles'
 
-const email = ref('')
-const password = ref('')
 const error = ref('')
-const loading = ref(false)
+const leaving = ref(false)
 
 const auth = useAuthStore()
-const router = useRouter()
 const route = useRoute()
 
 // The expiry notice explains this one visit; a later, unrelated visit to sign
 // in should not still be told its session expired.
 onBeforeUnmount(() => { auth.sessionExpired = false })
 
-// The ?redirect= destination, if it is a path on this site. Anything else — an
-// absolute or protocol-relative URL, or a path a browser would read as one
-// (`/\\host`) — is dropped, so a crafted sign-in link cannot send the user
-// off-site once they have authenticated.
-function safeRedirect(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.startsWith('/')) return null
-  if (value.startsWith('//') || value.startsWith('/\\')) return null
-  try {
-    const resolved = new URL(value, window.location.origin)
-    return resolved.origin === window.location.origin ? value : null
-  } catch {
-    return null
-  }
-}
-
-async function handleSubmit() {
-  if (!email.value || !password.value || loading.value) return
-  loading.value = true
+async function signIn(): Promise<void> {
+  leaving.value = true
   error.value = ''
   try {
-    await auth.login(email.value, password.value)
-    await router.push(safeRedirect(route.query.redirect) ?? '/authoring')
+    await auth.beginSignIn(safeRedirect(route.query.redirect))
   } catch (err: unknown) {
-    // The API returns a generic 401 for any bad credential (unknown email,
-    // wrong password, no password set) to avoid account enumeration.
-    error.value = err instanceof ApiError && err.status === 401
-      ? 'Invalid email or password.'
-      : 'Something went wrong signing in. Try again.'
+    error.value = signInFault(err)
   } finally {
-    loading.value = false
+    // Also on the way out: a browser that keeps this page and shows it again
+    // on Back would otherwise show a button that no longer works.
+    leaving.value = false
   }
 }
 </script>
@@ -73,40 +51,19 @@ async function handleSubmit() {
         {{ SESSION_EXPIRED_FAULT }}
       </p>
 
-      <form
-        :class="[TILE_CLASS, 'mt-6 flex flex-col gap-4']"
-        @submit.prevent="handleSubmit"
-      >
-        <label :class="FIELD_LABEL_CLASS">
-          Email
-          <input
-            v-model="email"
-            :class="FIELD_INPUT_CLASS"
-            data-testid="email"
-            type="email"
-            autocomplete="username"
-          >
-        </label>
-        <label :class="FIELD_LABEL_CLASS">
-          Password
-          <input
-            v-model="password"
-            :class="FIELD_INPUT_CLASS"
-            data-testid="password"
-            type="password"
-            autocomplete="current-password"
-          >
-        </label>
-
+      <div :class="[TILE_CLASS, 'mt-6 flex flex-col gap-4']">
+        <p class="t-small text-ink-muted">
+          You'll sign in on a separate page, run for us by WorkOS, and come back here.
+        </p>
         <button
-          type="submit"
-          :class="[PRIMARY_BUTTON_CLASS, 'mt-1']"
-          data-testid="submit"
-          :disabled="!email || !password || loading"
+          type="button"
+          :class="PRIMARY_BUTTON_CLASS"
+          data-testid="sign-in"
+          :disabled="leaving"
+          @click="signIn"
         >
-          {{ loading ? 'Signing in…' : 'Sign in' }}
+          Sign in
         </button>
-
         <p
           v-if="error"
           class="t-small text-error"
@@ -115,7 +72,7 @@ async function handleSubmit() {
         >
           {{ error }}
         </p>
-      </form>
+      </div>
     </div>
   </main>
 </template>

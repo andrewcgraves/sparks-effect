@@ -1,14 +1,18 @@
-import { redactPath } from '../analytics/redact'
+import { redactPath, SIGN_IN_PARAMS } from '../analytics/redact'
 
 const REDACTED = '[redacted]'
 
 // Keys whose value is a credential whatever it looks like. Matched anywhere in
 // the key (`sessionToken`, `new_password`): redacting a harmless field costs
 // less than missing one.
-const SECRET_KEY = /password|token|authorization|cookie|secret/i
+// `code` and `state` are left out: as keys they are an error's code and ordinary
+// state, and the sign-in ones only travel in a URL.
+const SECRET_KEY = /password|token|authorization|cookie|secret|verifier/i
 
 const BEARER = /(bearer\s+)[^\s"',;]+/gi
-const TOKEN_PARAM = /([?&]token=)[^&#\s"']+/gi
+const SECRET_PARAM = new RegExp(`([?&](?:${SIGN_IN_PARAMS.join('|')})=)[^&#\\s"']+`, 'gi')
+// The body that spends a sign-in code, quoted whole in a message.
+const VERIFIER_FIELD = /(code_?verifier\\?["']?\s*[:=]\s*\\?["']?)[\w~.-]+/gi
 // A set-password link (`/welcome/<token>`) inside a URL or a message.
 const WELCOME_PATH = /\/welcome\/[^\s"'?#]+/g
 // The API path that reads and redeems that same token (`/api/auth/tokens/<token>`),
@@ -22,7 +26,8 @@ function scrubString(value: string, secrets: readonly string[]): string {
   }
   return out
     .replace(BEARER, `$1${REDACTED}`)
-    .replace(TOKEN_PARAM, `$1${REDACTED}`)
+    .replace(SECRET_PARAM, `$1${REDACTED}`)
+    .replace(VERIFIER_FIELD, `$1${REDACTED}`)
     .replace(WELCOME_PATH, (path) => redactPath(path))
     .replace(TOKENS_PATH, `$1${REDACTED}`)
 }

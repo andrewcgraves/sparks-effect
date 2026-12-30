@@ -8,7 +8,8 @@
 //
 // PAGES and SIGNED_IN_PAGES add pages, space-separated, each a path with an
 // optional `|selector` that must become visible: `/routes/foo|h1`. SIGNED_IN_PAGES
-// are visited after signing in through /login with VERIFY_EMAIL and VERIFY_PASSWORD.
+// are visited after signing in through /login as VERIFY_EMAIL, and before signing
+// out again.
 //
 // Requests to other hosts (map tiles, fonts, analytics) may be blocked where
 // this runs, so their failures are listed but do not fail the run.
@@ -17,7 +18,8 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { type BrowserContext, type Page } from 'playwright'
-import { createRecorder, DESKTOP, firstLine, launch, submitSignIn } from './verifyBrowser.ts'
+import { signInAs } from './sign-in.ts'
+import { createRecorder, DESKTOP, firstLine, launch } from './verifyBrowser.ts'
 
 const { values: args } = parseArgs({
   options: {
@@ -34,7 +36,6 @@ const SITE = new URL(args.site).origin
 const API = new URL(args.api).origin
 const OUT = args.out
 const EMAIL = process.env.VERIFY_EMAIL ?? ''
-const PASSWORD = process.env.VERIFY_PASSWORD ?? ''
 
 interface PageCheck {
   path: string
@@ -85,15 +86,32 @@ async function visit(page: Page, check: PageCheck, signedIn: boolean, current: {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${current.label}${check.expect ? `  (${check.expect})` : ''}  -> ${shot}`)
 }
 
-async function signIn(page: Page, current: { label: string }): Promise<boolean> {
-  current.label = 'sign in at /login'
+// WorkOS sends a browser that signed out back to the front page, and asks the
+// next person who signs in who they are.
+async function signOut(page: Page): Promise<void> {
+  await page.goto(`${SITE}/account`, { waitUntil: 'load' })
+  await page.getByTestId('sign-out').click()
+  await page.waitForURL(`${SITE}/`, { timeout: 15_000 })
+  await page.goto(`${SITE}/login`, { waitUntil: 'load' })
+  await page.getByTestId('sign-in').click()
+  await page.getByLabel('Email').waitFor({ timeout: 15_000 })
+}
+
+async function step(
+  page: Page,
+  current: { label: string },
+  label: string,
+  screenshot: string,
+  act: () => Promise<void>,
+): Promise<boolean> {
+  current.label = label
   const before = failures.length
   try {
-    await submitSignIn(page, SITE, { email: EMAIL, password: PASSWORD })
+    await act()
   } catch (err) {
     fail(current.label, firstLine(err))
   }
-  const shot = join(OUT, 'signed-in-landing.png')
+  const shot = join(OUT, screenshot)
   await page.screenshot({ path: shot }).catch(() => {})
   const ok = failures.length === before
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${current.label}, landed on ${new URL(page.url()).pathname}  -> ${shot}`)
@@ -111,6 +129,7 @@ async function main() {
   const signedOut: PageCheck[] = [
     { path: '/', expect: '[data-testid="scenario-link"]' },
     { path: `/scenario/${slug}`, expect: '.maplibregl-canvas' },
+    { path: '/login', expect: '[data-testid="sign-in"]' },
     { path: '/how-it-works', expect: '[data-testid="how-it-works-attribution"]' },
     { path: '/about', expect: '[data-testid="cer-links"]' },
     { path: `/embed/scenario/${slug}`, expect: '[data-testid="embed-root"]' },
@@ -133,17 +152,19 @@ async function main() {
   for (const check of signedOut) await visit(page, check, false, current)
 
   await context.close()
-  if (EMAIL && PASSWORD) {
+  if (EMAIL) {
     context = await browser.newContext({ viewport: DESKTOP })
     page = await context.newPage()
     watch(page, () => current.label)
     console.log('verify: signed in')
-    if (await signIn(page, current)) {
+    const landed = await step(page, current, 'sign in at /login', 'signed-in-landing.png', () => signInAs(page, SITE, EMAIL))
+    if (landed) {
       for (const check of signedIn) await visit(page, check, true, current)
+      await step(page, current, 'sign out at /account', 'signed-out.png', () => signOut(page))
     }
     await context.close()
   } else {
-    console.log('verify: no VERIFY_EMAIL / VERIFY_PASSWORD, skipping the signed-in pages')
+    console.log('verify: no VERIFY_EMAIL, skipping the signed-in pages')
   }
   await browser.close()
 

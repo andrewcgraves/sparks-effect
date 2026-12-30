@@ -16,12 +16,12 @@ describe('CopyLinkField', () => {
   })
 
   function mountField() {
-    return mount(CopyLinkField, { props: { url: 'https://site/set-password?token=t', label: 'Invite link' } })
+    return mount(CopyLinkField, { props: { url: 'https://workos.example/invite?token=t', label: 'Invite link' } })
   }
 
   it('shows the link, labelled, read-only', () => {
     const input = mountField().get('input')
-    expect((input.element as HTMLInputElement).value).toBe('https://site/set-password?token=t')
+    expect((input.element as HTMLInputElement).value).toBe('https://workos.example/invite?token=t')
     expect(input.attributes('aria-label')).toBe('Invite link')
     expect(input.attributes('readonly')).toBeDefined()
   })
@@ -34,7 +34,7 @@ describe('CopyLinkField', () => {
     await wrapper.get('[data-testid="copy-link"]').trigger('click')
     await flushPromises()
 
-    expect(writeText).toHaveBeenCalledWith('https://site/set-password?token=t')
+    expect(writeText).toHaveBeenCalledWith('https://workos.example/invite?token=t')
     expect(toast).toHaveBeenCalledWith('Link copied')
   })
 

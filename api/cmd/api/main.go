@@ -97,6 +97,9 @@ func main() {
 	if cfg.DatabaseURL != "" && cfg.WorkerToken == "" {
 		lg.Info("WORKER_TOKEN not set; the routing worker endpoints will answer 503")
 	}
+	if missing := cfg.WorkOS.Missing(); cfg.DatabaseURL != "" && len(missing) > 0 {
+		lg.Info("WorkOS is not configured; sign-in and invites will answer 503", "missing", missing)
+	}
 
 	compiles := compile.NewRunner(deps, cfg.BoardingWait, m)
 	srv := server.New(cfg, store, deps, publisher, compiles, lg, m, reporter)
@@ -235,7 +238,7 @@ type bootstrapUserStore interface {
 
 func bootstrapAdmin(ctx context.Context, cfg config.Config, repo bootstrapUserStore, lg *slog.Logger) error {
 	email := strings.ToLower(strings.TrimSpace(cfg.BootstrapAdminEmail))
-	if email == "" || cfg.BootstrapAdminPassword == "" {
+	if email == "" {
 		return nil
 	}
 
@@ -246,13 +249,17 @@ func bootstrapAdmin(ctx context.Context, cfg config.Config, repo bootstrapUserSt
 		return nil
 	}
 
-	if err := auth.ValidatePassword(cfg.BootstrapAdminPassword, email); err != nil {
-		return err
-	}
-
-	hash, err := auth.NewHasher(cfg.PasswordHashCost).Hash(cfg.BootstrapAdminPassword)
-	if err != nil {
-		return err
+	// With no password the account waits for its owner to sign in through
+	// WorkOS, as an invited one does.
+	hash := ""
+	if cfg.BootstrapAdminPassword != "" {
+		if err := auth.ValidatePassword(cfg.BootstrapAdminPassword, email); err != nil {
+			return err
+		}
+		var err error
+		if hash, err = auth.NewHasher(cfg.PasswordHashCost).Hash(cfg.BootstrapAdminPassword); err != nil {
+			return err
+		}
 	}
 	id, err := ids.NewUUID()
 	if err != nil {

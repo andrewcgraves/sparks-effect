@@ -162,7 +162,7 @@ describe('App routing', () => {
     expect(wrapper.find('[data-testid="build-version"]').exists()).toBe(true)
   })
 
-  it('keeps a set-password token out of the page views Vercel Analytics reports', async () => {
+  it('keeps a set-password token or sign-in code out of the page views Vercel Analytics reports', async () => {
     const wrapper = mount(App, { global: { plugins: [router] } })
     await flushPromises()
     // @vercel/analytics/vue types `Analytics` as `any`, which @vue/test-utils
@@ -172,6 +172,8 @@ describe('App routing', () => {
 
     expect(beforeSend({ type: 'pageview', url: 'https://sparks.example/welcome/secret-token' }))
       .toEqual({ type: 'pageview', url: 'https://sparks.example/welcome' })
+    expect(beforeSend({ type: 'pageview', url: 'https://sparks.example/auth/callback?code=secret&state=secret' }))
+      .toEqual({ type: 'pageview', url: 'https://sparks.example/auth/callback' })
   })
 
   describe('skipping to the content', () => {
