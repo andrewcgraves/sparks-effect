@@ -125,7 +125,7 @@ func importUser(ctx context.Context, repo *postgres.Repo, idp *workos.Client, u 
 		return fail, err.Error()
 	}
 	if !ok {
-		return skip, "its owner signed in, and so linked it, during the import"
+		return skip, "its owner linked it by signing in during the import, or another account already has that WorkOS user"
 	}
 	return did, why
 }

@@ -184,6 +184,27 @@ func TestImportLinksOnlyAVerifiedUserWithTheSameAddress(t *testing.T) {
 	}
 }
 
+func TestImportSkipsAWorkOSUserAnotherAccountHas(t *testing.T) {
+	i := newImporter(t)
+	i.account(t, aliceID, "alice@example.com", aliceHash)
+	alice := i.fake.AddUser(fakeworkos.User{Email: "alice@example.com", EmailVerified: true})
+	if out, err := i.run(context.Background(), t, true); err != nil || i.linkOf(t, aliceID) != alice.ID {
+		t.Fatalf("import alice: %v\n%s", err, out)
+	}
+
+	// Alice now uses the address of another account here.
+	i.fake.ChangeEmail(alice.ID, "bob@example.com")
+	i.account(t, bobID, "bob@example.com", aliceHash)
+
+	out, err := i.run(context.Background(), t, true)
+	if err != nil || !strings.Contains(out, "create 0, link 0, skip 1, fail 0") {
+		t.Errorf("apply: %v\n%s", err, out)
+	}
+	if got := i.linkOf(t, bobID); got != "" {
+		t.Errorf("bob was linked to alice's WorkOS user, %q", got)
+	}
+}
+
 func TestImportCarriesOnPastAFailureAndReportsIt(t *testing.T) {
 	i := newImporter(t)
 	i.account(t, aliceID, "not-an-address", aliceHash)

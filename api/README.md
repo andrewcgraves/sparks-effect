@@ -657,6 +657,7 @@ skips, and names:
 - An account whose address WorkOS already holds but has not verified. It is linked
   when its owner first signs in with the address verified, without the password it
   has here.
+- An account whose WorkOS user already belongs to another account here.
 
 The order to roll out in:
 

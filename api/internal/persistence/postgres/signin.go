@@ -2,10 +2,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // SignInWithWorkOS starts a session for the account that is who's, and answers
@@ -107,10 +109,15 @@ func (r *Repo) ListUnlinkedUsers(ctx context.Context) ([]account.Unlinked, error
 }
 
 // LinkWorkOSUser answers false, changing nothing, for an account that already
-// has a link, which its owner may have made by signing in a moment ago.
+// has a link, which its owner may have made by signing in a moment ago, and for
+// a WorkOS user that another account already has.
 func (r *Repo) LinkWorkOSUser(ctx context.Context, userID, workosUserID string) (bool, error) {
 	tag, err := r.pool.Exec(ctx,
 		`UPDATE users SET workos_user_id = $2, updated_at = now() WHERE id = $1 AND workos_user_id IS NULL`,
 		userID, workosUserID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.ConstraintName == "users_workos_user_id_idx" {
+		return false, nil
+	}
 	return tag.RowsAffected() == 1, wrap("LinkWorkOSUser", err)
 }
