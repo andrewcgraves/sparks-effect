@@ -154,7 +154,7 @@ export type MergeReport = Narrow<Schemas['MergeReport'], { clusters?: StopCluste
 // graph with the routes it rides beside it.
 export type TransitGraph = Narrow<
   Pick<Schemas['TransitGraph'], 'services' | 'merge' | 'nodes'>,
-  { services: ServiceGraph[]; merge: MergeReport; nodes?: GraphNode[] }
+  { services: ServiceGraph[] | null; merge: MergeReport; nodes?: GraphNode[] }
 > &
   Partial<Narrow<Pick<Schemas['CompiledGraphResponse'], 'routes'>, { routes: Route[] }>>
 
