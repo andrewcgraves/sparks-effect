@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -174,7 +175,16 @@ func failIfStale(ctx context.Context, store RoutingStore, job transit.RoutingJob
 		return job
 	}
 
-	if err := store.FailRoutingJob(ctx, job.ID, staleRoutingJobMessage); err != nil {
+	err := store.FailRoutingJob(ctx, job.ID, staleRoutingJobMessage)
+	if errors.Is(err, ErrJobNotFound) {
+		// The worker finished it between the read above and the write. Answer
+		// with what it finished as, not the unfinished row this request saw.
+		if current, found, err := store.GetRoutingJobByID(ctx, job.ID); err == nil && found {
+			return current
+		}
+		return job
+	}
+	if err != nil {
 		slog.ErrorContext(ctx, "routing: could not mark stale routing job failed",
 			"routing_job_id", job.ID, "error", err)
 		return job
