@@ -63,12 +63,13 @@ function useDeletion(
   const { confirm } = useConfirm()
   const { show: toast } = useToast()
   const deleting = ref(false)
-
-  // Busy from the click, not from the confirm: the cost is looked up first,
+  // Taken from the click, not from the confirm: the cost is looked up first,
   // and a second click in that gap must not raise a second dialog.
+  let underway = false
+
   async function confirmAndDelete(target: DeletionTarget): Promise<boolean> {
-    if (deleting.value) return false
-    deleting.value = true
+    if (underway) return false
+    underway = true
     try {
       const confirmed = await confirm({
         title: `Delete '${target.name}'?`,
@@ -78,6 +79,9 @@ function useDeletion(
         destructive: true,
       })
       if (!confirmed) return false
+      // Not before the yes: this disables the button that asked, and a disabled
+      // button cannot take the focus back when the dialog is called off.
+      deleting.value = true
       await deleteBySlug(target.slug)
     } catch (err) {
       // The user is already being sent to sign in; an error toast on the way
@@ -87,6 +91,7 @@ function useDeletion(
       toast(`Not deleted: ${fault.charAt(0).toLowerCase()}${fault.slice(1)}`, { kind: 'error' })
       return false
     } finally {
+      underway = false
       deleting.value = false
     }
     toast(`Deleted '${target.name}'`)
