@@ -394,6 +394,12 @@ func TestHandle_permanentFailuresFailTheJobWithoutRetry(t *testing.T) {
 			body: mutateGolden(t, func(m map[string]any) { m["budget_mins"] = 0 }),
 		},
 		{
+			name: "negative wait",
+			body: mutateGolden(t, func(m map[string]any) {
+				m["graph"].(map[string]any)["services"].([]any)[0].(map[string]any)["wait_secs"] = -1
+			}),
+		},
+		{
 			name:   "valhalla rejects the request",
 			body:   goldenMessage(t),
 			client: &valhalla.StubClient{IsochroneErr: valhalla.ErrBadRequest},

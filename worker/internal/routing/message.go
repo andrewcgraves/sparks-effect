@@ -50,5 +50,33 @@ func Decode(body []byte) (Message, error) {
 	if msg.BudgetMins <= 0 {
 		return msg, fmt.Errorf("%w: budget_mins must be positive, got %d", ErrMalformedMessage, msg.BudgetMins)
 	}
+	if err := checkDurations(msg.Graph); err != nil {
+		return msg, err
+	}
 	return msg, nil
+}
+
+// The search is Dijkstra: a negative duration can make a cycle it relaxes
+// forever, and a huge one overflows the running total into a negative. A week
+// is far past any hop or boarding wait and far below overflow.
+const maxDurationSecs = 7 * 24 * 60 * 60
+
+func checkDurations(g *transit.TransitGraph) error {
+	for _, sg := range g.Services {
+		if !validDuration(sg.WaitSecs) {
+			return fmt.Errorf("%w: service %q wait_secs %d outside [0, %d]",
+				ErrMalformedMessage, sg.ServiceID, sg.WaitSecs, maxDurationSecs)
+		}
+		for _, e := range sg.Edges {
+			if !validDuration(e.Seconds) || !validDuration(e.DwellS) {
+				return fmt.Errorf("%w: service %q edge %s→%s seconds %d or dwell_s %d outside [0, %d]",
+					ErrMalformedMessage, sg.ServiceID, e.FromSlug, e.ToSlug, e.Seconds, e.DwellS, maxDurationSecs)
+			}
+		}
+	}
+	return nil
+}
+
+func validDuration(secs int) bool {
+	return secs >= 0 && secs <= maxDurationSecs
 }

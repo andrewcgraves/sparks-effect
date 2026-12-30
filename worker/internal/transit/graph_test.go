@@ -554,6 +554,85 @@ func TestSearch_matchesThePerPairSearchOnRandomGraphs(t *testing.T) {
 	}
 }
 
+// A reference that shares no code or algorithm with Search. Leaving the source
+// boarding station pays the service's wait on top of the hop.
+func bellmanFordReach(g *transit.TransitGraph, accessSecs map[string]int) map[string]int {
+	out := make(map[string]int)
+	for src, access := range accessSecs {
+		dist := map[string]int{src: access}
+		for changed := true; changed; {
+			changed = false
+			for _, sg := range g.Services {
+				for _, e := range sg.Edges {
+					d, ok := dist[e.FromSlug]
+					if !ok {
+						continue
+					}
+					cand := d + e.Seconds
+					if e.FromSlug == src {
+						cand += sg.WaitSecs
+					}
+					if prev, seen := dist[e.ToSlug]; !seen || cand < prev {
+						dist[e.ToSlug] = cand
+						changed = true
+					}
+				}
+			}
+		}
+		for slug, d := range dist {
+			if prev, seen := out[slug]; !seen || d < prev {
+				out[slug] = d
+			}
+		}
+	}
+	return out
+}
+
+func TestSearch_matchesBellmanFordOnRandomGraphs(t *testing.T) {
+	rng := rand.New(rand.NewSource(20261212))
+
+	for run := 0; run < 500; run++ {
+		nodeCount := 1 + rng.Intn(8)
+		nodes := make([]string, nodeCount)
+		for i := range nodes {
+			nodes[i] = fmt.Sprintf("n%d", i)
+		}
+
+		// Zero-second hops and waits, self-loops, parallel edges and edges back
+		// into an access station are all legal, so the generator makes them.
+		services := make([]transit.ServiceGraph, 1+rng.Intn(3))
+		for s := range services {
+			services[s] = transit.ServiceGraph{ServiceID: fmt.Sprintf("svc-%d", s), WaitSecs: rng.Intn(3) * 120}
+			for range rng.Intn(3 * nodeCount) {
+				services[s].Edges = append(services[s].Edges,
+					edge(nodes[rng.Intn(nodeCount)], nodes[rng.Intn(nodeCount)], rng.Intn(4)*300))
+			}
+		}
+
+		access := map[string]int{nodes[0]: rng.Intn(600)}
+		for _, n := range nodes[1:] {
+			if rng.Intn(3) == 0 {
+				access[n] = rng.Intn(600)
+			}
+		}
+
+		g := &transit.TransitGraph{Services: services}
+		want := bellmanFordReach(g, access)
+		got := transit.CompiledGraph{Graph: g}.Search(access)
+
+		if len(got) != len(want) {
+			t.Errorf("run %d: Search reached %d nodes, Bellman-Ford %d (graph %+v, access %v)",
+				run, len(got), len(want), services, access)
+		}
+		for slug, w := range want {
+			if r, ok := got[slug]; !ok || r.TotalSecs != w {
+				t.Errorf("run %d: %q settled at %d s (reached %v), Bellman-Ford says %d s (graph %+v, access %v)",
+					run, slug, r.TotalSecs, ok, w, services, access)
+			}
+		}
+	}
+}
+
 func TestTravelModeValid(t *testing.T) {
 	for _, m := range transit.TravelModes() {
 		if !m.Valid() {
