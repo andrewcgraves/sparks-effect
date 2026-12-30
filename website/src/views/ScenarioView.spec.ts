@@ -46,7 +46,7 @@ import {
 } from '../api/prerenderedIsochrones'
 import type { Route, Station, TravelTimes } from '../api/scenarios'
 import type { PrerenderedIsochrone } from '../api/prerenderedIsochrones'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import { busyRegion, visibleText } from '../test/loading'
 import { hopCells } from '../test/stationTimes'
 

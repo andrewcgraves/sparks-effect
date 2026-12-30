@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
-import type { ChainResponse } from '../../fixtures/isochrone'
+import type { ChainResponse } from '../../api/chain'
 import SplashZoneKey from '../SplashZoneKey.vue'
 
 const props = defineProps<{

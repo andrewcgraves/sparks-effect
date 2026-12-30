@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 import { enqueueIsochrone, type IsochroneProgressListener } from '../routingJobs'
-import type { ChainResponse } from '../../fixtures/isochrone'
+import type { ChainResponse } from '../chain'
 import type { Job, Scenario, ScenarioInput, TransitGraph, AuthoredIsochroneRequest } from './types'
 
 export async function listScenarios(): Promise<Scenario[]> {

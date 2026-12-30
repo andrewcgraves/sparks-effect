@@ -8,7 +8,7 @@ import {
   type PrerenderedIsochrone,
   type PrerenderedIsochroneSummary,
 } from './prerenderedIsochrones'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 
 const stubSummary: PrerenderedIsochroneSummary = {
   id: 'pre-1',

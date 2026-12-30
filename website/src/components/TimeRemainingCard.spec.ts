@@ -4,7 +4,7 @@ import { computed, defineComponent, h, ref, type PropType, type Ref } from 'vue'
 import TimeRemaining from './TimeRemaining.vue'
 import { buildTimeRemainingGraph, lineByRoute } from './timeRemaining'
 import type { Route, Service, Station } from '../api/scenarios'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import { UNNAMED_LINE, UNNAMED_STATION } from '../copy/names'
 import { PHONE_PANEL_SCROLLER } from './phonePanelScroll'
 

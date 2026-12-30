@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { isochroneLegend } from '../composables/useIsochroneLayer'
 import { originWalkLine } from '../composables/useOriginWalkLayer'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import KeySwatch from './KeySwatch.vue'
 
 const props = defineProps<{ isochroneData: ChainResponse | null }>()

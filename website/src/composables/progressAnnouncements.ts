@@ -1,5 +1,5 @@
 import { AUTHORING_NOUN_WORDS, capitalise, type AuthoringNoun } from '../api/authoringFault'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 
 export const PLOTTING_SPLASH_ZONE = 'Plotting travel zone…'
 

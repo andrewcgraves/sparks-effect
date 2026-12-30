@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import {
-  ISOCHRONE_BOUNDS_CORNERS,
-  ISOCHRONE_CENTER,
-  boundsFromFeatures,
-  isochroneBoundsCorners,
-} from './isochrone'
-import type { ChainResponse } from './isochrone'
-import { staticIsochroneResponse } from '../test/sampleIsochrone'
+import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER, boundsFromFeatures, isochroneBoundsCorners } from './isochroneBounds'
+import type { ChainResponse } from './api/chain'
+import { staticIsochroneResponse } from './test/sampleIsochrone'
 
 type Contour = ChainResponse['features'][number]
 

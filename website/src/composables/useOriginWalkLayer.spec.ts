@@ -8,7 +8,7 @@ import {
   ORIGIN_WALK_LAYER_ID,
 } from './useOriginWalkLayer'
 import { THEME_TOKEN_FALLBACKS } from '../themeTokens'
-import type { ChainResponse, ReachableStation, StarterWalk } from '../fixtures/isochrone'
+import type { ChainResponse, ReachableStation, StarterWalk } from '../api/chain'
 
 function makeMockMap() {
   const sources: Record<string, { setData: ReturnType<typeof vi.fn> }> = {}

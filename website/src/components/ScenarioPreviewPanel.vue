@@ -14,7 +14,7 @@ import { useOriginPick } from '../composables/useOriginPick'
 import { useRoutingStatus } from '../composables/useRoutingStatus'
 import type { InterchangePair, NearMiss, Service, StopCluster, StopIdentity } from '../api/authoring/types'
 import type { Route, Station } from '../api/scenarios'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import type { IsochronePayload } from '../isochroneQuery'
 import { UNNAMED_LINE, UNNAMED_STATION } from '../copy/names'
 

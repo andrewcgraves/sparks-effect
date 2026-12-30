@@ -5,7 +5,7 @@ import type {
   PrerenderedIsochrone,
   PrerenderedIsochroneSummary,
 } from '../api/prerenderedIsochrones'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 
 vi.mock('../api/prerenderedIsochrones', () => ({
   listPrerenderedIsochrones: vi.fn(),

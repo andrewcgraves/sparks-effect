@@ -14,7 +14,7 @@ import {
 } from './scenarios'
 import { ApiError } from './client'
 import type { Job, Scenario, ScenarioInput } from './types'
-import type { ChainResponse } from '../../fixtures/isochrone'
+import type { ChainResponse } from '../chain'
 
 const stubInput: ScenarioInput = {
   name: 'CA HSR',

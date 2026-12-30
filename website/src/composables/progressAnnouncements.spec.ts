@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from '../api/chain'
 import { compiledMessage, compilingMessage, splashZoneReadyMessage } from './progressAnnouncements'
 
 function reaching(count: number): ChainResponse {

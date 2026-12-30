@@ -1,7 +1,7 @@
 import type { DataDrivenPropertyValueSpecification, GeoJSONSource, Map } from 'maplibre-gl'
 import type { FeatureCollection, LineString, Point } from 'geojson'
 import type { MapModule } from './mapLifecycle'
-import type { ChainResponse, TripProgress } from '../fixtures/isochrone'
+import type { ChainResponse, TripProgress } from '../api/chain'
 import type { Route, Station } from '../api/scenarios'
 import { readThemeToken } from '../themeTokens'
 import { projectOntoAlignment, sliceAlignment } from '../chainage'

@@ -4,7 +4,7 @@ import type { TravelMode } from './authoring/types'
 import { JobFailedError, JobTimedOutError, pollUntilSucceeded, type JobStatus } from './polling'
 import type { Narrow, Schemas } from './spec'
 import { newTraceId, traceHeaders } from './traceId'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 
 export type IsochroneParams = Narrow<Schemas['UserIsochroneRequest'], { lat: number; lng: number }>
 

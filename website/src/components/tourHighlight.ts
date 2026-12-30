@@ -15,7 +15,7 @@ import {
   tripProgressCaps,
   tripProgressLines,
 } from '../composables/useRouteLayer'
-import { isochroneBoundsCorners } from '../fixtures/isochrone'
+import { isochroneBoundsCorners } from '../isochroneBounds'
 import { reachedStation, stationNamed, type TourSample } from '../fixtures/tourSample'
 import { elapsedSecsOf } from './timeRemaining'
 import type { TourStepId } from './tourSteps'

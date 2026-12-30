@@ -14,7 +14,7 @@ import {
 } from './routingJobs'
 import { JobFailedError, JobTimedOutError } from './polling'
 import { ApiError } from './authoring/client'
-import type { ChainResponse } from '../fixtures/isochrone'
+import type { ChainResponse } from './chain'
 
 const stubChain = {
   type: 'FeatureCollection',
