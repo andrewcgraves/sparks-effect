@@ -160,7 +160,7 @@ func circleRing(origin valhalla.LatLng, radiusKm float64) [][]float64 {
 	lngDelta := latDelta / cosLat
 
 	ring := make([][]float64, 0, n+1)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		theta := 2 * math.Pi * float64(i) / n
 		ring = append(ring, []float64{
 			origin.Lng + lngDelta*math.Cos(theta),
@@ -1109,7 +1109,7 @@ func TestChainer_egressCancelFailsUnavailable(t *testing.T) {
 			return cannedIso(), nil
 		}
 		<-ctx.Done()
-		return nil, fmt.Errorf("%w: %v", valhalla.ErrUpstream, ctx.Err())
+		return nil, fmt.Errorf("%w: %w", valhalla.ErrUpstream, ctx.Err())
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -2012,7 +2012,7 @@ func TestChainer_unreconciledAccessKeepsTheStationWithoutASplit(t *testing.T) {
 			// One warning for the job, not one per station, carrying the
 			// count and a sample of why.
 			var warnings []map[string]any
-			for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+			for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
 				var rec map[string]any
 				if err := json.Unmarshal([]byte(line), &rec); err != nil {
 					t.Fatalf("log line %q: %v", line, err)

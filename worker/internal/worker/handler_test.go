@@ -525,7 +525,7 @@ func traceIDsIn(t *testing.T, out string) []string {
 		t.Fatal("the handler logged nothing; there is no trail to check")
 	}
 	var ids []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		var parsed map[string]any
 		if err := json.Unmarshal([]byte(line), &parsed); err != nil {
 			t.Fatalf("log line is not valid JSON: %v\nline: %s", err, line)

@@ -15,9 +15,9 @@ Use the Makefile for all build/test tasks (Go project).
 - `make tidy` — `go mod tidy`
 - `make clean` — remove build artifacts
 
-The Postgres schema is owned by the API's migration sequence (`../api`). The
-worker runs no migrations and holds no database connection; job writes
-go through authenticated API endpoints.
+The Postgres schema is owned by the API's migration sequence (`../api`). Job
+writes go through authenticated API endpoints; `depguard` in `.golangci.yml`
+rejects database and migration imports.
 
 ## Domain vocabulary
 

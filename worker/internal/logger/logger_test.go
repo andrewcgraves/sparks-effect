@@ -96,7 +96,7 @@ func TestWithTraceID_attachesToEveryRecord(t *testing.T) {
 	lg.Info(ctx, "job received", "job_id", "job-1")
 	lg.Debug(ctx, "chain step")
 
-	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
 		var parsed map[string]any
 		if err := json.Unmarshal([]byte(line), &parsed); err != nil {
 			t.Fatalf("log line is not valid JSON: %v\nline: %s", err, line)

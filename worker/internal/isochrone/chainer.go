@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"sync/atomic"
@@ -51,11 +52,11 @@ func modeToCosting(m transit.TravelMode) (valhalla.Costing, error) {
 func wrapRoutingErr(err error) error {
 	switch {
 	case errors.Is(err, valhalla.ErrBadRequest):
-		return fmt.Errorf("%w: %v", ErrRoutingRejected, err)
+		return fmt.Errorf("%w: %w", ErrRoutingRejected, err)
 	case errors.Is(err, valhalla.ErrRateLimit):
-		return fmt.Errorf("%w: %v", ErrRoutingRateLimit, err)
+		return fmt.Errorf("%w: %w", ErrRoutingRateLimit, err)
 	default:
-		return fmt.Errorf("%w: %v", ErrRoutingUnavailable, err)
+		return fmt.Errorf("%w: %w", ErrRoutingUnavailable, err)
 	}
 }
 
@@ -923,9 +924,7 @@ func injectProperties(feature json.RawMessage, props map[string]any) (json.RawMe
 		}
 	}
 
-	for k, v := range props {
-		existing[k] = v
-	}
+	maps.Copy(existing, props)
 
 	propsBytes, err := json.Marshal(existing)
 	if err != nil {

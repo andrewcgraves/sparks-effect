@@ -259,7 +259,7 @@ func (c *HTTPClient) Route(ctx context.Context, req RouteRequest) (*RouteRespons
 	for _, leg := range resp.Trip.Legs {
 		points, err := decodePolyline6(leg.Shape)
 		if err != nil {
-			return nil, fmt.Errorf("%w: decode route shape: %v", ErrUpstream, err)
+			return nil, fmt.Errorf("%w: decode route shape: %w", ErrUpstream, err)
 		}
 
 		if len(shape) > 0 && len(points) > 0 {
@@ -291,11 +291,11 @@ type statusBody struct {
 func (c *HTTPClient) Status(ctx context.Context) (Status, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+statusPath, nil)
 	if err != nil {
-		return Status{}, fmt.Errorf("%w: build status request: %v", ErrUpstream, err)
+		return Status{}, fmt.Errorf("%w: build status request: %w", ErrUpstream, err)
 	}
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return Status{}, fmt.Errorf("%w: %v", ErrUpstream, err)
+		return Status{}, fmt.Errorf("%w: %w", ErrUpstream, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -304,7 +304,7 @@ func (c *HTTPClient) Status(ctx context.Context) (Status, error) {
 	}
 	var body statusBody
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return Status{}, fmt.Errorf("%w: decode status: %v", ErrUpstream, err)
+		return Status{}, fmt.Errorf("%w: decode status: %w", ErrUpstream, err)
 	}
 
 	out := Status{Version: body.Version}
@@ -322,17 +322,17 @@ type errorBody struct {
 func (c *HTTPClient) post(ctx context.Context, path string, body, out any) error {
 	b, err := json.Marshal(body)
 	if err != nil {
-		return fmt.Errorf("%w: marshal request: %v", ErrUpstream, err)
+		return fmt.Errorf("%w: marshal request: %w", ErrUpstream, err)
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(b))
 	if err != nil {
-		return fmt.Errorf("%w: build request: %v", ErrUpstream, err)
+		return fmt.Errorf("%w: build request: %w", ErrUpstream, err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUpstream, err)
+		return fmt.Errorf("%w: %w", ErrUpstream, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -340,7 +340,7 @@ func (c *HTTPClient) post(ctx context.Context, path string, body, out any) error
 		return classify(resp.StatusCode, readErrorBody(resp.Body))
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("%w: decode response: %v", ErrUpstream, err)
+		return fmt.Errorf("%w: decode response: %w", ErrUpstream, err)
 	}
 	return nil
 }

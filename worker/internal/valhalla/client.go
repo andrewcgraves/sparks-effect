@@ -28,6 +28,8 @@ func (c Costing) SupportsMatrix() bool {
 	switch c {
 	case CostingPedestrian, CostingBicycle, CostingAuto:
 		return true
+	case CostingMultimodal:
+		return false
 	default:
 		return false
 	}
