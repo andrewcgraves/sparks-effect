@@ -1174,6 +1174,52 @@ describe('ServiceAuthoringView', () => {
     expect(remove.attributes('aria-label')).toBe('Remove the 06:00–22:00 window')
   })
 
+  describe('the headway of a new frequency window', () => {
+    async function addHeadway(headway: number | '') {
+      const wrapper = mountView()
+      await flushPromises()
+      await wrapper.get('[data-testid="frequency-start"]').setValue('07:00')
+      await wrapper.get('[data-testid="frequency-headway"]').setValue(headway)
+      await wrapper.get('[data-testid="add-frequency"]').trigger('click')
+      return wrapper
+    }
+
+    function inputValue(wrapper: ReturnType<typeof mountView>, testId: string): string {
+      return (wrapper.get(`[data-testid="${testId}"]`).element as HTMLInputElement).value
+    }
+
+    it.each([0.4, 0.99, 0, -5, ''] as const)('refuses %j, says why by the field and keeps what was typed', async (headway) => {
+      const wrapper = await addHeadway(headway)
+
+      expect(wrapper.find('[data-testid="frequency-list"]').exists()).toBe(false)
+      const error = wrapper.get('[data-testid="frequency-headway-error"]')
+      expect(error.text()).toBe('Headway must be 1 minute or more.')
+      const field = wrapper.get('[data-testid="frequency-headway"]')
+      expect(field.attributes('aria-invalid')).toBe('true')
+      expect(field.attributes('aria-describedby')).toBe(error.attributes('id'))
+      expect(inputValue(wrapper, 'frequency-headway')).toBe(String(headway))
+      expect(inputValue(wrapper, 'frequency-start')).toBe('07:00')
+    })
+
+    it('drops the message once the headway is changed', async () => {
+      const wrapper = await addHeadway(0.4)
+      await wrapper.get('[data-testid="frequency-headway"]').setValue(4)
+
+      expect(wrapper.find('[data-testid="frequency-headway-error"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="frequency-headway"]').attributes('aria-invalid')).toBe('false')
+    })
+
+    it.each([
+      [1, 'every 1 min'],
+      [2.5, 'every 2 min 30 s'],
+    ])('lists %d minutes as "%s"', async (headway, text) => {
+      const wrapper = await addHeadway(headway)
+
+      expect(wrapper.get('[data-testid="frequency-list"] li span').text()).toBe(`07:00–22:00, ${text}`)
+      expect(wrapper.find('[data-testid="frequency-headway-error"]').exists()).toBe(false)
+    })
+  })
+
   describe('creating a service', () => {
     const Stub = { template: '<div>stub</div>' }
 
@@ -1682,6 +1728,16 @@ describe('ServiceAuthoringView', () => {
       vi.mocked(fetchService).mockResolvedValue(savedService)
       vi.mocked(fetchServiceGraph).mockResolvedValue({ services: [], routes: [stubRoute] } as unknown as TransitGraph)
       vi.mocked(updateService).mockResolvedValue(savedService)
+    })
+
+    it('opens a line saved with a headway under a minute and reads it as saved', async () => {
+      vi.mocked(fetchService).mockResolvedValue({
+        ...savedService,
+        frequency_windows: [{ start_time: '06:00', end_time: '22:00', headway_s: 24 }],
+      })
+      const { wrapper } = await mountEdit()
+
+      expect(wrapper.get('[data-testid="frequency-list"] li span').text()).toBe('06:00–22:00, every 24 s')
     })
 
     it('arrives with the service\'s stops, vehicle, windows and prose filled in', async () => {

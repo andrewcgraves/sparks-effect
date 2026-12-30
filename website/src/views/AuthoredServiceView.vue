@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import { compileService, fetchService, fetchServiceGraph, fetchServiceIsochrone } from '../api/authoring/services'
 import type { Service } from '../api/authoring/types'
+import { formatHeadway } from '../copy/headway'
 import { useOwnedDetail } from '../composables/useOwnedDetail'
 import { isochroneWaitMessage } from '../api/isochroneFault'
 import { useAuthoredGraph } from '../composables/useAuthoredGraph'
@@ -319,7 +320,7 @@ watch(service, (loaded) => {
               class="t-small text-ink"
               data-testid="service-window-row"
             >
-              {{ window.start_time }}–{{ window.end_time }}, every {{ Math.round(window.headway_s / 60) }} min
+              {{ window.start_time }}–{{ window.end_time }}, {{ formatHeadway(window.headway_s) }}
             </li>
           </ul>
         </section>
