@@ -38,7 +38,6 @@ export const travelZone: Feature = {
     'After those two minutes the page says "Live routing is offline right now", hides the form behind "Making your own travel zone isn\'t available right now", and only the examples can be explored. It can switch while you watch.',
     'Bug: choosing an example with the keyboard leaves the focus on nothing.',
     'Bug: in the embed, opening the panel again with Enter on "Plot another" leaves the focus on nothing.',
-    'Bug: after a plot fails, the page\'s announcement for screen readers still says "Plotting travel zone…".',
     'The map itself is a canvas: look at it with shot, since no snapshot shows what is drawn. Map tiles come from another host and may be missing.',
   ],
   async script({ page, goto, click, viewport, shot, check }) {

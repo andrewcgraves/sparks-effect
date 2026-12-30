@@ -40,12 +40,13 @@ export const lineAuthoring: Feature = {
     'A save the API refuses, such as one with a blank stop name, is explained in the save bar and also logged as a console error: list part of it, such as "failed: 422", under expected.',
     'Pages for authors are desktop pages for launch: a stacked layout on a phone is intended, scrolling sideways is not.',
     'Reading a line that is not published answers 404 for its /publication, and its /graph answers 404 until it has compiled.',
-    'Bug: a line\'s page scrolls sideways at phone width.',
+    'Bug: a line\'s page scrolls sideways by 16px at 320px wide; at 360px and up it fits.',
     'Bug: a headway under half a minute is saved and shown as "every 0 min".',
-    'Bug: the alert for a refused frequency window does not say why, and stays after that window is removed.',
+    'Bug: the alert for a refused frequency window says a time "isn\'t valid" but not why, and stays after that window is removed.',
     'Bug: removing a frequency window leaves the focus on nothing.',
+    'Bug: calling off a delete, with Keep it or Escape, leaves the focus on nothing.',
     "Bug: on a desktop screen a stop's Actions menu can open underneath the save bar, out of sight.",
-    'Earlier runs against the same database leave their "Verify line …" rows in My lines.',
+    'Earlier runs against the same database leave their "Verify line …" rows under Lines.',
   ],
   async script({ page, click, fill, select, shot, check, signIn }) {
     const lineName = `Verify line ${Date.now().toString(36)}`
@@ -68,8 +69,8 @@ export const lineAuthoring: Feature = {
     await signIn()
     await check('signed-in', 'signing in lands on My authoring', async () =>
       equals([new URL(page.url()).pathname, await heading()], ['/authoring', ['My authoring']]))
-    // The page says one thing to an author with no lines yet and another after.
-    await click(page.getByRole('link', { name: /^(\+ New line|Create your first line)$/ }))
+    // The page offers one link to an author with no lines yet and another after.
+    await click(page.getByTestId(/^(new|first)-service-link$/))
     await check('empty-form', 'the new-line form opens empty, with nothing to save', async () =>
       equals(
         [new URL(page.url()).pathname, await valueOf('service-name'), await stopNames(), await status(), await field('submit').isEnabled()],
@@ -127,7 +128,7 @@ export const lineAuthoring: Feature = {
 
     await click(page.getByRole('link', { name: 'My authoring' }))
     const row = page.getByRole('link', { name: lineName })
-    await check('listed', 'My lines has one row for it, linking to its page', async () =>
+    await check('listed', 'Lines has one row for it, linking to its page', async () =>
       equals([await row.count(), await row.getAttribute('href')], [1, linePath]))
     await click(row)
     await check('reopened', 'opening it from there shows the same build', async () => equals(await line(), compiled))
