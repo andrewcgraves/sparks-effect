@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -138,8 +139,10 @@ func CreateInvite(store InviteStore, idp *workos.Client) http.HandlerFunc {
 			return
 		}
 		email := normalizeEmail(req.Email)
-		if email == "" {
-			writeError(w, http.StatusBadRequest, "email is required")
+		// The parser also takes "Ann <ann@example.com>", which is not an
+		// address anyone signs in with.
+		if parsed, err := mail.ParseAddress(email); err != nil || parsed.Address != email {
+			writeError(w, http.StatusBadRequest, "email must be an email address")
 			return
 		}
 		id, err := ids.NewUUID()

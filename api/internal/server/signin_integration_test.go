@@ -326,8 +326,21 @@ func TestIntegration_AnInviteIsAcceptedReissuedAndThenRefused(t *testing.T) {
 	if rec := s.invite(t, admin, `{"email":"new@example.com"}`); rec.Code != http.StatusConflict {
 		t.Errorf("inviting an account in use: status %d, want 409", rec.Code)
 	}
-	if rec := s.invite(t, admin, `{"name":"Nobody"}`); rec.Code != http.StatusBadRequest {
-		t.Errorf("inviting no one: status %d, want 400", rec.Code)
+}
+
+func TestIntegration_AnInviteToSomethingThatIsNotAnAddressSavesNothing(t *testing.T) {
+	s := newSignInServer(t)
+	s.member(t, "admin@example.com")
+	admin := s.signInAs(t, "admin@example.com").Token
+
+	for _, email := range []string{"", "nobody", "a@example.com, b@example.com", "Ann <ann@example.com>", "<ann@example.com>", "ann@"} {
+		body, _ := json.Marshal(map[string]string{"email": email})
+		if rec := s.invite(t, admin, string(body)); rec.Code != http.StatusBadRequest {
+			t.Errorf("%q: status %d, want 400; body %s", email, rec.Code, rec.Body)
+		}
+	}
+	if users, err := s.repo.ListUsers(context.Background()); err != nil || len(users) != 1 {
+		t.Errorf("accounts = %+v, %v; want only the admin", users, err)
 	}
 }
 
