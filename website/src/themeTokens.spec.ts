@@ -4,7 +4,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { THEME_TOKEN_FALLBACKS, readThemeToken, type ThemeTokenName } from './themeTokens'
 
-const themeCss = readFileSync(resolve(process.cwd(), 'src/theme.css'), 'utf8')
+function readCss(path: string): string {
+  return readFileSync(resolve(process.cwd(), path), 'utf8')
+}
+
+const SHARED_THEME = 'node_modules/@andrewcgraves/a-theme/dist'
+
+const themeCss = `${readCss(`${SHARED_THEME}/theme.css`)}\n${readCss('src/theme.css')}`
 
 function tokenValueInThemeCss(name: string): string | undefined {
   return new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm').exec(themeCss)?.[1].trim()
@@ -38,7 +44,7 @@ function contrastRatio(foreground: string, background: string): number {
 
 describe('theme token fallbacks', () => {
   it.each(Object.keys(THEME_TOKEN_FALLBACKS) as ThemeTokenName[])(
-    '%s matches its value in theme.css',
+    '%s matches its value in the theme',
     (name) => {
       expect(resolvedTokenInThemeCss(name)).toBe(THEME_TOKEN_FALLBACKS[name])
     },
@@ -54,12 +60,12 @@ describe('theme token fallbacks', () => {
     expect(tokenValueInThemeCss(name)).toBe(`var(${palette})`)
   })
 
-  it('finds real declarations in theme.css rather than silently matching nothing', () => {
+  it('finds real declarations in the theme rather than silently matching nothing', () => {
     expect(tokenValueInThemeCss('--color-data-origin')).toBeDefined()
     expect(tokenValueInThemeCss('--not-a-real-token')).toBeUndefined()
   })
 
-  it('falls back to the theme.css value when no stylesheet is loaded', () => {
+  it('falls back to the theme value when no stylesheet is loaded', () => {
     // The DOM environment loads no stylesheet, so getComputedStyle resolves the
     // custom property to '' and the fallback is what comes back.
     expect(readThemeToken('--color-data-origin')).toBe('#e1665b')
@@ -68,10 +74,10 @@ describe('theme token fallbacks', () => {
 })
 
 describe('error text colour', () => {
-  it('is #c2453b and clears WCAG AA 4.5:1 on white and on the surface', () => {
+  it('is #b8473d and clears WCAG AA 4.5:1 on white and on the surface', () => {
     const error = tokenValueInThemeCss('--color-error')
     const surface = tokenValueInThemeCss('--color-surface')
-    expect(error).toBe('#c2453b')
+    expect(error).toBe('#b8473d')
     expect(surface).toBeDefined()
     expect(contrastRatio(error!, '#ffffff')).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(error!, surface!)).toBeGreaterThanOrEqual(4.5)
@@ -93,23 +99,25 @@ function tintOver(tint: string, alpha: number, base: string): string {
 
 function token(name: string): string {
   const value = tokenValueInThemeCss(name)
-  if (!value) throw new Error(`${name} is not declared in theme.css`)
+  if (!value) throw new Error(`${name} is not declared in the theme`)
   return value
 }
 
 describe('text on fill', () => {
   const WHITE = '#ffffff'
 
-  // SPA-510: the primary button is ink and a selected choice is a 10% coral
+  // SPA-510: the primary button is ink and a selected choice is an 8% coral
   // tint under ink, so no text sits white on coral (3.36:1).
   it.each([
     ['white on ink (primary button)', () => WHITE, () => token('--color-ink')],
     ['white on ink-muted (primary button hover)', () => WHITE, () => token('--color-ink-muted')],
-    ['ink on coral at 10% over white (selected choice)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.1, WHITE)],
-    ['ink on coral at 10% over surface (selected segment)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.1, token('--color-surface'))],
-    ['ink-muted on coral at 10% over white (selected saved splash zone detail)', () => token('--color-ink-muted'), () => tintOver(token('--color-coral'), 0.1, WHITE)],
+    ['ink on coral at 8% over white (selected choice)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.08, WHITE)],
+    ['ink on coral at 8% over surface (armed pick button)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.08, token('--color-surface'))],
+    ['ink-muted on coral at 8% over white (selected saved splash zone detail)', () => token('--color-ink-muted'), () => tintOver(token('--color-coral'), 0.08, WHITE)],
     ['white on error (destructive button hover)', () => WHITE, () => token('--color-error')],
     ['error on white (destructive button)', () => token('--color-error'), () => WHITE],
+    ['error on error at 8% over white (error notice in a card)', () => token('--color-error'), () => tintOver(token('--color-error'), 0.08, WHITE)],
+    ['error on error at 8% over surface (error notice on the page)', () => token('--color-error'), () => tintOver(token('--color-error'), 0.08, token('--color-surface'))],
     ['ink on coral at 30% over white (selected text)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.3, WHITE)],
     ['ink on coral at 30% over surface (selected text in a card)', () => token('--color-ink'), () => tintOver(token('--color-coral'), 0.3, token('--color-surface'))],
   ])('%s clears WCAG AA 4.5:1', (_, foreground, background) => {
@@ -117,8 +125,7 @@ describe('text on fill', () => {
   })
 
   it('selects text as ink on a 30% coral tint, the pair checked above', () => {
-    const styleCss = readFileSync(resolve(process.cwd(), 'src/style.css'), 'utf8')
-    const selection = /::selection\s*\{([^}]*)\}/.exec(styleCss)?.[1] ?? ''
+    const selection = /::selection\s*\{([^}]*)\}/.exec(readCss(`${SHARED_THEME}/base.css`))?.[1] ?? ''
     expect(selection).toMatch(/background:\s*color-mix\(in srgb, var\(--color-coral\) 30%, transparent\);/)
     expect(selection).toMatch(/color:\s*var\(--color-ink\);/)
   })
@@ -132,44 +139,28 @@ describe('text on fill', () => {
   })
 })
 
-describe('micro text size', () => {
-  it('is 12px in theme.css', () => {
-    expect(tokenValueInThemeCss('--text-micro')).toBe('12px')
+describe('smallest text size', () => {
+  it('is 12px, the label step', () => {
+    expect(tokenValueInThemeCss('--text-label')).toBe('12px')
   })
 })
 
 const TEXT_ROLES = [
   't-display',
-  't-h2',
-  't-h3',
+  't-heading',
+  't-title',
   't-subhead',
-  't-wordmark',
   't-lead',
   't-body',
-  't-field',
-  't-meta',
-  't-note',
-  't-error',
-  't-eyebrow',
+  't-small',
+  't-label',
   't-action',
-  't-tag',
-] as const
-
-function utilityBody(name: string): string | undefined {
-  return new RegExp(`^@utility ${name}\\s*\\{([^}]*)\\}`, 'm').exec(themeCss)?.[1]
-}
+  't-page-title',
+]
 
 describe('text roles', () => {
-  it.each(TEXT_ROLES)('%s is an @utility in theme.css', (role) => {
-    expect(utilityBody(role)).toBeDefined()
-  })
-
-  it('defines exactly the fourteen roles', () => {
+  it('are the shared nine and the one this site adds', () => {
     const defined = [...themeCss.matchAll(/^@utility (t-[\w-]+)/gm)].map((match) => match[1])
-    expect(defined).toEqual([...TEXT_ROLES])
-  })
-
-  it.each(['t-meta', 't-note', 't-field'])('%s sets letter-spacing: normal', (role) => {
-    expect(utilityBody(role)).toMatch(/letter-spacing:\s*normal;/)
+    expect(defined).toEqual(TEXT_ROLES)
   })
 })

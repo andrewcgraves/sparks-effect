@@ -9,6 +9,7 @@ import { useOwnedDetail } from '../composables/useOwnedDetail'
 import { usePageTitle } from '../composables/usePageTitle'
 import type { Route as ScenarioRoute } from '../api/scenarios'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 const props = defineProps<{ slug: string }>()
 
@@ -31,7 +32,7 @@ const mapRoutes = computed<ScenarioRoute[]>(() => {
 
 <template>
   <main class="flex-1 p-(--page-padding)">
-    <div class="mb-8">
+    <div class="mb-4">
       <AllLinesLink />
     </div>
 
@@ -70,11 +71,11 @@ const mapRoutes = computed<ScenarioRoute[]>(() => {
           />
         </div>
 
-        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
+        <section :class="TILE_CLASS">
+          <h2 class="t-title text-ink">
             Segment physics
           </h2>
-          <table class="t-meta mt-3 w-full text-ink">
+          <table class="t-small mt-3 w-full text-ink">
             <thead>
               <tr class="text-ink-muted">
                 <th class="text-left font-normal">

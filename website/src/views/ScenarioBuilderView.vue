@@ -17,9 +17,10 @@ import LoadingRegion from '../components/LoadingRegion.vue'
 import SkeletonShape from '../components/SkeletonShape.vue'
 import { AUTHORING_CRUMB, type Crumb } from '../components/crumbs'
 import { PRIMARY_BUTTON_CLASS } from '../components/buttonStyles'
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../components/fieldStyles'
+import { CHECKBOX_CLASS, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS, FIELD_TEXTAREA_CLASS } from '../components/fieldStyles'
 import { ACTION_LINK_CLASS } from '../components/linkStyles'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 // One view for both writes, as with services: only the heading, the button,
 // where the form's state lives and where a save ends up differ.
@@ -231,7 +232,7 @@ async function handleSave(): Promise<void> {
   <main class="flex-1 p-(--page-padding)">
     <BreadcrumbTrail :items="trail" />
     <PageHeader
-      class="mt-8"
+      class="mt-4"
       :title="slug ? 'Edit network' : 'New network'"
     />
 
@@ -267,14 +268,14 @@ async function handleSave(): Promise<void> {
     >
       <p
         v-if="compiling || compiledGraph"
-        class="t-note text-ink-muted"
+        class="t-small text-ink-muted"
         data-testid="compiling-status"
       >
         Saved. Compiling this network…
       </p>
       <p
         v-else-if="compileError"
-        class="t-error"
+        class="t-small text-error"
         role="alert"
         data-testid="compile-error"
       >
@@ -308,27 +309,26 @@ async function handleSave(): Promise<void> {
         Description
         <textarea
           v-model="description"
-          :class="FIELD_INPUT_CLASS"
+          :class="FIELD_TEXTAREA_CLASS"
           data-testid="scenario-description"
           rows="3"
         />
       </label>
 
-      <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-        <h2 class="font-display text-h3 text-ink-true">
+      <section :class="TILE_CLASS">
+        <h2 class="t-title text-ink">
           Lines
         </h2>
         <ListSkeleton
           v-if="servicesLoading"
           label="Loading your lines"
           :caption="false"
-          background="white"
           class="mt-3"
           data-testid="services-loading"
         />
         <p
           v-else-if="servicesError"
-          class="t-error mt-2"
+          class="t-small text-error mt-2"
           role="alert"
           data-testid="services-error"
         >
@@ -339,7 +339,7 @@ async function handleSave(): Promise<void> {
           class="mt-2 flex flex-col items-start gap-3"
           data-testid="services-empty"
         >
-          <p class="t-note text-ink-muted">
+          <p class="t-small text-ink-muted">
             A network is made of lines, and you haven't created one yet.
           </p>
           <router-link
@@ -361,6 +361,7 @@ async function handleSave(): Promise<void> {
           >
             <label class="t-body flex cursor-pointer items-center gap-2 rounded-(--radius-field) border border-border bg-white px-3 py-2 text-ink">
               <input
+                :class="CHECKBOX_CLASS"
                 type="checkbox"
                 :checked="isSelected(service.id)"
                 :data-testid="`service-checkbox-${service.id}`"
@@ -372,7 +373,7 @@ async function handleSave(): Promise<void> {
         </ul>
         <p
           v-if="droppedPairCount"
-          class="t-note mt-3 text-ink-muted"
+          class="t-small mt-3 text-ink-muted"
           data-testid="dropped-interchanges"
         >
           Saving also removes {{ droppedPairCount === 1 ? 'an interchange' : `${droppedPairCount} interchanges` }}
@@ -420,7 +421,7 @@ async function handleSave(): Promise<void> {
         <p
           v-if="showBoardingWaitError"
           id="boarding-wait-error"
-          class="t-error"
+          class="t-small text-error"
           role="alert"
           data-testid="boarding-wait-error"
         >
@@ -428,7 +429,7 @@ async function handleSave(): Promise<void> {
         </p>
         <p
           id="boarding-wait-hint"
-          class="t-note text-ink-muted"
+          class="t-small text-ink-muted"
           data-testid="boarding-wait-note"
         >
           Charged once, when a trip first boards — not again at each change. A line with its own boarding wait keeps it.
@@ -446,7 +447,7 @@ async function handleSave(): Promise<void> {
 
       <p
         v-if="submitError"
-        class="t-error"
+        class="t-small text-error"
         role="alert"
         data-testid="submit-error"
       >

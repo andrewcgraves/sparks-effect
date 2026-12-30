@@ -114,7 +114,7 @@ describe('SiteFooter', () => {
     const credits = wrapper.findAll('p a')
     expect(credits.length).toBeGreaterThanOrEqual(6)
     for (const link of credits) {
-      expect(link.classes()).toEqual(expect.arrayContaining(['underline', 'hover:text-ink', 'hover:decoration-2']))
+      expect(link.classes()).toEqual(expect.arrayContaining(['underline', 'hover:text-ink', 'hover:decoration-ink']))
     }
   })
 })

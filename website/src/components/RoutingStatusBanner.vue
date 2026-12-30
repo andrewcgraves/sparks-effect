@@ -31,7 +31,7 @@ const offlineMessage = computed(() => {
   </Notice>
   <p
     v-else-if="status === 'degraded'"
-    class="t-note text-ink-muted"
+    class="t-small text-ink-muted"
     role="status"
     data-testid="routing-status"
   >

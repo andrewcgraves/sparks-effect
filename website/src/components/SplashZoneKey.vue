@@ -24,7 +24,7 @@ const legend = computed(() =>
       <li
         v-for="entry in legend"
         :key="entry.source"
-        class="t-meta flex items-center gap-2 text-ink"
+        class="t-small flex items-center gap-2 text-ink"
       >
         <KeySwatch
           :kind="entry.source"

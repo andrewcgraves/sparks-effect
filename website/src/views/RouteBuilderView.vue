@@ -286,7 +286,7 @@ const statusProps = computed(() => ({
   snapNote: snapNote.value,
 }))
 const CUE_CLASS =
-  't-meta absolute z-2 mr-16 rounded-(--radius-field) bg-white/92 px-3 py-2 shadow-(--shadow-panel)'
+  't-small absolute z-2 mr-16 rounded-(--radius-field) bg-white/92 px-3 py-2 shadow-(--shadow-panel)'
 const PHONE_BUTTON_CLASS = 'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap'
 
 // Only a path on this site is followed back: the query is written by the
@@ -318,14 +318,14 @@ watch(savedCount, () => toast('Changes saved'))
 <template>
   <main
     class="relative"
-    :class="isPhone ? 'flex-1' : 'h-[calc(100svh-4rem)] min-h-[36rem] overflow-hidden'"
+    :class="isPhone ? 'flex-1' : 'h-[calc(100svh-var(--header-height))] min-h-[36rem] overflow-hidden'"
   >
     <div
       v-if="editNotFound || editLoadFailed"
       class="p-(--page-padding)"
     >
       <BreadcrumbTrail :items="trail" />
-      <h1 class="t-display mt-8 text-ink-true">
+      <h1 class="t-page-title mt-4 text-ink">
         Edit route
       </h1>
       <p
@@ -458,7 +458,7 @@ watch(savedCount, () => toast('Changes saved'))
             </div>
             <p
               v-if="!drawing"
-              class="t-meta flex items-center gap-2 text-ink"
+              class="t-small flex items-center gap-2 text-ink"
               role="status"
               data-testid="save-status"
             >
@@ -467,7 +467,7 @@ watch(savedCount, () => toast('Changes saved'))
             </p>
             <p
               v-if="validationMessage && !drawing"
-              class="t-error"
+              class="t-small text-error"
               role="alert"
               data-testid="validation-error"
             >
@@ -475,7 +475,7 @@ watch(savedCount, () => toast('Changes saved'))
             </p>
             <p
               v-if="submitError"
-              class="t-error"
+              class="t-small text-error"
               role="alert"
               data-testid="submit-error"
             >
@@ -576,7 +576,7 @@ watch(savedCount, () => toast('Changes saved'))
         <!-- What a click would follow, beside the pointer that would click it. -->
         <div
           v-if="hovered && drawing && !following && !touch"
-          :class="[TOOLTIP_PANEL_CLASS, 't-meta pointer-events-none absolute z-2 flex max-w-64 items-center gap-2 text-ink']"
+          :class="[TOOLTIP_PANEL_CLASS, 't-small pointer-events-none absolute z-2 flex max-w-64 items-center gap-2 text-ink']"
           :style="{ left: `${hovered.x + 16}px`, top: `${hovered.y + 16}px` }"
           aria-hidden="true"
           data-testid="rail-hover"
@@ -710,7 +710,7 @@ watch(savedCount, () => toast('Changes saved'))
               :open="importNote !== '' || importError !== '' || undefined"
               data-testid="route-options"
             >
-              <summary class="t-meta cursor-pointer text-ink-muted hover:text-ink">
+              <summary class="t-small cursor-pointer text-ink-muted hover:text-ink">
                 {{ pointCount === 0 ? 'Import a line or set options' : 'Options' }}
               </summary>
               <RouteOptions
@@ -732,7 +732,7 @@ watch(savedCount, () => toast('Changes saved'))
         >
           <div class="flex items-center justify-between gap-3">
             <p
-              class="t-meta flex items-center gap-2 text-ink"
+              class="t-small flex items-center gap-2 text-ink"
               role="status"
               data-testid="save-status"
             >
@@ -760,7 +760,7 @@ watch(savedCount, () => toast('Changes saved'))
           </div>
           <p
             v-if="validationMessage && !drawing"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="validation-error"
           >
@@ -768,7 +768,7 @@ watch(savedCount, () => toast('Changes saved'))
           </p>
           <p
             v-if="submitError"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="submit-error"
           >

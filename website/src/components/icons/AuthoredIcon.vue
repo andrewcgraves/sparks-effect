@@ -10,7 +10,7 @@ defineProps<{ kind: AuthoredKind }>()
   <svg
     aria-hidden="true"
     viewBox="0 0 32 24"
-    class="fill-none stroke-current stroke-2"
+    class="fill-none stroke-current stroke-[1.75]"
     stroke-linecap="round"
     stroke-linejoin="round"
   >

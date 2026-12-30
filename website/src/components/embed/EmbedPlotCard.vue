@@ -48,7 +48,7 @@ async function minimize(): Promise<void> {
     <button
       ref="pill"
       type="button"
-      class="t-meta flex h-10 cursor-pointer items-center gap-2 rounded-(--radius-field) bg-white px-3 text-ink shadow-(--shadow-panel) hover:brightness-95"
+      class="t-small flex h-10 cursor-pointer items-center gap-2 rounded-(--radius-field) bg-white px-3 text-ink shadow-(--shadow-panel) hover:brightness-95"
       data-testid="embed-plot-open"
       @click="open = true"
     >
@@ -59,7 +59,7 @@ async function minimize(): Promise<void> {
       >
         <path d="M5 8l5 5 5-5" />
       </svg>
-      <span>{{ plot ? 'Plot another' : 'See Your Travel Zone' }}</span>
+      <span>{{ plot ? 'Plot another' : 'See your travel zone' }}</span>
     </button>
     <SplashZoneKey
       v-if="plot"
@@ -71,7 +71,7 @@ async function minimize(): Promise<void> {
        saved list has to stay mounted to have loaded. -->
   <div
     v-show="open"
-    class="absolute top-2.5 left-2.5 z-2 flex max-h-[calc(100%-44px)] w-[320px] max-w-[calc(100%-20px)] flex-col rounded-(--radius-box) shadow-(--shadow-panel)"
+    class="absolute top-2.5 left-2.5 z-2 flex max-h-[calc(100%-44px)] w-[320px] max-w-[calc(100%-20px)] flex-col rounded-(--radius-card) shadow-(--shadow-panel)"
     data-testid="embed-plot-card"
   >
     <button
@@ -89,7 +89,7 @@ async function minimize(): Promise<void> {
         <path d="M5 12l5-5 5 5" />
       </svg>
     </button>
-    <div class="min-h-0 overflow-y-auto rounded-(--radius-box) [&>section]:border-0">
+    <div class="min-h-0 overflow-y-auto rounded-(--radius-card) [&>section]:border-0">
       <slot />
     </div>
   </div>

@@ -8,6 +8,7 @@ import { useConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 import { DESTRUCTIVE_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './buttonStyles'
 import { ACTION_LINK_CLASS } from './linkStyles'
+import { CARD_CLASS } from './tileStyles'
 
 const PAGE_SIZE = 100
 
@@ -82,20 +83,20 @@ async function unpublish(service: PublishedServiceSummary): Promise<void> {
   <section aria-labelledby="published-heading">
     <h2
       id="published-heading"
-      class="font-display text-h2 text-ink-true"
+      class="t-heading text-ink"
     >
       Published lines
     </h2>
 
     <p
       v-if="loading"
-      class="t-note mt-4 text-ink-muted"
+      class="t-small mt-4 text-ink-muted"
     >
       Loading…
     </p>
     <p
       v-else-if="loadFailed && services.length === 0"
-      class="t-error mt-4"
+      class="t-small text-error mt-4"
       role="alert"
       data-testid="published-error"
     >
@@ -103,22 +104,22 @@ async function unpublish(service: PublishedServiceSummary): Promise<void> {
     </p>
     <p
       v-else-if="services.length === 0"
-      class="t-note mt-4 text-ink-muted"
+      class="t-small mt-4 text-ink-muted"
       data-testid="published-empty"
     >
       Nothing is published.
     </p>
     <template v-else>
-      <ul class="mt-4 flex flex-col">
+      <ul :class="[CARD_CLASS, 'mt-4 divide-y divide-border']">
         <li
           v-for="service in services"
           :key="service.slug"
-          class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-2"
+          class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
           :data-testid="`published-row-${service.slug}`"
         >
-          <div class="t-meta flex min-w-0 flex-col text-ink">
+          <div class="t-small flex min-w-0 flex-col text-ink">
             {{ service.name }}
-            <span class="t-meta break-all text-ink-muted">{{ service.slug }}</span>
+            <span class="t-small break-all text-ink-muted">{{ service.slug }}</span>
           </div>
           <div class="flex items-center gap-3">
             <RouterLink

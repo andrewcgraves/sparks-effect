@@ -15,8 +15,8 @@ describe('keySwatchPaint', () => {
     expect(keySwatchPaint()).toEqual({
       origin: '#e1665b',
       egress: '#e1665b',
-      unridden: '#b8b8be',
-      ink: '#121212',
+      unridden: '#a1a1aa',
+      ink: '#111113',
       pin: '#e1665b',
       lineWidth: 2.5,
       progressDash: '2.5 8.75',

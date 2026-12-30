@@ -20,6 +20,7 @@ import { AUTHORING_CRUMB } from '../components/crumbs'
 import DeleteMenu from '../components/DeleteMenu.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 const props = defineProps<{ slug: string }>()
 
@@ -94,7 +95,7 @@ watch(service, (loaded) => {
 
     <template v-else-if="notFound">
       <PageHeader
-        class="mt-8"
+        class="mt-4"
         title="Line not found"
       />
       <p
@@ -107,7 +108,7 @@ watch(service, (loaded) => {
 
     <template v-else-if="error">
       <PageHeader
-        class="mt-8"
+        class="mt-4"
         title="Something went wrong"
       />
       <p
@@ -121,7 +122,7 @@ watch(service, (loaded) => {
 
     <template v-else-if="service">
       <PageHeader
-        class="mt-8"
+        class="mt-4"
         :title="service.name"
         :subtitle="service.subtext"
         subtitle-testid="service-subtext"
@@ -162,10 +163,10 @@ watch(service, (loaded) => {
 
       <div
         v-if="pendingHandover"
-        class="mt-6 flex max-w-[720px] flex-wrap items-center justify-between gap-3 rounded-(--radius-box) border border-border bg-surface p-4"
+        :class="[TILE_CLASS, 'mt-6 flex max-w-[720px] flex-wrap items-center justify-between gap-3']"
         data-testid="pending-handover"
       >
-        <p class="t-meta text-ink">
+        <p class="t-small text-ink">
           Waiting for {{ pendingHandover.to_name }} to accept this line.
           The offer expires {{ expiryDate(pendingHandover) }}.
         </p>
@@ -190,14 +191,14 @@ watch(service, (loaded) => {
       
       <p
         v-if="compiling && !graph"
-        class="t-note mt-8 text-ink-muted"
+        class="t-small mt-8 text-ink-muted"
         data-testid="compiling-status"
       >
         Compiling this line…
       </p>
       <p
         v-else-if="graphFailed"
-        class="t-error mt-8"
+        class="t-small text-error mt-8"
         role="alert"
         data-testid="graph-error"
       >
@@ -206,7 +207,7 @@ watch(service, (loaded) => {
       
       <p
         v-else-if="compileError && !graph"
-        class="t-error mt-8"
+        class="t-small text-error mt-8"
         role="alert"
         data-testid="compile-error"
       >
@@ -232,13 +233,13 @@ watch(service, (loaded) => {
 
       
       <div class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-4">
-        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
+        <section :class="TILE_CLASS">
+          <h2 class="t-title text-ink">
             Stops
           </h2>
           <p
             v-if="stops.length === 0"
-            class="t-note mt-3 text-ink-muted"
+            class="t-small mt-3 text-ink-muted"
             data-testid="service-stops-empty"
           >
             This line has no stops yet. Edit it to place stops along its route.
@@ -250,7 +251,7 @@ watch(service, (loaded) => {
             <li
               v-for="stop in stops"
               :key="stop.seq"
-              class="t-meta flex justify-between gap-3 text-ink"
+              class="t-small flex justify-between gap-3 text-ink"
               data-testid="service-stop-row"
             >
               <span>{{ stop.seq + 1 }}. {{ stop.name }}</span>
@@ -265,11 +266,11 @@ watch(service, (loaded) => {
           :loading="!graph"
         />
 
-        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
+        <section :class="TILE_CLASS">
+          <h2 class="t-title text-ink">
             Vehicle
           </h2>
-          <dl class="t-meta mt-3 flex flex-col gap-1 text-ink">
+          <dl class="t-small mt-3 flex flex-col gap-1 text-ink">
             <div class="flex justify-between gap-3">
               <dt class="text-ink-muted">
                 Max speed
@@ -297,13 +298,13 @@ watch(service, (loaded) => {
           </dl>
         </section>
 
-        <section class="rounded-(--radius-box) border border-border bg-surface p-4">
-          <h2 class="font-display text-h3 text-ink-true">
+        <section :class="TILE_CLASS">
+          <h2 class="t-title text-ink">
             Frequency
           </h2>
           <p
             v-if="service.frequency_windows.length === 0"
-            class="t-note mt-3 text-ink-muted"
+            class="t-small mt-3 text-ink-muted"
             data-testid="service-windows-empty"
           >
             This line has no timetable yet. Edit it to say how often it runs.
@@ -315,7 +316,7 @@ watch(service, (loaded) => {
             <li
               v-for="(window, index) in service.frequency_windows"
               :key="index"
-              class="t-meta text-ink"
+              class="t-small text-ink"
               data-testid="service-window-row"
             >
               {{ window.start_time }}–{{ window.end_time }}, every {{ Math.round(window.headway_s / 60) }} min

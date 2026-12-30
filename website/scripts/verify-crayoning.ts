@@ -494,7 +494,7 @@ async function main(): Promise<void> {
   await grabMap(page)
   await check('SPA-406', 'names each stop after the town it is dropped in', async () => {
     await id(page, 'toggle-place-stops').click()
-    await show(page, [-122.15, 37.55], 9.6)
+    await show(page, [-122.15, 37.55], 9.4)
     for (const { at } of STOPS) {
       // The list above the map grows with each stop and pushes the map down.
       await page.evaluate(`window.scrollTo(0, document.querySelector('[data-testid=map-panel]').getBoundingClientRect().top + scrollY - 80)`)

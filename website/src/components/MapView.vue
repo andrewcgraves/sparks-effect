@@ -431,7 +431,7 @@ onUnmounted(() => {
 <template>
   <div
     class="map-frame relative h-full w-full"
-    :class="flush ? 'map-frame-flush' : 'min-h-[70vh] rounded-(--radius-box) border border-border'"
+    :class="flush ? 'map-frame-flush' : 'min-h-[70vh] rounded-(--radius-card) border border-border'"
     role="region"
     :aria-label="label"
   >
@@ -516,7 +516,7 @@ onUnmounted(() => {
 
     <p
       v-if="placementArmed && placementCue"
-      class="t-meta pointer-events-none absolute top-3 left-3 z-1 rounded-(--radius-field) bg-white/92 px-3 py-2 text-ink shadow-(--shadow-panel)"
+      class="t-small pointer-events-none absolute top-3 left-3 z-1 rounded-(--radius-field) bg-white/92 px-3 py-2 text-ink shadow-(--shadow-panel)"
       data-testid="map-placement-cue"
       aria-live="polite"
     >
@@ -537,7 +537,7 @@ onUnmounted(() => {
     <!-- No map, no credit to join: the page's part keeps a bubble of its own. -->
     <div
       v-else-if="slots.attribution"
-      class="absolute right-0 bottom-0 z-1 t-meta rounded-tl-(--radius-field) bg-white/92 px-1.5 map-credit-alone"
+      class="absolute right-0 bottom-0 z-1 t-small rounded-tl-(--radius-field) bg-white/92 px-1.5 map-credit-alone"
       data-testid="map-credit-addition"
     >
       <slot name="attribution" />
@@ -561,7 +561,7 @@ onUnmounted(() => {
    including where an isochrone runs up against the edge of the map. */
 .map-frame {
   overflow: hidden;
-  clip-path: inset(0 round var(--radius-box));
+  clip-path: inset(0 round var(--radius-card));
 }
 
 .map-frame-flush {
@@ -586,7 +586,7 @@ onUnmounted(() => {
 
 .map-frame :deep(.maplibregl-ctrl-attrib) {
   font-family: var(--font-body);
-  font-size: var(--text-micro);
+  font-size: var(--text-label);
 }
 
 /* The inner credit is a block MapLibre owns; what a page adds sits on its line. */

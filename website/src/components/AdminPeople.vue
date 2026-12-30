@@ -16,10 +16,11 @@ import { useConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 import { useAuthStore } from '../stores/auth'
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './buttonStyles'
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from './fieldStyles'
+import { CHECKBOX_CLASS, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from './fieldStyles'
 import { ACTION_LINK_CLASS } from './linkStyles'
 import CopyLinkField from './CopyLinkField.vue'
 import Tag from './Tag.vue'
+import { CARD_CLASS, TILE_CLASS } from './tileStyles'
 
 interface IssuedLink {
   kind: 'Invite' | 'Reset'
@@ -151,7 +152,7 @@ async function sendInvite(): Promise<void> {
     <div class="flex items-center justify-between gap-3">
       <h2
         id="people-heading"
-        class="font-display text-h2 text-ink-true"
+        class="t-heading text-ink"
       >
         People
       </h2>
@@ -168,7 +169,7 @@ async function sendInvite(): Promise<void> {
 
     <form
       v-if="inviting"
-      class="mt-4 flex flex-col gap-3 rounded-(--radius-box) border border-border bg-surface p-4"
+      :class="[TILE_CLASS, 'mt-4 flex flex-col gap-3']"
       data-testid="invite-form"
       @submit.prevent="sendInvite"
     >
@@ -193,17 +194,18 @@ async function sendInvite(): Promise<void> {
           data-testid="invite-name"
         >
       </label>
-      <label class="t-meta flex items-center gap-2 text-ink">
+      <label class="t-small flex items-center gap-2 text-ink">
         <input
           v-model="invite.isAdmin"
           type="checkbox"
+          :class="CHECKBOX_CLASS"
           data-testid="invite-admin"
         >
         Make them an admin
       </label>
       <p
         v-if="inviteError"
-        class="t-error"
+        class="t-small text-error"
         role="alert"
         data-testid="invite-error"
       >
@@ -231,64 +233,66 @@ async function sendInvite(): Promise<void> {
 
     <div
       v-if="issued"
-      class="mt-4 flex flex-col gap-2 rounded-(--radius-box) border border-border bg-surface p-4"
+      :class="[TILE_CLASS, 'mt-4 flex flex-col gap-2']"
       data-testid="issued-link"
     >
-      <p class="t-meta text-ink">
+      <p class="t-small text-ink">
         {{ issued.kind }} link for <strong>{{ issued.email }}</strong>. Send it to them however you like; it works once.
       </p>
       <CopyLinkField
         :url="issued.url"
         :label="`${issued.kind} link for ${issued.email}`"
       />
-      <p class="t-meta text-ink-muted">
+      <p class="t-small text-ink-muted">
         Expires around {{ dateTimeFormat.format(issued.expiresAt) }}
       </p>
     </div>
 
     <p
       v-if="loading"
-      class="t-note mt-4 text-ink-muted"
+      class="t-small mt-4 text-ink-muted"
     >
       Loading…
     </p>
     <p
       v-else-if="loadFailed && users.length === 0"
-      class="t-error mt-4"
+      class="t-small text-error mt-4"
       role="alert"
       data-testid="people-error"
     >
       Couldn't load the accounts.
     </p>
+    <!-- relative, so the sr-only header scrolls with the table instead of
+         widening the page on a phone. -->
     <div
       v-else
-      class="mt-4 overflow-x-auto"
+      :class="[CARD_CLASS, 'relative mt-4 overflow-x-auto']"
     >
-      <table class="t-meta w-full border-collapse text-left text-ink">
-        <thead class="t-eyebrow text-ink-muted">
-          <tr>
-            <th class="py-2 pr-4 font-normal">
+      <table class="t-small w-full border-collapse text-left text-ink">
+        <thead class="text-ink-muted">
+          <tr class="*:t-label *:px-4 *:py-2.5">
+            <th>
               Email
             </th>
-            <th class="py-2 pr-4 font-normal">
+            <th>
               Name
             </th>
-            <th class="py-2 pr-4 font-normal">
+            <th>
               Role
             </th>
-            <th class="py-2 pr-4 font-normal">
+            <th>
               State
             </th>
-            <th class="py-2 pr-4 font-normal">
+            <th>
               Created
             </th>
-            <th class="py-2 pr-4 text-right font-normal">
+            <th class="text-right">
               Lines
             </th>
-            <th class="py-2 pr-4 text-right font-normal">
+            <th class="text-right">
               Published
             </th>
-            <th class="py-2 font-normal">
+            <th>
               <span class="sr-only">Actions</span>
             </th>
           </tr>
@@ -300,20 +304,20 @@ async function sendInvite(): Promise<void> {
             class="border-t border-border align-top"
             :data-testid="`user-row-${user.id}`"
           >
-            <td class="py-2 pr-4 break-all">
+            <td class="min-w-52 px-4 py-3 break-words">
               {{ user.email }}
               <span
                 v-if="isSelf(user)"
-                class="t-meta text-ink-muted"
+                class="t-small text-ink-muted"
               >(you)</span>
             </td>
-            <td class="py-2 pr-4">
+            <td class="px-4 py-3">
               {{ user.name }}
             </td>
-            <td class="py-2 pr-4">
+            <td class="px-4 py-3">
               {{ user.is_admin ? 'Admin' : 'Member' }}
             </td>
-            <td class="py-2 pr-4">
+            <td class="px-4 py-3">
               <Tag
                 v-if="user.disabled_at"
                 tone="error"
@@ -322,23 +326,23 @@ async function sendInvite(): Promise<void> {
                 Active
               </template>
             </td>
-            <td class="py-2 pr-4 whitespace-nowrap">
+            <td class="px-4 py-3 whitespace-nowrap">
               {{ dateFormat.format(new Date(user.created_at)) }}
             </td>
             <td
-              class="py-2 pr-4 text-right tabular-nums"
+              class="px-4 py-3 text-right tabular-nums"
               data-testid="service-count"
             >
               {{ user.service_count }}
             </td>
             <td
-              class="py-2 pr-4 text-right tabular-nums"
+              class="px-4 py-3 text-right tabular-nums"
               data-testid="published-count"
             >
               {{ user.published_count }}
             </td>
-            <td class="py-2">
-              <div class="flex flex-wrap justify-end gap-2">
+            <td class="px-4 py-3">
+              <div class="flex justify-end gap-2 whitespace-nowrap">
                 <button
                   type="button"
                   :class="SECONDARY_BUTTON_CLASS"

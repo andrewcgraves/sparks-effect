@@ -8,10 +8,10 @@ defineProps<{ kind: AuthoredKind; title: string; to: string; action: string; act
 
 <template>
   <div class="flex items-center justify-between gap-3">
-    <h2 class="flex items-center gap-2 font-display text-h2 text-ink-true">
+    <h2 class="t-heading flex items-center gap-2 text-ink">
       <AuthoredIcon
         :kind="kind"
-        class="h-6 w-8 shrink-0 text-coral"
+        class="h-6 w-8 shrink-0"
       />
       {{ title }}
     </h2>
@@ -24,7 +24,7 @@ defineProps<{ kind: AuthoredKind; title: string; to: string; action: string; act
     </router-link>
   </div>
   <p
-    class="t-note mt-2 text-ink-muted"
+    class="t-small mt-2 text-ink-muted"
     :data-testid="`${kind}-definition`"
   >
     {{ definitionOf(kind) }}

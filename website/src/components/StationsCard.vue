@@ -98,7 +98,7 @@ function dotClass(row: StationRow): string {
   if (!props.plot) return 'size-1.5 bg-ink-muted'
   // A reached stop is the dot the map draws for its station: coral, ringed in ink.
   if (row.boardedAfterSecs !== null) return 'size-2.5 border border-ink bg-data-egress ring-2 ring-surface'
-  return reached(row) ? 'size-2 border border-ink bg-data-egress' : 'size-1.5 border border-ink-muted bg-surface'
+  return reached(row) ? 'size-2 border border-ink bg-data-egress' : 'size-1.5 border border-ink-muted bg-white'
 }
 
 function notes(row: StationRow): string[] {
@@ -194,7 +194,7 @@ function onToggle(line: StationLine, event: Event): void {
     </h2>
     <p
       v-if="props.plot"
-      class="t-meta mt-1 text-ink-muted"
+      class="t-small mt-1 text-ink-muted"
       data-testid="stations-plot-summary"
     >
       Starting point · {{ modeLabel(props.plot.mode) }} ·
@@ -210,7 +210,7 @@ function onToggle(line: StationLine, event: Event): void {
       <div
         v-for="row in 4"
         :key="row"
-        class="t-meta grid grid-cols-[1rem_1fr_auto] gap-x-3"
+        class="t-small grid grid-cols-[1rem_1fr_auto] gap-x-3"
       >
         <SkeletonShape class="w-2" />
         <SkeletonShape class="w-2/3" />
@@ -220,7 +220,7 @@ function onToggle(line: StationLine, event: Event): void {
 
     <p
       v-else-if="!props.lines.length"
-      class="t-note mt-2 text-ink-muted"
+      class="t-small mt-2 text-ink-muted"
       data-testid="station-times-empty"
     >
       No run times yet.
@@ -252,13 +252,13 @@ function onToggle(line: StationLine, event: Event): void {
             class="inline-block w-2 text-ink-muted transition-transform duration-200 group-open/stations:rotate-90"
           >›</span>
           <h3
-            class="t-subhead min-w-0 flex-[1_1_12rem] text-ink-true"
+            class="t-subhead min-w-0 flex-[1_1_12rem] text-ink"
             data-testid="station-time-group-label"
           >
             {{ line.label }}
           </h3>
           <span
-            class="t-meta ml-auto shrink-0 pl-5 text-ink-muted tabular-nums"
+            class="t-small ml-auto shrink-0 pl-5 text-ink-muted tabular-nums"
             data-testid="station-time-group-summary"
           >
             {{ summary(line) }}
@@ -280,7 +280,7 @@ function onToggle(line: StationLine, event: Event): void {
           <div
             v-if="props.plot"
             aria-hidden="true"
-            class="t-eyebrow mt-1 flex gap-3 text-ink-muted"
+            class="t-label mt-1 flex gap-3 text-ink-muted"
           >
             <span class="flex-1" />
             <span>Run</span>
@@ -298,7 +298,7 @@ function onToggle(line: StationLine, event: Event): void {
               <li
                 class="flex items-stretch gap-3 rounded-(--radius-field) focus-visible:-outline-offset-(--focus-ring-width)"
                 :class="[
-                  props.activeSlug === row.slug ? 'bg-white' : '',
+                  props.activeSlug === row.slug ? 'bg-surface' : '',
                   props.plot && !reached(row) ? 'opacity-60' : '',
                 ]"
                 :tabindex="props.plot ? 0 : undefined"
@@ -330,19 +330,19 @@ function onToggle(line: StationLine, event: Event): void {
                 </span>
                 <span class="min-w-0 flex-1 py-1">
                   <span
-                    class="t-meta block truncate text-ink"
+                    class="t-small block truncate text-ink"
                     data-testid="station-time-stop-name"
                   >{{ row.name }}</span>
                   <span
                     v-for="note in notes(row)"
                     :key="note"
-                    class="t-meta block text-ink-muted"
+                    class="t-small block text-ink-muted"
                     data-testid="station-time-stop-note"
                   >{{ note }}</span>
                 </span>
                 <span
                   v-if="props.plot"
-                  class="t-meta w-14 shrink-0 py-1 text-right text-ink-true tabular-nums"
+                  class="t-small w-14 shrink-0 py-1 text-right text-ink tabular-nums"
                   data-testid="station-time-left"
                 >
                   <span class="sr-only">time left </span>{{ reached(row) ? formatTimeRemaining(row.remainingSecs!) : '—' }}
@@ -375,7 +375,7 @@ function onToggle(line: StationLine, event: Event): void {
                   />
                 </span>
                 <span
-                  class="t-meta flex-1 text-right text-ink-muted tabular-nums"
+                  class="t-small flex-1 text-right text-ink-muted tabular-nums"
                   data-testid="station-time-hop"
                 >
                   <span class="sr-only">to {{ rowsOf(line)[index + 1].name }}, run time </span>{{ hopText(row.hop) }}

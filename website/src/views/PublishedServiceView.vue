@@ -99,7 +99,7 @@ void loadGraph(props.slug)
   >
     <div
       v-if="!isPhone"
-      class="mb-8"
+      class="mb-4"
     >
       <AllLinesLink />
     </div>
@@ -165,7 +165,7 @@ void loadGraph(props.slug)
         <template #panel-about>
           <p
             v-if="publication.subtext"
-            class="t-meta text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="service-subtext"
           >
             {{ publication.subtext }}
@@ -224,7 +224,7 @@ void loadGraph(props.slug)
         v-if="publication.description"
         class="mt-16 max-w-[720px]"
       >
-        <h2 class="font-display text-h2 text-ink-true">
+        <h2 class="t-heading text-ink">
           Description
         </h2>
         <p

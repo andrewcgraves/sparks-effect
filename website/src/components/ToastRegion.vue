@@ -53,13 +53,13 @@ watch(toasts, () => {
     <div
       v-for="toast in toasts"
       :key="toast.id"
-      class="pointer-events-auto flex max-w-[360px] items-start gap-3 rounded-(--radius-box) border bg-surface px-4 py-3 shadow-(--shadow-panel)"
-      :class="toast.kind === 'error' ? 'border-coral text-error' : 'border-border text-ink'"
+      class="pointer-events-auto flex max-w-[360px] items-start gap-3 rounded-(--radius-card) border bg-white px-4 py-3 shadow-(--shadow-panel)"
+      :class="toast.kind === 'error' ? 'border-error/30 text-error' : 'border-border text-ink'"
       :data-kind="toast.kind"
       data-testid="toast"
     >
       <p
-        class="t-meta flex-1"
+        class="t-small flex-1"
         aria-hidden="true"
         data-testid="toast-message"
       >

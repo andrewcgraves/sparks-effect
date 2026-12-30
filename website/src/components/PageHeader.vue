@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 defineProps<{
   title: string
+  display?: boolean
   subtitle?: string
   slug?: string
   subtitleTestid?: string
@@ -20,14 +21,15 @@ defineExpose({ focus: () => heading.value?.focus() })
     <hgroup class="flex flex-col gap-2">
       <h1
         ref="heading"
-        class="t-display text-ink-true"
+        class="text-balance text-ink"
+        :class="display ? 't-display' : 't-page-title'"
         tabindex="-1"
       >
         {{ title }}
       </h1>
       <p
         v-if="$slots.subtitle || subtitle"
-        class="t-meta text-ink-muted"
+        class="t-body text-ink-muted"
         :data-testid="subtitleTestid"
       >
         <slot name="subtitle">
@@ -36,14 +38,14 @@ defineExpose({ focus: () => heading.value?.focus() })
       </p>
       <p
         v-if="slug"
-        class="t-meta text-ink-muted"
+        class="t-small text-ink-muted"
       >
         {{ slug }}
       </p>
     </hgroup>
     <div
       v-if="$slots.actions"
-      class="flex items-start gap-6"
+      class="flex shrink-0 items-center gap-4 pt-1"
     >
       <slot name="actions" />
     </div>

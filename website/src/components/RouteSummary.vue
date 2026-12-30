@@ -21,7 +21,7 @@ const FOLLOWS_SHOWN = 4
   <div class="flex flex-col gap-4">
     <div class="flex items-baseline justify-between gap-3">
       <p
-        class="t-h3 text-ink-true tabular-nums"
+        class="t-title text-ink tabular-nums"
         data-testid="route-stats"
       >
         {{ pointCount < 2 ? 'Started' : formatKm(lengthM) }}
@@ -57,7 +57,7 @@ const FOLLOWS_SHOWN = 4
         v-if="followedNames.length > 0"
         :class="FIELD_LABEL_CLASS"
       >Follows</span>
-      <ul class="t-meta flex flex-col gap-1 text-ink">
+      <ul class="t-small flex flex-col gap-1 text-ink">
         <li
           v-for="railway in followedNames.slice(0, FOLLOWS_SHOWN)"
           :key="railway"

@@ -285,7 +285,7 @@ onUnmounted(() => {
 
 .tour-frame :deep(.maplibregl-ctrl-attrib) {
   font-family: var(--font-body);
-  font-size: var(--text-micro);
+  font-size: var(--text-label);
 }
 
 .tour-frame :deep(.maplibregl-ctrl-attrib a) {

@@ -182,7 +182,7 @@ async function recompileForInterchanges(): Promise<void> {
 
     <template v-else-if="notFound">
       <PageHeader
-        class="mt-8"
+        class="mt-4"
         title="Network not found"
       />
       <p
@@ -195,7 +195,7 @@ async function recompileForInterchanges(): Promise<void> {
 
     <template v-else-if="error">
       <PageHeader
-        class="mt-8"
+        class="mt-4"
         title="Something went wrong"
       />
       <p
@@ -238,14 +238,14 @@ async function recompileForInterchanges(): Promise<void> {
 
       <p
         v-if="compiling && !graph"
-        class="t-note mt-8 text-ink-muted"
+        class="t-small mt-8 text-ink-muted"
         data-testid="compiling-status"
       >
         Compiling this network…
       </p>
       <p
         v-else-if="graphFailed"
-        class="t-error mt-8"
+        class="t-small text-error mt-8"
         role="alert"
         data-testid="graph-error"
       >
@@ -254,7 +254,7 @@ async function recompileForInterchanges(): Promise<void> {
       
       <template v-else-if="compileError && !graph">
         <p
-          class="t-error mt-8"
+          class="t-small text-error mt-8"
           role="alert"
           data-testid="compile-error"
         >
@@ -302,7 +302,7 @@ async function recompileForInterchanges(): Promise<void> {
                near miss. -->
           <p
             v-if="compileError"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="interchange-compile-error"
           >

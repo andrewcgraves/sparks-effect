@@ -232,7 +232,7 @@ const { tabs: phoneTabs, tab: phoneTab } = usePhoneMapTabs({
       <template #panel-about>
         <p
           v-if="subtext.trim()"
-          class="t-meta text-ink-muted"
+          class="t-small text-ink-muted"
           data-testid="scenario-subtext"
         >
           {{ subtext }}
@@ -274,7 +274,7 @@ const { tabs: phoneTabs, tab: phoneTab } = usePhoneMapTabs({
     </LoadingRegion>
     <PageHeader
       v-else
-      class="mt-8 max-w-[720px]"
+      class="mt-4 max-w-[720px]"
       :title="name || 'Sparks Effect'"
       :subtitle="subtext.trim()"
       subtitle-testid="scenario-subtext"
@@ -368,7 +368,7 @@ const { tabs: phoneTabs, tab: phoneTab } = usePhoneMapTabs({
         v-if="description.trim()"
         class="mt-12 max-w-[720px] lg:col-start-1 lg:row-start-2 lg:mt-4"
       >
-        <h2 class="font-display text-h2 text-ink-true">
+        <h2 class="t-heading text-ink">
           Description
         </h2>
         <p

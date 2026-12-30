@@ -231,8 +231,11 @@ describe('AuthoringView', () => {
       const links = wrapper.findAll('[data-testid="route-link"]')
       expect(links).toHaveLength(2)
       expect(links[0].attributes('href')).toBe('/authoring/routes/main-line')
-      expect(links[0].text().replace(/\s+/g, ' ')).toBe('Main Line rail · 62.5 km · Used by 2 lines')
-      expect(links[1].text().replace(/\s+/g, ' ')).toBe('Spur tram · 1.2 km · Not used yet')
+      const lines = links.map((link) => link.findAll('p').map((p) => p.text()))
+      expect(lines).toEqual([
+        ['Main Line', 'rail · 62.5 km · Used by 2 lines'],
+        ['Spur', 'tram · 1.2 km · Not used yet'],
+      ])
     })
 
     it('says use is unknown for a route the API sent without dependents, rather than failing', async () => {

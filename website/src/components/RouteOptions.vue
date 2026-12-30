@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { ROUTE_MODES, type RouteMode } from '../api/authoring/types'
 import { SIMPLIFY_TOLERANCE_M } from '../routeGeometry'
 import { SECONDARY_BUTTON_CLASS } from './buttonStyles'
-import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from './fieldStyles'
+import { CHECKBOX_CLASS, FIELD_INPUT_CLASS, FIELD_LABEL_CLASS, FIELD_TEXTAREA_CLASS } from './fieldStyles'
 
 const props = defineProps<{
   geometryLocked: boolean
@@ -54,11 +54,11 @@ function handlePaste(): void {
         </option>
       </select>
     </label>
-    <label class="t-meta flex items-center gap-2 text-ink">
+    <label class="t-small flex items-center gap-2 text-ink">
       <input
         v-model="bidirectional"
         type="checkbox"
-       
+        :class="CHECKBOX_CLASS"
         data-testid="route-bidirectional"
       >
       Lines can run it in both directions
@@ -67,7 +67,7 @@ function handlePaste(): void {
       Description (optional)
       <textarea
         v-model="description"
-        :class="FIELD_INPUT_CLASS"
+        :class="FIELD_TEXTAREA_CLASS"
         data-testid="route-description"
         rows="3"
       />
@@ -79,7 +79,7 @@ function handlePaste(): void {
       <label :class="FIELD_LABEL_CLASS">
         Import a GeoJSON line
         <input
-          :class="[FIELD_INPUT_CLASS, 'w-full file:mr-2 file:cursor-pointer file:border-0 file:bg-transparent file:p-0 file:font-display file:text-btn file:uppercase file:text-ink']"
+          :class="[FIELD_INPUT_CLASS, 'w-full leading-[30px] pointer-coarse:leading-[42px] file:mr-2 file:cursor-pointer file:border-0 file:bg-transparent file:p-0 file:t-action file:text-ink']"
           data-testid="route-file"
           type="file"
           accept=".geojson,.json,application/geo+json,application/json"
@@ -91,7 +91,7 @@ function handlePaste(): void {
         Or paste it
         <textarea
           v-model="pastedGeoJson"
-          :class="FIELD_INPUT_CLASS"
+          :class="FIELD_TEXTAREA_CLASS"
           data-testid="route-geojson-text"
           rows="2"
           :disabled="geometryLocked"
@@ -109,7 +109,7 @@ function handlePaste(): void {
       </button>
       <p
         v-if="importError"
-        class="t-error"
+        class="t-small text-error"
         role="alert"
         data-testid="import-error"
       >
@@ -117,7 +117,7 @@ function handlePaste(): void {
       </p>
       <p
         v-else-if="importNote"
-        class="t-meta text-ink-muted"
+        class="t-small text-ink-muted"
         role="status"
         data-testid="import-note"
       >
@@ -128,16 +128,16 @@ function handlePaste(): void {
       v-if="!geometryLocked"
       class="flex flex-col gap-1"
     >
-      <label class="t-meta flex items-start gap-2 text-ink">
+      <label class="t-small flex items-start gap-2 text-ink">
         <input
           v-model="simplifyOnSave"
           type="checkbox"
-          class="mt-1"
+          :class="[CHECKBOX_CLASS, 'mt-0.5 shrink-0']"
           data-testid="simplify-on-save"
         >
         Simplify on save: drop points within {{ SIMPLIFY_TOLERANCE_M }} m of a straight run
       </label>
-      <p class="t-note pl-6 text-ink-muted">
+      <p class="t-small pl-6 text-ink-muted">
         <span
           v-if="simplifyNote"
           data-testid="simplify-note"
@@ -149,7 +149,7 @@ function handlePaste(): void {
       </p>
     </div>
     <p
-      class="t-note text-ink-muted"
+      class="t-small text-ink-muted"
       data-testid="physics-note"
     >
       Run times assume a straight, level route, so they will be optimistic on curves and hills.

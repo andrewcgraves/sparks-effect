@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AdminPeople from '../components/AdminPeople.vue'
 import AdminPublished from '../components/AdminPublished.vue'
 import PageHeader from '../components/PageHeader.vue'
+import { TAB_LINK_CLASS, TAB_LIST_CLASS } from '../components/tabStyles'
 
 const TABS = [
   { id: 'people', label: 'People' },
@@ -37,14 +38,13 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
 <template>
   <main class="flex-1 p-(--page-padding)">
     <PageHeader
-      class="mt-8"
       title="Admin"
     />
 
     <div
       role="tablist"
       aria-label="Admin sections"
-      class="mt-6 flex gap-2 border-b border-border"
+      :class="[TAB_LIST_CLASS, 'mt-6 border-b border-border pb-3']"
     >
       <button
         v-for="(tab, index) in TABS"
@@ -56,8 +56,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
         :aria-selected="active === tab.id"
         :aria-controls="`admin-panel-${tab.id}`"
         :tabindex="active === tab.id ? 0 : -1"
-        class="font-display text-btn -mb-px cursor-pointer border-b-2 px-3 py-2 uppercase transition-colors duration-200 ease-(--ease-smooth)"
-        :class="active === tab.id ? 'border-coral text-ink-true' : 'border-transparent text-ink-muted underline-offset-4 hover:text-ink hover:underline'"
+        :class="TAB_LINK_CLASS"
         :data-testid="`tab-${tab.id}`"
         @click="select(tab.id)"
         @keydown="onKeydown($event, index)"

@@ -56,19 +56,19 @@ function onListKeydown(event: KeyboardEvent): void {
 
 <template>
   <div
-    class="fixed inset-x-0 top-16 bottom-0 z-10 flex flex-col bg-white"
+    class="fixed inset-x-0 top-(--header-height) bottom-0 z-10 flex flex-col bg-white"
     data-testid="phone-map-page"
   >
     <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
       <h1
         v-if="props.title"
-        class="t-wordmark min-w-0 flex-1 truncate text-ink-true"
+        class="t-subhead min-w-0 flex-1 truncate text-ink"
       >
         {{ props.title }}
       </h1>
       <LoadingRegion
         v-else
-        class="t-wordmark min-w-0 flex-1"
+        class="t-subhead min-w-0 flex-1"
       >
         <SkeletonShape class="w-40" />
       </LoadingRegion>
@@ -115,14 +115,14 @@ function onListKeydown(event: KeyboardEvent): void {
           :aria-controls="tabpanelId(entry.key)"
           :tabindex="tab === entry.key ? 0 : -1"
           :disabled="entry.disabled"
-          class="font-display text-btn relative min-h-11 flex-1 cursor-pointer py-3 uppercase transition-colors duration-200 ease-(--ease-smooth) underline-offset-4 hover:text-ink hover:underline disabled:cursor-not-allowed disabled:opacity-35"
+          class="t-action relative min-h-11 flex-1 cursor-pointer py-3 transition-colors duration-200 ease-(--ease-smooth) hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint"
           :class="tab === entry.key ? 'text-ink' : 'text-ink-muted'"
           @click="choose(entry.key)"
         >
           {{ entry.label }}
           <span
             v-if="tab === entry.key"
-            class="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-coral"
+            class="absolute inset-x-3 -bottom-px h-0.5 rounded-(--radius-pill) bg-ink"
             aria-hidden="true"
           />
         </button>
@@ -130,7 +130,7 @@ function onListKeydown(event: KeyboardEvent): void {
 
       <div
         ref="scroller"
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface p-4"
         data-testid="phone-panel-scroller"
       >
         <!-- v-show, not v-if: the plot form keeps what was typed when the

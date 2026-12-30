@@ -29,7 +29,7 @@ defineEmits<{ select: [place: GeocodingSuggestion]; start: [place: RouteStart] }
           v-for="place in ROUTE_STARTS"
           :key="place.label"
           type="button"
-          class="t-field cursor-pointer rounded-(--radius-field) border border-border bg-white px-2.5 py-1.5 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:border-coral pointer-coarse:min-h-11"
+          class="t-small cursor-pointer rounded-(--radius-field) border border-border bg-white px-3 py-2 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:bg-surface pointer-coarse:min-h-11"
           @click="$emit('start', place)"
         >
           {{ place.label }}

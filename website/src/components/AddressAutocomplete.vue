@@ -180,7 +180,7 @@ defineExpose({ setInputValue })
         <input
           :id="inputId"
           v-model="inputValue"
-          :class="[FIELD_INPUT_CLASS, 'h-9 w-full placeholder:text-ink-muted/80 pointer-coarse:h-11']"
+          :class="[FIELD_INPUT_CLASS, 'w-full']"
           type="text"
           :placeholder="placeholder"
           autocomplete="off"
@@ -201,14 +201,14 @@ defineExpose({ setInputValue })
         >
           <p
             v-if="isLoading"
-            class="t-note px-3 py-2 text-ink-muted"
+            class="t-small px-3 py-2 text-ink-muted"
             data-testid="suggestions-loading"
           >
             Searching…
           </p>
           <p
             v-else-if="unavailable"
-            class="t-note px-3 py-2 text-ink-muted"
+            class="t-small px-3 py-2 text-ink-muted"
             data-testid="suggestions-unavailable"
             role="status"
           >
@@ -226,7 +226,7 @@ defineExpose({ setInputValue })
               v-for="(match, index) in matches"
               :id="optionId(index)"
               :key="match.gid"
-              class="t-field cursor-pointer border-b border-border px-3 py-2 text-ink transition-colors duration-200 ease-(--ease-smooth) last:border-b-0 hover:bg-surface aria-selected:bg-surface aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-coral"
+              class="t-small cursor-pointer border-b border-border px-3 py-2 text-ink transition-colors duration-200 ease-(--ease-smooth) last:border-b-0 hover:bg-surface aria-selected:bg-surface aria-selected:outline-1 aria-selected:-outline-offset-1 aria-selected:outline-coral"
               role="option"
               :aria-selected="index === activeIndex"
               @click="onSelect(match)"
@@ -236,7 +236,7 @@ defineExpose({ setInputValue })
           </ul>
           <p
             v-else
-            class="t-note px-3 py-2 text-ink-muted"
+            class="t-small px-3 py-2 text-ink-muted"
             data-testid="suggestions-empty"
           >
             No results found

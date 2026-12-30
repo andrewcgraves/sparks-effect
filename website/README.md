@@ -49,13 +49,24 @@ end-to-end check (e.g. from an agent or pre-push hook) since it doesn't start a 
 
 ## Styling
 
-Text uses one of the `t-*` roles in [`src/theme.css`](src/theme.css) (`t-body`, `t-field`,
-`t-meta` and so on), with a separate colour utility. Colours, radii and shadows use the
-tokens in the same file, e.g. `rounded-(--radius-field)` or `shadow-(--shadow-panel)`, and
-`bg-white/92` is the one translucent overlay. [`src/designScheme.spec.ts`](src/designScheme.spec.ts)
-enforces this. A raw size, radius, shadow, weight, tint or hex colour anywhere in `src`
-fails the test. Hex is allowed only in the few files it names, where MapLibre paint or an SVG
-fill needs a literal colour. To change the scheme, change `theme.css`.
+The look is the shared theme, [`@andrewcgraves/a-theme`](https://github.com/andrewcgraves/a-theme),
+which Agenda Wire uses too. It brings the fonts, colours, radii, text roles and the class strings
+for buttons, fields, tabs, badges and cards. The files in `src/components/*Styles.ts` re-export
+those class strings, with the few additions this site needs.
+[`src/theme.css`](src/theme.css) holds only what is this site's own: the map data colours, the page
+width and the `t-page-title` role.
+
+Text uses one of the `t-*` roles (`t-body`, `t-small`, `t-label` and so on), with a separate colour
+utility. Colours, radii and shadows use the theme's tokens, e.g. `rounded-(--radius-field)` or
+`shadow-(--shadow-panel)`, and `bg-white/92` is the one translucent overlay.
+[`src/designScheme.spec.ts`](src/designScheme.spec.ts) enforces this. A raw size, radius, shadow,
+weight, tint or hex colour anywhere in `src` fails the test, and so does a role or token name from
+before the shared theme. Hex is allowed only in the few files it names, where MapLibre paint or an
+SVG fill needs a literal colour.
+
+Pages sit in a 56rem column. A route with `meta: { wide: true }` gets 80rem, for pages built around
+a map, a form or a table. To change the look itself, change the shared theme and raise its version
+in `package.json`.
 
 ## Analytics
 
