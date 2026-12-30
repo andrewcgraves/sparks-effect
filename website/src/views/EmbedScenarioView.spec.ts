@@ -245,6 +245,104 @@ describe('EmbedScenarioView, with controls', () => {
   })
 })
 
+describe('EmbedScenarioView, where the focus goes as the plot panel opens and closes', () => {
+  type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
+
+  function focusOn(wrapper: Wrapper, selector: string): void {
+    wrapper.get<HTMLElement>(selector).element.focus()
+  }
+
+  const focusIsInPanel = (wrapper: Wrapper) =>
+    wrapper.get('[data-testid="embed-plot-card"]').element.contains(document.activeElement)
+
+  async function pickOnMap(wrapper: Wrapper): Promise<void> {
+    await wrapper.get('[aria-label="Pick the starting point on the map"]').trigger('click')
+  }
+
+  async function finishPick(wrapper: Wrapper): Promise<void> {
+    wrapper.findComponent({ name: 'MapView' }).vm.$emit('map-click', { lat: 37.71, lng: -122.41 })
+    await flushPromises()
+  }
+
+  async function mountWithPlotUnderway() {
+    let fail!: () => void
+    vi.mocked(fetchIsochrone).mockReturnValue(new Promise((_, reject) => {
+      fail = () => reject(new Error('no route'))
+    }))
+    const { wrapper } = await mountAt(`${PLOTTED}&controls=1`)
+    return { wrapper, fail }
+  }
+
+  it.each([
+    { label: 'See your travel zone', query: '?controls=1' },
+    { label: 'Plot another', query: `${PLOTTED}&controls=1` },
+  ])('moves into the panel when "$label" is pressed', async ({ label, query }) => {
+    const { wrapper } = await mountAt(query)
+    if (shown(wrapper, '[data-testid="embed-plot-card"]')) {
+      await wrapper.get('[data-testid="embed-plot-minimize"]').trigger('click')
+    }
+    const pill = wrapper.get('[data-testid="embed-plot-open"]')
+    expect(pill.text()).toBe(label)
+
+    focusOn(wrapper, '[data-testid="embed-plot-open"]')
+    await pill.trigger('click')
+    await flushPromises()
+
+    expect(shown(wrapper, '[data-testid="embed-plot-card"]')).toBe(true)
+    expect(focusIsInPanel(wrapper)).toBe(true)
+  })
+
+  it('moves to the pill when the panel is minimized', async () => {
+    const { wrapper } = await mountAt('?controls=1')
+    focusOn(wrapper, '[data-testid="embed-plot-minimize"]')
+    await wrapper.get('[data-testid="embed-plot-minimize"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="embed-plot-open"]').element)
+  })
+
+  it('stays where it is when a failed plot opens the panel', async () => {
+    const { wrapper, fail } = await mountWithPlotUnderway()
+    focusOn(wrapper, '[data-testid="embed-site-link"]')
+
+    fail()
+    await flushPromises()
+
+    expect(shown(wrapper, '[data-testid="embed-plot-card"]')).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="embed-site-link"]').element)
+  })
+
+  it('stays where it is when a finished map pick opens the panel', async () => {
+    const { wrapper } = await mountAt('?controls=1')
+    await pickOnMap(wrapper)
+    focusOn(wrapper, '[data-testid="embed-site-link"]')
+
+    await finishPick(wrapper)
+
+    expect(shown(wrapper, '[data-testid="embed-plot-card"]')).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="embed-site-link"]').element)
+  })
+
+  it('moves into the panel when a failed plot takes away the pill it was on', async () => {
+    const { wrapper, fail } = await mountWithPlotUnderway()
+    focusOn(wrapper, '[data-testid="embed-plot-open"]')
+
+    fail()
+    await flushPromises()
+
+    expect(focusIsInPanel(wrapper)).toBe(true)
+  })
+
+  it('moves into the panel when a finished map pick takes away the pill it was on', async () => {
+    const { wrapper } = await mountAt('?controls=1')
+    await pickOnMap(wrapper)
+    focusOn(wrapper, '[data-testid="embed-plot-open"]')
+
+    await finishPick(wrapper)
+
+    expect(focusIsInPanel(wrapper)).toBe(true)
+  })
+})
+
 describe('EmbedScenarioView, not available', () => {
   it('says so in a card rather than a page, linking to the site in a new tab', async () => {
     vi.mocked(fetchScenario).mockRejectedValue(new Error('GET /api/scenarios/nope failed: 404'))

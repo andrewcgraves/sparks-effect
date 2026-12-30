@@ -12,6 +12,7 @@ const props = defineProps<{
 
 const open = ref(props.startOpen)
 const pill = useTemplateRef<HTMLButtonElement>('pill')
+const minimizeButton = useTemplateRef<HTMLButtonElement>('minimizeButton')
 
 // In a frame a few hundred pixels across the card covers much of the map, so
 // it gets out of the way of whatever the visitor came to see: a splash zone
@@ -22,13 +23,25 @@ watch(() => props.plot, (plot) => {
 })
 
 watch(() => props.error, (error) => {
-  if (error) open.value = true
+  if (error) void openPanel()
 })
 
 watch(() => props.pickArmed, (armed, wasArmed) => {
   if (armed) open.value = false
-  else if (wasArmed) open.value = true
+  else if (wasArmed) void openPanel()
 })
+
+async function openPanel(pressed = false): Promise<void> {
+  // Opening takes the pill away, and the focus with it. A visitor who pressed
+  // it, or was on it when the panel opened by itself, is moved into the panel;
+  // one who is anywhere else is left there. The press is passed in because
+  // Safari does not focus a button that is clicked.
+  const takeFocus = pressed || document.activeElement === pill.value
+  open.value = true
+  if (!takeFocus) return
+  await nextTick()
+  minimizeButton.value?.focus()
+}
 
 async function minimize(): Promise<void> {
   open.value = false
@@ -50,7 +63,7 @@ async function minimize(): Promise<void> {
       type="button"
       class="t-small flex h-10 cursor-pointer items-center gap-2 rounded-(--radius-field) bg-white px-3 text-ink shadow-(--shadow-panel) hover:brightness-95"
       data-testid="embed-plot-open"
-      @click="open = true"
+      @click="openPanel(true)"
     >
       <svg
         aria-hidden="true"
@@ -75,6 +88,7 @@ async function minimize(): Promise<void> {
     data-testid="embed-plot-card"
   >
     <button
+      ref="minimizeButton"
       type="button"
       class="absolute top-3 right-3 z-1 flex size-8 cursor-pointer items-center justify-center rounded-(--radius-field) text-ink-muted hover:bg-surface hover:text-ink"
       aria-label="Minimize the plot panel"
