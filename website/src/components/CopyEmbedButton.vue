@@ -61,7 +61,7 @@ async function copy(snippet: string): Promise<void> {
     <div
       v-if="open"
       :id="optionsId"
-      class="flex w-full flex-col gap-3 rounded-(--radius-box) border border-border bg-white p-3"
+      class="flex w-full flex-col gap-3 rounded-(--radius-card) border border-border bg-white p-3"
       data-testid="copy-embed-options"
     >
       <div
@@ -73,7 +73,7 @@ async function copy(snippet: string): Promise<void> {
         <div class="flex items-center justify-between gap-2">
           <span
             :id="`${optionsId}-${option.key}`"
-            class="t-eyebrow text-ink-muted"
+            class="t-label text-ink-muted"
             data-testid="copy-embed-label"
           >{{ option.label }}</span>
           <button
@@ -87,11 +87,11 @@ async function copy(snippet: string): Promise<void> {
           </button>
         </div>
         <pre
-          class="t-meta overflow-x-auto rounded-(--radius-field) bg-surface p-2 break-all whitespace-pre-wrap text-ink"
+          class="t-small overflow-x-auto rounded-(--radius-field) bg-surface p-2 break-all whitespace-pre-wrap text-ink"
           :aria-labelledby="`${optionsId}-${option.key}`"
         >{{ option.snippet }}</pre>
       </div>
-      <p class="t-note text-ink-muted">
+      <p class="t-small text-ink-muted">
         Transit travel zones make better embeds than walking ones, which stretch along the whole line.
       </p>
     </div>

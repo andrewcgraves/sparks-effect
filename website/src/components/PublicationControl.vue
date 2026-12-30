@@ -6,6 +6,7 @@ import { instant, usePublication } from '../composables/usePublication'
 import { useToast } from '../composables/useToast'
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './buttonStyles'
 import { INLINE_LINK_CLASS } from './linkStyles'
+import { TILE_CLASS } from './tileStyles'
 
 const props = defineProps<{
   slug: string
@@ -97,24 +98,24 @@ async function confirmUnpublish(): Promise<void> {
 <template>
   <section
     ref="section"
-    class="mt-6 max-w-[720px] rounded-(--radius-box) border border-border bg-surface p-4"
+    :class="[TILE_CLASS, 'mt-6 max-w-[720px]']"
     data-testid="publication"
     :data-state="state"
   >
-    <h2 class="font-display text-h3 text-ink-true">
+    <h2 class="t-title text-ink">
       Publication
     </h2>
 
     <p
       v-if="state === 'checking'"
-      class="t-note mt-3 text-ink-muted"
+      class="t-small mt-3 text-ink-muted"
     >
       Checking whether this line is published…
     </p>
 
     <p
       v-else-if="state === 'unknown'"
-      class="t-error mt-3"
+      class="t-small text-error mt-3"
       role="alert"
       data-testid="publication-check-error"
     >
@@ -123,7 +124,7 @@ async function confirmUnpublish(): Promise<void> {
 
     <template v-else>
       <p
-        class="t-meta mt-3 text-ink"
+        class="t-small mt-3 text-ink"
         data-testid="publication-status"
       >
         <template v-if="state === 'unpublished'">
@@ -153,7 +154,7 @@ async function confirmUnpublish(): Promise<void> {
           :href="publicPath"
           target="_blank"
           rel="noopener"
-          :class="[INLINE_LINK_CLASS, 't-meta break-all text-ink']"
+          :class="[INLINE_LINK_CLASS, 't-small break-all text-ink']"
           data-testid="public-url"
         >{{ publicUrl }}</a>
         <button
@@ -167,7 +168,7 @@ async function confirmUnpublish(): Promise<void> {
       </div>
       <p
         v-if="copyFailed"
-        class="t-meta mt-2 text-ink-muted"
+        class="t-small mt-2 text-ink-muted"
         role="status"
         data-testid="copy-public-url-failed"
       >
@@ -199,7 +200,7 @@ async function confirmUnpublish(): Promise<void> {
 
       <p
         v-if="error"
-        class="t-error mt-3"
+        class="t-small text-error mt-3"
         role="alert"
         data-testid="publication-error"
       >

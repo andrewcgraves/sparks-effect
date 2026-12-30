@@ -5,7 +5,7 @@ export const TOOLTIP_GAP_PX = 8
 export const TOOLTIP_ROOM_PX = 140
 
 export const TOOLTIP_PANEL_CLASS =
-  'rounded-(--radius-field) border border-border bg-white p-2 shadow-(--shadow-panel)'
+  'rounded-(--radius-field) border border-border bg-white px-3 py-2 shadow-(--shadow-panel)'
 
 export const TOOLTIP_LAYER_CLASS =
   'pointer-events-none fixed z-20 transition-opacity duration-200 ease-(--ease-smooth)'
@@ -62,7 +62,7 @@ export function tooltipStyle(placement: TooltipPlacement): Record<string, string
 
 export function tooltipContent(text: string): HTMLElement {
   const node = document.createElement('div')
-  node.className = `${TOOLTIP_PANEL_CLASS} t-meta text-ink`
+  node.className = `${TOOLTIP_PANEL_CLASS} t-small text-ink`
   node.textContent = text
   return node
 }
@@ -85,13 +85,13 @@ export function stationTooltipContent(name: string, elapsedSecs: number | null):
   node.className = TOOLTIP_PANEL_CLASS
 
   const title = document.createElement('p')
-  title.className = 't-meta text-ink'
+  title.className = 't-small text-ink'
   title.textContent = name
   node.append(title)
 
   if (elapsedSecs !== null) {
     const elapsed = document.createElement('p')
-    elapsed.className = 't-meta tabular-nums text-ink-muted'
+    elapsed.className = 't-small tabular-nums text-ink-muted'
     // Rounded up where the card rounds the time left down, so the two still
     // add up to the travel time: 11m to get here, 1h 49m left of 2h.
     elapsed.textContent = `${formatTimeRemaining(Math.ceil(elapsedSecs / 60) * 60)} to get here`

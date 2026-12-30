@@ -11,13 +11,14 @@ import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../components/fieldStyles'
 import BreadcrumbTrail from '../components/BreadcrumbTrail.vue'
 import { AUTHORING_CRUMB } from '../components/crumbs'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 const auth = useAuthStore()
 const router = useRouter()
 const { confirm } = useConfirm()
 const { show: toast } = useToast()
 
-const SECTION_CLASS = 'flex flex-col gap-4 rounded-(--radius-box) border border-border bg-surface p-4'
+const SECTION_CLASS = `${TILE_CLASS} flex flex-col gap-4`
 
 // The user record can land after the page does (restoreSession runs on boot),
 // so the field follows the stored name for as long as the user hasn't edited it.
@@ -102,7 +103,7 @@ async function signOutEverywhere(): Promise<void> {
 <template>
   <main class="flex-1 p-(--page-padding)">
     <BreadcrumbTrail :items="[AUTHORING_CRUMB, { label: 'Account' }]" />
-    <div class="mx-auto mt-8 flex max-w-[480px] flex-col gap-8">
+    <div class="mt-4 flex max-w-[480px] flex-col gap-8">
       <PageHeader
         title="Account"
         :subtitle="`Signed in as ${auth.displayName ?? '…'}`"
@@ -115,7 +116,7 @@ async function signOutEverywhere(): Promise<void> {
       >
         <h2
           id="account-profile-heading"
-          class="font-display text-h2 text-ink-true"
+          class="t-heading text-ink"
         >
           Profile
         </h2>
@@ -138,7 +139,7 @@ async function signOutEverywhere(): Promise<void> {
           </label>
           <p
             id="account-name-hint"
-            class="t-note text-ink-muted"
+            class="t-small text-ink-muted"
           >
             Appears on your published pages, where anyone can see it.
           </p>
@@ -152,7 +153,7 @@ async function signOutEverywhere(): Promise<void> {
           </button>
           <p
             v-if="profileError"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="profile-error"
           >
@@ -164,7 +165,7 @@ async function signOutEverywhere(): Promise<void> {
       <section aria-labelledby="account-password-heading">
         <h2
           id="account-password-heading"
-          class="font-display text-h2 text-ink-true"
+          class="t-heading text-ink"
         >
           Password
         </h2>
@@ -206,7 +207,7 @@ async function signOutEverywhere(): Promise<void> {
           </label>
           <p
             id="account-password-policy"
-            class="t-note text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="password-policy"
           >
             Use at least {{ PASSWORD_MIN_LENGTH }} characters. Changing it signs you out on your other devices.
@@ -221,7 +222,7 @@ async function signOutEverywhere(): Promise<void> {
           </button>
           <p
             v-if="passwordError"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="password-error"
           >
@@ -229,7 +230,7 @@ async function signOutEverywhere(): Promise<void> {
           </p>
           <p
             v-if="passwordChanged"
-            class="t-meta text-ink"
+            class="t-small text-ink"
             role="status"
             data-testid="password-changed"
           >
@@ -241,12 +242,12 @@ async function signOutEverywhere(): Promise<void> {
       <section aria-labelledby="account-sessions-heading">
         <h2
           id="account-sessions-heading"
-          class="font-display text-h2 text-ink-true"
+          class="t-heading text-ink"
         >
           Sessions
         </h2>
         <div :class="[SECTION_CLASS, 'mt-3']">
-          <p class="t-note text-ink-muted">
+          <p class="t-small text-ink-muted">
             Signing out everywhere ends every session you have, on every device, this one included.
           </p>
           <div class="flex flex-wrap gap-3">
@@ -270,7 +271,7 @@ async function signOutEverywhere(): Promise<void> {
           </div>
           <p
             v-if="sessionsError"
-            class="t-error"
+            class="t-small text-error"
             role="alert"
             data-testid="sessions-error"
           >

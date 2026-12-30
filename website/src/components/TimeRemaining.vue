@@ -128,7 +128,7 @@ watch(
         v-for="row in rows"
         :key="row.key"
         class="flex cursor-default items-stretch gap-3 rounded-(--radius-field) focus-visible:-outline-offset-(--focus-ring-width)"
-        :class="isExpanded(row) ? 'bg-white' : ''"
+        :class="isExpanded(row) ? 'bg-surface' : ''"
         tabindex="0"
         :data-station-slug="row.slug ?? undefined"
         data-testid="time-remaining-row"
@@ -173,12 +173,12 @@ watch(
         </div>
 
         <div class="min-w-0 flex-1 py-1">
-          <p class="t-meta truncate text-ink">
+          <p class="t-small truncate text-ink">
             {{ row.label }}
           </p>
           <p
             v-if="row.flag"
-            class="t-meta text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="time-remaining-flag"
           >
             {{ row.flag }}
@@ -186,7 +186,7 @@ watch(
           <p
             v-for="leg in row.detail.access ?? []"
             :key="leg.to"
-            class="t-meta text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="time-remaining-access"
           >
             {{ leg.flag ? `${leg.flag} to` : 'to' }} {{ leg.to }}, {{ formatDuration(leg.secs) }}
@@ -194,7 +194,7 @@ watch(
         </div>
 
         <p
-          class="t-meta shrink-0 py-1 text-right tabular-nums text-ink-true"
+          class="t-small shrink-0 py-1 text-right tabular-nums text-ink"
           data-testid="time-remaining-value"
         >
           {{ formatTimeRemaining(row.remainingSecs) }}

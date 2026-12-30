@@ -82,7 +82,7 @@ describe('PlotPanel', () => {
 
     const notice = wrapper.get('[data-testid="plot-unavailable"]')
     expect(notice.attributes('role')).toBe('status')
-    expect(notice.classes()).toContain('border-apricot')
+    expect(notice.classes()).toContain('border-coral')
     expect(notice.classes()).not.toContain('border-error')
     expect(visible(wrapper, 'plot-unavailable')).toBe(true)
     expect(visible(wrapper, 'form')).toBe(false)

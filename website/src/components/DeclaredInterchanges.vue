@@ -4,6 +4,7 @@ import { interchangePairKey } from '../api/authoring/scenarioInput'
 import type { InterchangePair, Service } from '../api/authoring/types'
 import { SECONDARY_BUTTON_CLASS } from './buttonStyles'
 import { resolveStop } from './interchangeStops'
+import { TILE_CLASS } from './tileStyles'
 
 const props = defineProps<{
   pairs: InterchangePair[]
@@ -48,7 +49,7 @@ defineExpose({ focusHeading })
 <template>
   <p
     v-if="props.error"
-    class="t-error"
+    class="t-small text-error"
     role="alert"
     data-testid="interchange-error"
   >
@@ -56,13 +57,13 @@ defineExpose({ focusHeading })
   </p>
   <section
     v-if="rows.length"
-    class="rounded-(--radius-box) border border-border bg-surface p-4"
+    :class="TILE_CLASS"
     data-testid="declared-interchanges"
   >
     <h2
       ref="heading"
       tabindex="-1"
-      class="font-display text-h3 text-ink-true"
+      class="t-title text-ink"
       data-testid="declared-interchanges-heading"
     >
       Declared interchanges
@@ -71,14 +72,14 @@ defineExpose({ focusHeading })
       <li
         v-for="row in rows"
         :key="row.key"
-        class="t-meta flex items-start justify-between gap-3 text-ink"
+        class="t-small flex items-start justify-between gap-3 text-ink"
         data-testid="declared-interchange-row"
       >
         <span>
           {{ row.a }} and {{ row.b }}
           <span
             v-if="row.missing"
-            class="t-note text-ink-muted"
+            class="t-small text-ink-muted"
             data-testid="declared-interchange-missing"
           >— no longer in this network</span>
         </span>

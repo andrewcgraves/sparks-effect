@@ -5,8 +5,11 @@ import PageHeader from '../components/PageHeader.vue'
 
 <template>
   <main class="flex-1 p-(--page-padding)">
-    <PageHeader title="Page not found" />
-    <p class="t-body mt-3 text-ink-muted">
+    <PageHeader
+      title="Page not found"
+      display
+    />
+    <p class="t-lead mt-5 text-ink-muted">
       The page you're looking for doesn't exist.
     </p>
     <!-- Home is where the lines and networks are listed until an Explore page
@@ -14,7 +17,7 @@ import PageHeader from '../components/PageHeader.vue'
     <router-link
       to="/"
       :class="ACTION_LINK_CLASS"
-      class="mt-8 inline-block"
+      class="mt-8"
       data-testid="not-found-home"
     >
       ← Home: browse the lines and networks

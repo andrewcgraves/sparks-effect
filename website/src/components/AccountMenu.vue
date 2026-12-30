@@ -3,10 +3,10 @@ import { nextTick, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAccountNav } from '../composables/useAccountNav'
 import { useOutsidePointerDown } from '../composables/useOutsidePointerDown'
-import { ACTION_LINK_CLASS } from './linkStyles'
+import { TAB_LINK_CLASS } from './tabStyles'
 
 const MENU_ITEM_CLASS =
-  't-meta block w-full cursor-pointer rounded-(--radius-field) px-3 py-1.5 text-left text-ink hover:bg-surface focus:bg-surface focus-visible:-outline-offset-(--focus-ring-width)'
+  't-action block w-full cursor-pointer rounded-(--radius-field) px-3 py-1.5 text-left text-ink hover:bg-surface focus:bg-surface focus-visible:-outline-offset-(--focus-ring-width)'
 
 const route = useRoute()
 const { label, links, signOut } = useAccountNav()
@@ -87,7 +87,7 @@ watch(() => route.fullPath, () => close(false))
     <button
       ref="trigger"
       type="button"
-      :class="`${ACTION_LINK_CLASS} flex max-w-56 items-center gap-1.5 aria-expanded:text-ink`"
+      :class="`${TAB_LINK_CLASS} max-w-56 gap-1.5 aria-expanded:bg-surface aria-expanded:text-ink`"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
@@ -110,7 +110,7 @@ watch(() => route.fullPath, () => close(false))
       ref="menu"
       role="menu"
       :aria-label="label"
-      class="absolute top-full right-0 z-30 mt-2 flex w-max min-w-44 flex-col rounded-(--radius-box) border border-border bg-white p-1 shadow-(--shadow-panel)"
+      class="absolute top-full right-0 z-30 mt-2 flex w-max min-w-44 flex-col rounded-(--radius-card) border border-border bg-white p-1 shadow-(--shadow-panel)"
       data-testid="account-menu"
       @keydown="onMenuKeydown"
     >

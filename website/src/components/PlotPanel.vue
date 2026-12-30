@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import Notice from './Notice.vue'
 import SegmentedControl from './SegmentedControl.vue'
+import { TILE_CLASS } from './tileStyles'
 
 type PlotSource = 'plot' | 'saved'
 
@@ -35,11 +36,11 @@ watch(
 
 <template>
   <section
-    class="flex flex-col gap-4 rounded-(--radius-box) border border-border bg-surface p-4"
+    :class="[TILE_CLASS, 'flex flex-col gap-4']"
     data-testid="plot-panel"
   >
-    <h2 class="font-display text-h3 text-ink-true">
-      See Your Travel Zone
+    <h2 class="t-title text-ink">
+      See your travel zone
     </h2>
 
     <SegmentedControl

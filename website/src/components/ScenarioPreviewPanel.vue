@@ -120,7 +120,7 @@ const { tabs: allPhoneTabs, tab: phoneTab } = usePhoneMapTabs({
       <slot name="after-form" />
       <p
         v-if="props.statusNote"
-        class="t-note text-ink-muted"
+        class="t-small text-ink-muted"
         role="status"
         data-testid="recompiling-status"
       >
@@ -195,7 +195,7 @@ const { tabs: allPhoneTabs, tab: phoneTab } = usePhoneMapTabs({
       <slot name="after-form" />
       <p
         v-if="props.statusNote"
-        class="t-note text-ink-muted"
+        class="t-small text-ink-muted"
         role="status"
         data-testid="recompiling-status"
       >

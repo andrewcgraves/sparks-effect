@@ -65,7 +65,7 @@ describe('CoverPage', () => {
   it('renders the hero heading', async () => {
     vi.mocked(fetchCoverIndex).mockResolvedValue(index([]))
     const { wrapper } = await mountCover()
-    expect(wrapper.get('h1').text()).toBe('Sparks Effect')
+    expect(wrapper.get('h1').text()).toBe('How far could a new rail line take you?')
   })
 
   it('links the How it works page', async () => {

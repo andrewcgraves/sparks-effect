@@ -876,7 +876,7 @@ describe('ServiceAuthoringView', () => {
     })
 
     function hovered(wrapper: ReturnType<typeof mountView>): boolean[] {
-      return wrapper.findAll('[data-testid="stop-row"]').map((row) => row.classes('bg-coral/10'))
+      return wrapper.findAll('[data-testid="stop-row"]').map((row) => row.classes('bg-coral/8'))
     }
 
     it('highlights the row of the stop hovered on the map', async () => {

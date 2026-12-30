@@ -25,9 +25,10 @@ describe('design scheme', () => {
   })
 })
 
-// Every type and surface style comes from theme.css: a raw size, radius,
-// shadow, weight, tint or colour anywhere in src fails, with no baseline to
-// absorb it. Changing the scheme means changing theme.css.
+// Every type and surface style comes from the shared theme or theme.css: a raw
+// size, radius, shadow, weight, tint or colour anywhere in src fails, with no
+// baseline to absorb it. So does a name from before the shared theme, which
+// Tailwind would otherwise drop without a word.
 const PATTERNS = {
   arbitraryText: /\btext-\[[^\]\s]*\]/g,
   arbitraryRadius: /\brounded(?:-[a-z]+)?-\[[^\]\s]*\]/g,
@@ -39,13 +40,14 @@ const PATTERNS = {
   rawSmallText: /(?<![-\w])text-(?:micro|caption)\b/g,
   rawParagraphText: /(?<![-\w])(?:font-body|text-body|text-lead)\b/g,
   rawItalic: /(?<![-\w])italic\b/g,
+  retiredRole: /(?<![-\w])t-(?:h2|h3|wordmark|field|meta|note|error|eyebrow|tag)\b(?!-)/g,
+  retiredToken: /-(?:ink-true|apricot|radius-box|radius-selector)\b|(?<![-\w])(?:bg|outline|color)-(?:placeholder|focus)\b|--color-(?:placeholder|focus)\b/g,
 } as const
 
 type PatternName = keyof typeof PATTERNS
 
 const HEX_ALLOWED: Record<string, string> = {
-  'src/theme.css': 'where the palette is defined',
-  'src/themeTokens.ts': 'fallbacks that mirror theme.css for code that reads tokens at runtime',
+  'src/themeTokens.ts': 'fallbacks that mirror the shared theme for code that reads tokens at runtime',
   'src/composables/useRouteLayer.ts': 'MapLibre paint takes literal colour strings, not CSS variables',
   'src/composables/useStopPreviewLayer.ts': 'MapLibre paint takes literal colour strings, not CSS variables',
   'src/components/KeySwatch.vue': 'an SVG pattern fill, which needs a literal colour',
@@ -66,16 +68,18 @@ describe('design scheme rule', () => {
 
   it.each(Object.keys(PATTERNS) as PatternName[])('%s matches what it should and nothing else', (name) => {
     const samples: Record<PatternName, [string, string]> = {
-      arbitraryText: ['class="text-[13px]"', 'class="t-meta text-ink"'],
+      arbitraryText: ['class="text-[13px]"', 'class="t-small text-ink"'],
       arbitraryRadius: ['class="rounded-t-[2px]"', 'class="rounded-(--radius-field)"'],
       arbitraryShadow: ['class="shadow-[0_1px_2px_black]"', 'class="shadow-(--shadow-panel)"'],
       scaleShadow: ['class="p-2 shadow-sm"', 'class="lg:shadow-(--shadow-panel) drop-shadow-sm" box-shadow: none'],
       offScaleWeight: ['class="font-semibold"', 'class="font-bold"'],
       overlayTint: ['class="bg-white/80"', 'class="bg-white/92 bg-white"'],
-      hexColour: ["color: '#c2453b'", 'href="#main" &#8212;'],
-      rawSmallText: ['class="text-micro uppercase"', 'class="t-meta" var(--text-caption)'],
+      hexColour: ["color: '#b8473d'", 'href="#main" &#8212;'],
+      rawSmallText: ['class="text-micro uppercase"', 'class="t-small" var(--text-caption)'],
       rawParagraphText: ['class="font-body mt-3"', 'class="t-body" var(--font-body) var(--text-lead)'],
-      rawItalic: ['class="text-ink-muted italic"', 'class="t-note not-italic"'],
+      rawItalic: ['class="text-ink-muted italic"', 'class="t-small not-italic"'],
+      retiredRole: ['class="t-meta text-ink"', 'class="t-small t-title" data-testid="not-t-meta"'],
+      retiredToken: ['class="border-apricot/60"', 'class="placeholder:text-ink-faint rounded-(--radius-card)"'],
     }
     const [hit, miss] = samples[name]
     expect(matchesIn(hit, name)).toHaveLength(1)
@@ -88,6 +92,6 @@ describe('design scheme rule', () => {
       // CSS sets font-style itself; the italic utility only means something in markup.
       .filter(({ path }) => !(name === 'rawItalic' && path.endsWith('.css')))
       .flatMap(({ path, text }) => matchesIn(text, name).map((match) => `${path}: ${match}`))
-    expect(offenders, 'use a theme.css token or t-* role instead').toEqual([])
+    expect(offenders, 'use a theme token or t-* role instead').toEqual([])
   })
 })

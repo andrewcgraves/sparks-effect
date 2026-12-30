@@ -1218,7 +1218,7 @@ describe('MapView', () => {
     const wrapper = mount(MapView, { props: defaultProps })
     const legend = wrapper.get('[aria-label="Travel zone color key"]')
     expect(legend.text()).not.toContain('Splash zone key')
-    expect(legend.find('.t-eyebrow').exists()).toBe(false)
+    expect(legend.find('.t-label').exists()).toBe(false)
   })
 
   it('names the unfinished stub in the key only when the plot drew one', () => {

@@ -115,7 +115,7 @@ describe('tooltipContent', () => {
 
     expect(node.textContent).toBe('San Francisco')
     expect(node.className).toContain(TOOLTIP_PANEL_CLASS)
-    expect(node.className).toContain('t-meta')
+    expect(node.className).toContain('t-small')
   })
 })
 
@@ -134,7 +134,7 @@ describe('stationTooltipContent', () => {
 
     expect(node.textContent).toContain('San Francisco')
     expect(node.textContent).toContain('45m to get here')
-    expect(node.children[0].className).toContain('t-meta')
+    expect(node.children[0].className).toContain('t-small')
     expect(node.children[1].className).toContain('tabular-nums')
     expect(node.children[1].className).toContain('text-ink-muted')
   })

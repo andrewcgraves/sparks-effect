@@ -14,7 +14,7 @@ function classes(classString: string): string[] {
 
 describe('button styles', () => {
   it('fills the primary button ink under white text', () => {
-    expect(classes(PRIMARY_BUTTON_CLASS)).toEqual(expect.arrayContaining(['bg-ink', 'text-white', 'hover:bg-ink-muted']))
+    expect(classes(PRIMARY_BUTTON_CLASS)).toEqual(expect.arrayContaining(['bg-primary', 'text-white', 'hover:bg-ink-muted']))
     expect(PRIMARY_BUTTON_CLASS).not.toMatch(/\bbg-coral\b/)
   })
 
@@ -23,7 +23,7 @@ describe('button styles', () => {
   })
 
   it('selects a choice with the coral border and tint under ink text', () => {
-    expect(classes(SELECTED_CHOICE_CLASS)).toEqual(['border-coral', 'bg-coral/10', 'text-ink'])
+    expect(classes(SELECTED_CHOICE_CLASS)).toEqual(['border-coral', 'bg-coral/8', 'text-ink'])
     expect(classes(PRESSED_CHOICE_CLASS)).toEqual(classes(SELECTED_CHOICE_CLASS).map((name) => `aria-pressed:${name}`))
   })
 

@@ -6,8 +6,8 @@ import { useOutsidePointerDown } from '../composables/useOutsidePointerDown'
 import { useRoutedPages } from '../composables/useRoutedPages'
 import { useAuthStore } from '../stores/auth'
 import AccountMenu from './AccountMenu.vue'
-import { SECONDARY_BUTTON_CLASS } from './buttonStyles'
-import { ACTION_LINK_CLASS, ACTION_LINK_BASE_CLASS, HIT_AREA_CLASS } from './linkStyles'
+import { HIT_AREA_CLASS } from './linkStyles'
+import { TAB_LINK_CLASS, TAB_LIST_CLASS } from './tabStyles'
 
 const NAV_PAGES = [
   { label: 'Networks', path: '/networks' },
@@ -16,11 +16,8 @@ const NAV_PAGES = [
   { label: 'About', path: '/about' },
 ]
 
-const PRIMARY_LINK_CLASS =
-  `${ACTION_LINK_BASE_CLASS} flex h-full items-center border-b-2 border-transparent aria-[current=page]:border-coral aria-[current=page]:text-ink`
-
 const SHEET_LINK_CLASS =
-  'font-display text-btn block w-full cursor-pointer py-3 text-left text-ink uppercase underline-offset-4 transition-colors duration-200 ease-(--ease-smooth) hover:underline aria-[current=page]:underline aria-[current=page]:decoration-coral aria-[current=page]:decoration-2'
+  't-action block w-full cursor-pointer py-3 text-left text-ink decoration-ink underline-offset-3 hover:underline aria-[current=page]:underline aria-[current=page]:decoration-2'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -78,14 +75,14 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
 <template>
   <header
     ref="header"
-    class="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-white px-(--page-gutter) whitespace-nowrap"
+    class="sticky top-0 z-30 flex h-(--header-height) items-center justify-between gap-4 border-b border-border bg-white px-(--page-gutter) whitespace-nowrap"
     @keydown="onHeaderKeydown"
     @focusout="onHeaderFocusout"
   >
-    <div class="flex h-full items-center gap-8">
+    <div class="flex h-full items-center gap-6">
       <RouterLink
         to="/"
-        :class="`${HIT_AREA_CLASS} t-wordmark text-ink-true`"
+        :class="`${HIT_AREA_CLASS} t-subhead text-ink`"
         data-testid="nav-home"
       >
         Sparks Effect
@@ -93,13 +90,13 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
       <nav
         v-if="navLinks.length > 0"
         aria-label="Primary"
-        class="hidden h-full gap-7 sm:flex"
+        :class="`${TAB_LIST_CLASS} max-sm:hidden`"
       >
         <RouterLink
           v-for="link in navLinks"
           :key="link.path"
           :to="link.path"
-          :class="PRIMARY_LINK_CLASS"
+          :class="TAB_LINK_CLASS"
           :aria-current="isCurrent(link.path) ? 'page' : undefined"
         >
           {{ link.label }}
@@ -111,7 +108,7 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
       <RouterLink
         v-else
         to="/login"
-        :class="`${SECONDARY_BUTTON_CLASS} inline-flex h-9 items-center`"
+        :class="TAB_LINK_CLASS"
         data-testid="nav-login"
       >
         Sign in
@@ -120,7 +117,7 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
     <button
       ref="sheetButton"
       type="button"
-      :class="`${ACTION_LINK_CLASS} aria-expanded:text-ink sm:hidden`"
+      :class="`${TAB_LINK_CLASS} aria-expanded:bg-surface aria-expanded:text-ink sm:hidden`"
       :aria-expanded="sheetOpen"
       :aria-controls="sheetOpen ? sheetId : undefined"
       data-testid="site-menu-button"
@@ -131,7 +128,7 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
     <div
       v-if="sheetOpen"
       :id="sheetId"
-      class="absolute inset-x-0 top-full flex max-h-[calc(100svh-4rem)] flex-col overflow-y-auto overscroll-contain divide-y divide-border border-b border-border bg-white px-(--page-gutter) whitespace-normal shadow-(--shadow-panel) sm:hidden"
+      class="absolute inset-x-0 top-full flex max-h-[calc(100svh-var(--header-height))] flex-col overflow-y-auto overscroll-contain divide-y divide-border border-b border-border bg-white px-(--page-gutter) whitespace-normal shadow-(--shadow-panel) sm:hidden"
       data-testid="site-menu-sheet"
     >
       <nav
@@ -158,7 +155,7 @@ onBeforeUnmount(() => wide?.removeEventListener('change', onWideChange))
         v-if="auth.isAuthenticated"
         class="py-2"
       >
-        <p class="t-meta truncate pt-2 text-ink-muted">
+        <p class="t-small truncate pt-2 text-ink-muted">
           {{ accountLabel }}
         </p>
         <nav aria-label="Account">

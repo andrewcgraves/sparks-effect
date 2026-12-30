@@ -8,6 +8,7 @@ import { usePageTitle } from '../composables/usePageTitle'
 import { PRIMARY_BUTTON_CLASS } from '../components/buttonStyles'
 import { FIELD_INPUT_CLASS, FIELD_LABEL_CLASS } from '../components/fieldStyles'
 import PageHeader from '../components/PageHeader.vue'
+import { TILE_CLASS } from '../components/tileStyles'
 
 const props = defineProps<{ token: string }>()
 
@@ -112,7 +113,7 @@ async function handleSubmit() {
 
       <p
         v-if="state === 'loading'"
-        class="t-note text-ink-muted mt-4"
+        class="t-small text-ink-muted mt-4"
         role="status"
       >
         Checking your link…
@@ -120,7 +121,7 @@ async function handleSubmit() {
 
       <p
         v-else-if="state === 'expired'"
-        class="t-error mt-4"
+        class="t-small text-error mt-4"
         role="alert"
         data-testid="link-expired"
       >
@@ -129,7 +130,7 @@ async function handleSubmit() {
 
       <p
         v-else-if="state === 'unavailable'"
-        class="t-error mt-4"
+        class="t-small text-error mt-4"
         role="alert"
         data-testid="load-error"
       >
@@ -138,7 +139,7 @@ async function handleSubmit() {
 
       <form
         v-else-if="link"
-        class="mt-6 flex flex-col gap-4 rounded-(--radius-box) border border-border bg-surface p-4"
+        :class="[TILE_CLASS, 'mt-6 flex flex-col gap-4']"
         @submit.prevent="handleSubmit"
       >
         <label :class="FIELD_LABEL_CLASS">
@@ -165,7 +166,7 @@ async function handleSubmit() {
         </label>
         <p
           id="password-policy"
-          class="t-note text-ink-muted -mt-2"
+          class="t-small text-ink-muted -mt-2"
           data-testid="password-policy"
         >
           {{ POLICY_COPY }}
@@ -192,7 +193,7 @@ async function handleSubmit() {
 
         <p
           v-if="error"
-          class="t-error"
+          class="t-small text-error"
           role="alert"
           data-testid="password-error"
         >

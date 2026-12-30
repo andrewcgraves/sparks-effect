@@ -78,7 +78,7 @@ onUnmounted(() => resize?.disconnect())
       ]"
       data-testid="map-tour-card"
     >
-      <p class="t-meta m-0 text-ink-muted">
+      <p class="t-small m-0 text-ink-muted">
         Step {{ active + 1 }} of {{ TOUR_STEPS.length }}
       </p>
       <!-- Every step shares one cell, the ones not shown kept invisible, so
@@ -111,7 +111,7 @@ onUnmounted(() => resize?.disconnect())
       <div class="mt-5 flex items-center justify-between gap-3">
         <button
           type="button"
-          :class="[SECONDARY_BUTTON_CLASS, 'min-h-11 px-4']"
+          :class="SECONDARY_BUTTON_CLASS"
           :disabled="active === 0"
           data-testid="map-tour-back"
           @click="back"
@@ -120,7 +120,7 @@ onUnmounted(() => resize?.disconnect())
         </button>
         <button
           type="button"
-          :class="[PRIMARY_BUTTON_CLASS, 'min-h-11']"
+          :class="PRIMARY_BUTTON_CLASS"
           data-testid="map-tour-next"
           @click="next"
         >

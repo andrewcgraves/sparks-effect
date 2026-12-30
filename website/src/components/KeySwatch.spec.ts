@@ -33,7 +33,7 @@ describe('KeySwatch', () => {
 
   it('draws the unridden line in the faint grey the plotted network turns', () => {
     const swatch = mount(KeySwatch, { props: { kind: 'unridden' } })
-    expect(swatch.get('line').attributes('stroke')).toBe('#b8b8be')
+    expect(swatch.get('line').attributes('stroke')).toBe(THEME_TOKEN_FALLBACKS['--color-ink-faint'])
   })
 
   it('fills the reach swatches with their area colours', () => {

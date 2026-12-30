@@ -29,15 +29,16 @@ const updatedInWords = computed(() => {
 <template>
   <!-- The same padding as --page-padding, split so a page can put something
        wider than the text column between its prose. -->
-  <main class="flex-1 pt-8 pb-24">
+  <main class="flex-1 py-8 sm:py-14">
     <div class="px-(--page-gutter)">
-      <div class="mb-8">
+      <div class="mb-5">
         <AllLinesLink />
       </div>
 
       <article class="max-w-[720px]">
         <PageHeader
           :title="title"
+          display
           subtitle-testid="page-updated"
         >
           <template #subtitle>

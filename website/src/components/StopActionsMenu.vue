@@ -151,7 +151,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDownO
       ref="menu"
       role="menu"
       :aria-label="`Actions for ${label}`"
-      class="absolute top-full right-0 z-10 mt-1 flex w-max max-w-72 flex-col rounded-(--radius-box) border border-border bg-white p-1 shadow-(--shadow-panel)"
+      class="absolute top-full right-0 z-10 mt-1 flex w-max max-w-72 flex-col rounded-(--radius-card) border border-border bg-white p-1 shadow-(--shadow-panel)"
       :data-testid="`stop-menu-${index}`"
       @keydown="onMenuKeydown"
     >
@@ -164,7 +164,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDownO
           type="button"
           role="menuitem"
           tabindex="-1"
-          class="t-meta w-full cursor-pointer truncate rounded-(--radius-field) px-3 py-1.5 text-left hover:bg-surface focus:bg-surface focus-visible:-outline-offset-(--focus-ring-width) aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:focus:bg-surface"
+          class="t-small w-full cursor-pointer truncate rounded-(--radius-field) px-3 py-1.5 text-left hover:bg-surface focus:bg-surface focus-visible:-outline-offset-(--focus-ring-width) aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:focus:bg-surface"
           :class="item.destructive ? 'text-error' : 'text-ink'"
           :aria-disabled="item.disabled ? 'true' : undefined"
           :data-testid="item.testId"

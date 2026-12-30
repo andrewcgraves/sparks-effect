@@ -1,11 +1,11 @@
 export const THEME_TOKEN_FALLBACKS = {
   '--color-data-origin': '#e1665b',
   '--color-data-egress': '#e1665b',
-  '--color-ink': '#121212',
-  '--color-ink-muted': '#4a4a4f',
-  '--color-ink-faint': '#b8b8be',
+  '--color-ink': '#111113',
+  '--color-ink-muted': '#5b5b63',
+  '--color-ink-faint': '#a1a1aa',
   '--color-coral': '#e1665b',
-  '--color-error': '#c2453b',
+  '--color-error': '#b8473d',
 } as const
 
 export type ThemeTokenName = keyof typeof THEME_TOKEN_FALLBACKS

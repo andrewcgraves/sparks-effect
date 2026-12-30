@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { TILE_CLASS } from './tileStyles'
+
 const props = withDefaults(defineProps<{
   shape?: 'block' | 'line' | 'card'
   lines?: number
@@ -14,16 +16,16 @@ const LINE_WIDTHS = ['w-full', 'w-5/6', 'w-2/3']
 <template>
   <div
     v-if="props.shape === 'card'"
-    class="rounded-(--radius-box) border border-border bg-surface p-4"
+    :class="TILE_CLASS"
     aria-hidden="true"
   >
     <div
-      class="font-display text-h3 flex h-[1lh] items-center"
+      class="t-title flex h-[1lh] items-center"
       data-skeleton-part="heading"
     >
       <span class="skeleton h-[1em] w-2/5 rounded-(--radius-field)" />
     </div>
-    <div class="t-meta mt-3 flex flex-col gap-2">
+    <div class="t-small mt-3 flex flex-col gap-2">
       <div
         v-for="index in props.lines"
         :key="index"
@@ -36,7 +38,7 @@ const LINE_WIDTHS = ['w-full', 'w-5/6', 'w-2/3']
   </div>
   <div
     v-else-if="props.shape === 'block'"
-    class="skeleton rounded-(--radius-box)"
+    class="skeleton rounded-(--radius-card)"
     aria-hidden="true"
   />
   <div

@@ -1,3 +1,7 @@
-export const TILE_CLASS = 'rounded-(--radius-box) border border-border bg-surface p-4'
+import { CARD_CLASS } from '@andrewcgraves/a-theme/recipes'
 
-export const TILE_HEADING_CLASS = 'font-display text-h3 text-ink-true'
+export { CARD_CLASS }
+
+export const TILE_CLASS = `${CARD_CLASS} p-4 sm:p-5`
+
+export const TILE_HEADING_CLASS = 't-title text-ink'

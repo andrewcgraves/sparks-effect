@@ -212,7 +212,7 @@ describe('PrerenderedIsochrones', () => {
       const error = wrapper.get('[data-testid="prerendered-detail-error"]')
       expect(error.text()).toContain('Downtown SF')
       expect(error.attributes('role')).toBe('alert')
-      expect(error.classes()).toContain('t-error')
+      expect(error.classes()).toContain('text-error')
       expect(wrapper.emitted('select')).toBeUndefined()
       expect(wrapper.findAll('[data-testid="prerendered-entry"]')).toHaveLength(1)
       expect(wrapper.findAll('[data-testid="prerendered-entry"]')[0].attributes('disabled'))
@@ -304,7 +304,7 @@ describe('PrerenderedIsochrones selection', () => {
   it('presses an entry to the coral border and tint under ink text, not a coral fill', async () => {
     const wrapper = await mountLoaded([summary()])
     const entry = wrapper.get('[data-testid="prerendered-entry"]')
-    expect(entry.classes()).toEqual(expect.arrayContaining(['aria-pressed:border-coral', 'aria-pressed:bg-coral/10', 'aria-pressed:text-ink']))
+    expect(entry.classes()).toEqual(expect.arrayContaining(['aria-pressed:border-coral', 'aria-pressed:bg-coral/8', 'aria-pressed:text-ink']))
     expect(entry.classes()).not.toContain('aria-pressed:bg-coral')
     expect(entry.html()).not.toContain('text-white')
   })

@@ -5,25 +5,21 @@ defineProps<{
 }>()
 
 const TONE_CLASS = {
-  caution: 'border-apricot bg-apricot/15 text-ink',
-  error: 'border-error bg-error/5 text-ink',
+  caution: 'border-coral bg-coral/8 text-ink',
+  error: 'border-error/30 bg-error/8 text-error',
 }
 
 const SIZE_CLASS = {
-  banner: 'rounded-(--radius-box) p-4',
-  inline: 'rounded-(--radius-field) p-3',
+  banner: 'rounded-(--radius-card) px-4 py-3',
+  inline: 'rounded-(--radius-field) px-3 py-2',
 }
 </script>
 
 <template>
   <p
-    :class="['t-body border', TONE_CLASS[tone], SIZE_CLASS[size]]"
+    :class="['t-small border', TONE_CLASS[tone], SIZE_CLASS[size]]"
     :role="tone === 'error' ? 'alert' : 'status'"
   >
-    <span
-      v-if="tone === 'error'"
-      class="t-error"
-    ><slot /></span>
-    <slot v-else />
+    <slot />
   </p>
 </template>
