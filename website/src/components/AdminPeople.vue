@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import {
-  INVITE_LIFETIME_MS,
   createInvite,
   listUsers,
   updateUser,
@@ -23,7 +22,7 @@ import { CARD_CLASS, TILE_CLASS } from './tileStyles'
 interface IssuedInvite {
   email: string
   url: string
-  expiresAt: number
+  expiresAt: string
 }
 
 const auth = useAuthStore()
@@ -120,7 +119,7 @@ async function sendInvite(): Promise<void> {
     issued.value = {
       email: created.user.email ?? invite.email.trim(),
       url: created.url,
-      expiresAt: Date.now() + INVITE_LIFETIME_MS,
+      expiresAt: created.expires_at,
     }
     await load()
   } catch (err: unknown) {
@@ -228,7 +227,7 @@ async function sendInvite(): Promise<void> {
         :label="`Invite link for ${issued.email}`"
       />
       <p class="t-small text-ink-muted">
-        Expires around {{ dateTimeFormat.format(issued.expiresAt) }}. If it runs out, invite the same address again.
+        Expires {{ dateTimeFormat.format(new Date(issued.expiresAt)) }}. If it runs out, invite the same address again.
       </p>
     </div>
 

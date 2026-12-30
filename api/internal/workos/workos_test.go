@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos/fakeworkos"
@@ -167,25 +168,28 @@ func TestAuthenticateIsNeverRetried(t *testing.T) {
 func TestInvitingAgainResendsUntilTheInvitationLapses(t *testing.T) {
 	fake, cfg := startFake(t)
 	c := workos.New(cfg)
-	invite := func() string {
+	invite := func() workos.Invitation {
 		t.Helper()
-		link, err := c.Invite(context.Background(), "new+rider@example.com")
+		invitation, err := c.Invite(context.Background(), "new+rider@example.com")
 		if err != nil {
 			t.Fatalf("Invite: %v", err)
 		}
-		return link
+		return invitation
 	}
 
 	first := invite()
+	if left := time.Until(first.ExpiresAt); left < 6*24*time.Hour || left > 7*24*time.Hour {
+		t.Errorf("the invitation lasts %v, want 7 days", left)
+	}
 	if again := invite(); again != first {
-		t.Errorf("second invite link = %q, want the pending one %q", again, first)
+		t.Errorf("second invitation = %+v, want the pending one %+v", again, first)
 	}
 	if got := fake.InvitationSends("new+rider@example.com"); !slices.Equal(got, []int{2}) {
 		t.Errorf("emails per invitation = %v, want one invitation sent twice", got)
 	}
 
 	fake.ExpireInvitations("new+rider@example.com")
-	if renewed := invite(); renewed == first {
+	if renewed := invite(); renewed.URL == first.URL {
 		t.Error("a lapsed invitation was reissued with its old link")
 	}
 }

@@ -601,8 +601,8 @@ the WorkOS dashboard:
 ### Invites
 
 `POST /api/admin/invites` with `{email, name, is_admin}` creates the account,
-has WorkOS email an invitation, and answers `{user, url}` with the same link, in
-case the email does not arrive. An invitation lasts 7 days.
+has WorkOS email an invitation, and answers `{user, url, expires_at}` with the
+same link, in case the email does not arrive. An invitation lasts 7 days.
 
 Inviting the address again, while nobody can sign in to the account yet, sends
 the invitation again and updates the name and admin flag to what was sent. That

@@ -198,10 +198,23 @@ func sessionID(accessToken string) (string, bool) {
 	return claims.SessionID, claims.SessionID != ""
 }
 
+type Invitation struct {
+	URL       string
+	ExpiresAt time.Time
+}
+
+func invitationFrom(op, url, expiresAt string) (Invitation, error) {
+	expires, err := time.Parse(time.RFC3339, expiresAt)
+	if err != nil {
+		return Invitation{}, &Error{Op: op, Reason: "the response says no expiry"}
+	}
+	return Invitation{URL: url, ExpiresAt: expires}, nil
+}
+
 // Invite has WorkOS email an invitation and answers the link in it. Inviting
 // an address again resends the invitation still pending for it, so a caller
 // that never saw the answer can ask twice.
-func (c *Client) Invite(ctx context.Context, email string) (string, error) {
+func (c *Client) Invite(ctx context.Context, email string) (Invitation, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
@@ -216,21 +229,21 @@ func (c *Client) Invite(ctx context.Context, email string) (string, error) {
 		}
 		resent, err := c.users.ResendInvitation(ctx, invitation.ID, &sdk.UserManagementResendInvitationParams{})
 		if err != nil {
-			return "", failure("resend invitation", err)
+			return Invitation{}, failure("resend invitation", err)
 		}
-		return resent.AcceptInvitationURL, nil
+		return invitationFrom("resend invitation", resent.AcceptInvitationURL, resent.ExpiresAt)
 	}
 	if err := sent.Err(); err != nil {
-		return "", failure("list invitations", err)
+		return Invitation{}, failure("list invitations", err)
 	}
 
 	invitation, err := c.users.SendInvitation(ctx, &sdk.UserManagementSendInvitationParams{
 		Email: email, ExpiresInDays: sdk.Int(invitationDays),
 	})
 	if err != nil {
-		return "", failure("send invitation", err)
+		return Invitation{}, failure("send invitation", err)
 	}
-	return invitation.AcceptInvitationURL, nil
+	return invitationFrom("send invitation", invitation.AcceptInvitationURL, invitation.ExpiresAt)
 }
 
 // LogoutURL is where a browser goes to end its WorkOS session. It names no

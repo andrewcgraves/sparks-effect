@@ -649,6 +649,9 @@ type InterchangePair struct {
 
 // InviteResponse defines model for InviteResponse.
 type InviteResponse struct {
+	// ExpiresAt When the invitation lapses. Sending one again may not move it.
+	ExpiresAt time.Time `json:"expires_at"`
+
 	// Url WorkOS's page for accepting the invitation, the same link it emails.
 	Url  string `json:"url"`
 	User User   `json:"user"`

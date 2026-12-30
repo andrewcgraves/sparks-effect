@@ -1509,6 +1509,11 @@ export interface components {
             user: components["schemas"]["User"];
             /** @description WorkOS's page for accepting the invitation, the same link it emails. */
             url: string;
+            /**
+             * Format: date-time
+             * @description When the invitation lapses. Sending one again may not move it.
+             */
+            expires_at: string;
         };
         IsochroneKey: {
             compile_job_id: string;

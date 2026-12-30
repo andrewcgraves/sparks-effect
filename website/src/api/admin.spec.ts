@@ -63,7 +63,7 @@ describe('admin API', () => {
   })
 
   it('invites by email, name and admin flag, answering the new account and its link', async () => {
-    const answer = { user: { id: 'u2', email: 'bo@example.com', name: 'Bo', is_admin: false }, url: 'https://workos.example/invite?token=t' }
+    const answer = { user: { id: 'u2', email: 'bo@example.com', name: 'Bo', is_admin: false }, url: 'https://workos.example/invite?token=t', expires_at: '2031-03-04T12:00:00Z' }
     respond(201, answer)
 
     const result = await createInvite({ email: 'bo@example.com', name: 'Bo', is_admin: false })

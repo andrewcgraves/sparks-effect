@@ -194,6 +194,7 @@ describe('AdminPeople', () => {
       vi.mocked(createInvite).mockResolvedValue({
         user: { id: 'di', email: 'di@example.com', name: 'Di', is_admin: true },
         url: 'https://workos.example/invite?token=i1',
+        expires_at: '2031-03-04T12:00:00Z',
       })
       const wrapper = await mountPeople()
 
@@ -208,7 +209,7 @@ describe('AdminPeople', () => {
       expect(wrapper.find('[data-testid="invite-form"]').exists()).toBe(false)
       const issued = wrapper.get('[data-testid="issued-link"]')
       expect(issued.text()).toContain('emailed to di@example.com')
-      expect(issued.text()).toContain('Expires')
+      expect(issued.text()).toMatch(/Expires .*2031/)
       expect(issued.text()).toContain('invite the same address again')
       expect(issued.find('[data-testid="copy-link"]').exists()).toBe(true)
       expect((issued.get('input').element as HTMLInputElement).value).toBe('https://workos.example/invite?token=i1')

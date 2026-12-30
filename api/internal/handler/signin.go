@@ -119,8 +119,9 @@ type inviteRequest struct {
 }
 
 type inviteResponse struct {
-	User account.User `json:"user"`
-	URL  string       `json:"url"`
+	User      account.User `json:"user"`
+	URL       string       `json:"url"`
+	ExpiresAt time.Time    `json:"expires_at"`
 }
 
 func CreateInvite(store InviteStore, idp *workos.Client) http.HandlerFunc {
@@ -155,12 +156,12 @@ func CreateInvite(store InviteStore, idp *workos.Client) http.HandlerFunc {
 			writeError(w, http.StatusConflict, "an account with that email already exists")
 			return
 		}
-		link, err := idp.Invite(r.Context(), email)
+		invitation, err := idp.Invite(r.Context(), email)
 		if err != nil {
 			writeIdentityProviderUnavailable(r.Context(), w, "sending invitation", err)
 			return
 		}
-		writeJSON(w, http.StatusCreated, inviteResponse{User: user, URL: link})
+		writeJSON(w, http.StatusCreated, inviteResponse{User: user, URL: invitation.URL, ExpiresAt: invitation.ExpiresAt})
 	}
 }
 

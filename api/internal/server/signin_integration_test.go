@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/config"
@@ -285,16 +286,17 @@ func TestIntegration_AnInviteIsAcceptedReissuedAndThenRefused(t *testing.T) {
 	admin := s.signInAs(t, "admin@example.com").Token
 
 	type invited struct {
-		User account.User `json:"user"`
-		URL  string       `json:"url"`
+		User      account.User `json:"user"`
+		URL       string       `json:"url"`
+		ExpiresAt time.Time    `json:"expires_at"`
 	}
 	rec := s.invite(t, admin, `{"email":" New@Example.com ","name":"New"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("invite: status %d, body %s", rec.Code, rec.Body)
 	}
 	first := decodeBody[invited](t, rec)
-	if first.User.Email != "new@example.com" || first.User.IsAdmin {
-		t.Errorf("invited %+v", first.User)
+	if first.User.Email != "new@example.com" || first.User.IsAdmin || !first.ExpiresAt.After(time.Now()) {
+		t.Errorf("invited %+v until %s", first.User, first.ExpiresAt)
 	}
 
 	s.fake.ExpireInvitations("new@example.com")

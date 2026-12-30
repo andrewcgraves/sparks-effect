@@ -3659,9 +3659,14 @@ components:
         url:
           type: string
           description: WorkOS's page for accepting the invitation, the same link it emails.
+        expires_at:
+          type: string
+          format: date-time
+          description: When the invitation lapses. Sending one again may not move it.
       required:
       - user
       - url
+      - expires_at
     IsochroneKey:
       type: object
       properties:

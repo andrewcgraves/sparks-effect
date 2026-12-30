@@ -10,10 +10,6 @@ export type InviteRequest = Narrow<RequestBody<'createInvite'>, { name: string; 
 
 export type Invite = Omit<Schemas['InviteResponse'], 'user'> & { user: CurrentUser }
 
-// The answer doesn't carry the link's expiry; this is the lifetime the API asks
-// WorkOS for (sparks-effect-api README, "Invites").
-export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
-
 export async function listUsers(): Promise<AdminUser[]> {
   return apiRequest<AdminUser[]>('/api/admin/users')
 }
