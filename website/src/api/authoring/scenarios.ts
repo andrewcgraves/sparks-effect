@@ -3,8 +3,14 @@ import { enqueueIsochrone, type IsochroneProgressListener } from '../routingJobs
 import type { ChainResponse } from '../../fixtures/isochrone'
 import type { Job, Scenario, ScenarioInput, TransitGraph, AuthoredIsochroneRequest } from './types'
 
+// The list answers `service_ids: null` for a network with no lines, where the
+// read by slug answers [] (the spec's UserScenario.service_ids is nullable for
+// this). The site's Scenario reads them as a list, so the null stops here.
+type ListedScenario = Omit<Scenario, 'service_ids'> & { service_ids: string[] | null }
+
 export async function listScenarios(): Promise<Scenario[]> {
-  return apiRequest<Scenario[]>('/api/user-scenarios')
+  const listed = await apiRequest<ListedScenario[]>('/api/user-scenarios')
+  return listed.map((scenario) => ({ ...scenario, service_ids: scenario.service_ids ?? [] }))
 }
 
 export async function fetchMyScenarios(): Promise<Scenario[]> {
