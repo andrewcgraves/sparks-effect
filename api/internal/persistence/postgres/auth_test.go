@@ -112,7 +112,7 @@ func TestSessionLifecycle(t *testing.T) {
 	}
 
 	// Logout revokes it.
-	if err := repo.DeleteSession(ctx, hash); err != nil {
+	if _, err := repo.DeleteSession(ctx, hash); err != nil {
 		t.Fatalf("DeleteSession: %v", err)
 	}
 	if _, ok, err := repo.GetSessionUser(ctx, hash); ok || err != nil {

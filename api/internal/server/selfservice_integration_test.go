@@ -51,8 +51,8 @@ func TestIntegration_RevokeAllEndsEverySessionIncludingTheCallers(t *testing.T) 
 	caller, _ := login(t, h, "admin@example.com", "admin-password")
 	other, _ := login(t, h, "admin@example.com", "admin-password")
 
-	if rec := request(t, h, http.MethodPost, "/api/auth/sessions/revoke-all", caller); rec.Code != http.StatusNoContent {
-		t.Fatalf("revoke-all: status %d, want 204; body %s", rec.Code, rec.Body)
+	if rec := request(t, h, http.MethodPost, "/api/auth/sessions/revoke-all", caller); rec.Code != http.StatusOK {
+		t.Fatalf("revoke-all: status %d, want 200; body %s", rec.Code, rec.Body)
 	}
 	for name, token := range map[string]string{"caller": caller, "other": other} {
 		if rec := request(t, h, http.MethodGet, "/api/auth/me", token); rec.Code != http.StatusUnauthorized {

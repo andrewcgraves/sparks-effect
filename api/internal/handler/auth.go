@@ -13,12 +13,13 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
 	"github.com/andrewcgraves/sparks-effect-api/internal/fault"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 type AuthStore interface {
 	GetUserCredentialsByEmail(ctx context.Context, email string) (account.User, string, bool, error)
 	CreateSession(ctx context.Context, s account.Session) error
-	DeleteSession(ctx context.Context, tokenHash string) error
+	DeleteSession(ctx context.Context, tokenHash string) (workosSessionID string, err error)
 }
 
 type loginRequest struct {
@@ -85,20 +86,33 @@ func Login(store AuthStore, ttl time.Duration, hasher auth.Hasher) http.HandlerF
 	}
 }
 
-func Logout(store AuthStore) http.HandlerFunc {
+type logoutResponse struct {
+	LogoutURL *string `json:"logout_url"`
+}
+
+func logoutResponseFor(idp *workos.Client, workosSessionID string) logoutResponse {
+	if workosSessionID == "" {
+		return logoutResponse{}
+	}
+	url := idp.LogoutURL(workosSessionID)
+	return logoutResponse{LogoutURL: &url}
+}
+
+func Logout(store AuthStore, idp *workos.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := auth.BearerToken(r)
 		if !ok {
 			// Unreachable behind RequireAuth; answered idempotently rather than
 			// as an error, since "no session" is the state the caller wanted.
-			w.WriteHeader(http.StatusNoContent)
+			writeJSON(w, http.StatusOK, logoutResponse{})
 			return
 		}
-		if err := store.DeleteSession(r.Context(), auth.HashToken(token)); err != nil {
+		workosSessionID, err := store.DeleteSession(r.Context(), auth.HashToken(token))
+		if err != nil {
 			writeInternalError(r.Context(), w, "deleting session", err)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeJSON(w, http.StatusOK, logoutResponseFor(idp, workosSessionID))
 	}
 }
 
@@ -117,6 +131,7 @@ type AccountStore interface {
 	GetUserCredentialsByEmail(ctx context.Context, email string) (account.User, string, bool, error)
 	UpdateUserName(ctx context.Context, id, name string) (account.User, bool, error)
 	ChangePassword(ctx context.Context, c account.PasswordChange) (bool, error)
+	GetWorkOSLink(ctx context.Context, userID, tokenHash string) (account.WorkOSLink, error)
 	DeleteUserSessions(ctx context.Context, userID string) error
 }
 
@@ -230,18 +245,34 @@ func ChangePassword(store AccountStore, hasher auth.Hasher) http.HandlerFunc {
 	}
 }
 
-func RevokeAllSessions(store AccountStore) http.HandlerFunc {
+func RevokeAllSessions(store AccountStore, idp *workos.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := auth.UserFrom(r.Context())
-		if !ok {
+		token, hasToken := auth.BearerToken(r)
+		if !ok || !hasToken {
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
+		}
+		link, err := store.GetWorkOSLink(r.Context(), user.ID, auth.HashToken(token))
+		if err != nil {
+			writeInternalError(r.Context(), w, "reading WorkOS link", err)
+			return
+		}
+		// WorkOS first. Once our own sessions are gone the caller cannot ask
+		// again, and a browser still signed in there gets back in with no
+		// password. Theirs is spared because only visiting the logout URL also
+		// clears its cookie.
+		if link.UserID != "" {
+			if err := idp.RevokeUserSessions(r.Context(), link.UserID, link.SessionID); err != nil {
+				writeIdentityProviderUnavailable(r.Context(), w, "revoking WorkOS sessions", err)
+				return
+			}
 		}
 		if err := store.DeleteUserSessions(r.Context(), user.ID); err != nil {
 			writeInternalError(r.Context(), w, "revoking sessions", err)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeJSON(w, http.StatusOK, logoutResponseFor(idp, link.SessionID))
 	}
 }
 

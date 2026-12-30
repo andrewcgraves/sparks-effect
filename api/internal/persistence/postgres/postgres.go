@@ -777,9 +777,14 @@ func (r *Repo) GetSessionUser(ctx context.Context, tokenHash string) (account.Us
 		 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`, tokenHash))
 }
 
-func (r *Repo) DeleteSession(ctx context.Context, tokenHash string) error {
-	_, err := r.pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, tokenHash)
-	return wrap("DeleteSession", err)
+func (r *Repo) DeleteSession(ctx context.Context, tokenHash string) (workosSessionID string, err error) {
+	err = r.pool.QueryRow(ctx,
+		`DELETE FROM sessions WHERE token_hash = $1 RETURNING COALESCE(workos_session_id, '')`, tokenHash).
+		Scan(&workosSessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return workosSessionID, wrap("DeleteSession", err)
 }
 
 func (r *Repo) DeleteUserSessions(ctx context.Context, userID string) error {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/logger"
 	"github.com/andrewcgraves/sparks-effect-api/internal/transit"
+	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 )
 
 type RateLimitPolicy struct {
@@ -36,6 +37,7 @@ type Config struct {
 	WorkerToken            string
 	PasswordHashCost       int
 	WebsiteURL             string
+	WorkOS                 workos.Config
 	BuildSHA               string
 	// The exporter reads the rest of OTEL_EXPORTER_OTLP_* itself; this only
 	// decides whether there is anywhere to push to (SPA-433).
@@ -105,7 +107,12 @@ func Load() Config {
 		BoardingWait:           loadBoardingWait(),
 		WorkerToken:            os.Getenv("WORKER_TOKEN"),
 		WebsiteURL:             getEnv("WEBSITE_URL", defaultWebsiteURL),
-		BuildSHA:               buildSHA,
+		WorkOS: workos.Config{
+			APIKey:   os.Getenv("WORKOS_API_KEY"),
+			ClientID: os.Getenv("WORKOS_CLIENT_ID"),
+			BaseURL:  os.Getenv("WORKOS_BASE_URL"),
+		},
+		BuildSHA: buildSHA,
 		ExportMetrics: os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
 			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "",
 		ReportErrors: os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||

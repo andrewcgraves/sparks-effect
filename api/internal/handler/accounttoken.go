@@ -11,37 +11,20 @@ import (
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
-	"github.com/andrewcgraves/sparks-effect-api/internal/ids"
 )
 
 type AccountTokenStore interface {
-	GetUserByEmail(ctx context.Context, email string) (account.User, bool, error)
 	GetUserByID(ctx context.Context, id string) (account.User, bool, error)
-	CreateInvite(ctx context.Context, u account.User, t account.Token) error
 	CreateResetToken(ctx context.Context, t account.Token) error
 	GetAccountToken(ctx context.Context, tokenHash string) (account.Token, account.User, bool, error)
 	RedeemAccountToken(ctx context.Context, tokenHash, passwordHash string, s account.Session) (account.User, bool, error)
 }
 
-const (
-	inviteTTL = 7 * 24 * time.Hour
-	resetTTL  = time.Hour
-)
+const resetTTL = time.Hour
 
 // One body for unknown, used, expired, and disabled-account tokens, so the
 // public endpoints say nothing about which it was.
 const accountTokenNotFound = "link not found or no longer valid"
-
-type inviteRequest struct {
-	Email   string `json:"email"`
-	Name    string `json:"name"`
-	IsAdmin bool   `json:"is_admin"`
-}
-
-type inviteResponse struct {
-	User account.User `json:"user"`
-	URL  string       `json:"url"`
-}
 
 type linkResponse struct {
 	URL string `json:"url"`
@@ -59,56 +42,6 @@ type redeemRequest struct {
 
 func setPasswordLink(websiteURL, token string) string {
 	return strings.TrimRight(websiteURL, "/") + "/set-password?token=" + url.QueryEscape(token)
-}
-
-func CreateInvite(store AccountTokenStore, websiteURL string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxCreateUserBodyBytes)
-
-		var req inviteRequest
-		if !decodeAccountBody(w, r, &req) {
-			return
-		}
-		email := normalizeEmail(req.Email)
-		if email == "" {
-			writeError(w, http.StatusBadRequest, "email is required")
-			return
-		}
-
-		// The same up-front 409 as CreateUser; the UNIQUE constraint on
-		// users.email still decides a concurrent race.
-		if _, exists, err := store.GetUserByEmail(r.Context(), email); err != nil {
-			writeInternalError(r.Context(), w, "checking existing user", err)
-			return
-		} else if exists {
-			writeError(w, http.StatusConflict, "an account with that email already exists")
-			return
-		}
-
-		id, err := ids.NewUUID()
-		if err != nil {
-			writeInternalError(r.Context(), w, "generating user id", err)
-			return
-		}
-		token, tokenHash, err := auth.NewToken()
-		if err != nil {
-			writeInternalError(r.Context(), w, "minting invite token", err)
-			return
-		}
-
-		user := account.User{ID: id, Email: email, Name: strings.TrimSpace(req.Name), IsAdmin: req.IsAdmin}
-		if err := store.CreateInvite(r.Context(), user, account.Token{
-			TokenHash: tokenHash,
-			UserID:    id,
-			Purpose:   account.TokenPurposeInvite,
-			ExpiresAt: time.Now().Add(inviteTTL),
-		}); err != nil {
-			writeInternalError(r.Context(), w, "creating invite", err)
-			return
-		}
-
-		writeJSON(w, http.StatusCreated, inviteResponse{User: user, URL: setPasswordLink(websiteURL, token)})
-	}
 }
 
 func CreateResetLink(store AccountTokenStore, websiteURL string) http.HandlerFunc {

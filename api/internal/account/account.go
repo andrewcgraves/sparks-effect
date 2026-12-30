@@ -37,6 +37,14 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
+// WorkOSLink is what ties an account, and one of its sessions, to WorkOS. Each
+// is empty when there is no tie: nobody has signed in to the account through
+// WorkOS, or that session came from a password.
+type WorkOSLink struct {
+	UserID    string
+	SessionID string
+}
+
 // CurrentHash is the hash the caller's current password was verified
 // against. The change applies only while it is still the stored one, so two
 // concurrent changes cannot both win, and only while KeepTokenHash is still a

@@ -52,15 +52,6 @@ func (f *fakeTokenStore) GetUserByID(_ context.Context, id string) (account.User
 	return u, ok, nil
 }
 
-func (f *fakeTokenStore) CreateInvite(ctx context.Context, u account.User, t account.Token) error {
-	if err := f.CreateUser(ctx, u, ""); err != nil {
-		return err
-	}
-	t.UserID = u.ID
-	f.tokens[t.TokenHash] = &tokenRecord{token: t}
-	return nil
-}
-
 func (f *fakeTokenStore) CreateResetToken(_ context.Context, t account.Token) error {
 	for h, rec := range f.tokens {
 		if rec.token.UserID == t.UserID && rec.token.Purpose == account.TokenPurposeReset && !rec.used {
@@ -140,45 +131,34 @@ func postPath(t *testing.T, h http.Handler, pattern, path, body string) *httptes
 
 const tokenPattern = "/api/auth/tokens/{token}"
 
-func invite(t *testing.T, store *fakeTokenStore, body string) (account.User, string) {
+// Nothing issues these any more, but ones already sent are honored until they
+// expire.
+func inviteFromBeforeWorkOS(t *testing.T, store *fakeTokenStore, email string) string {
 	t.Helper()
-	rec := postJSON(t, handler.CreateInvite(store, testWebsiteURL), "/api/admin/invites", body)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("invite: status %d, body %s", rec.Code, rec.Body.String())
+	if err := store.CreateUser(context.Background(), account.User{ID: "invitee-1", Email: email}, ""); err != nil {
+		t.Fatalf("CreateUser: %v", err)
 	}
-	var resp struct {
-		User account.User `json:"user"`
-		URL  string       `json:"url"`
+	tok, hash, err := auth.NewToken()
+	if err != nil {
+		t.Fatalf("NewToken: %v", err)
 	}
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode invite: %v", err)
-	}
-	return resp.User, tokenFromLink(t, resp.URL)
+	store.tokens[hash] = &tokenRecord{token: account.Token{
+		TokenHash: hash, UserID: "invitee-1", Purpose: account.TokenPurposeInvite, ExpiresAt: time.Now().Add(time.Hour),
+	}}
+	return tok
 }
 
-func TestInviteReturnsTheUserAndALinkThatGreetsThem(t *testing.T) {
+func TestAnInviteLinkGreetsItsOwner(t *testing.T) {
 	store := newFakeTokenStore(t)
-	before := time.Now()
-	user, tok := invite(t, store, `{"email":" New@Example.com ","name":"New Person","is_admin":true}`)
-
-	if user.ID == "" || user.Email != "new@example.com" || user.Name != "New Person" || !user.IsAdmin {
-		t.Errorf("invited user = %+v", user)
-	}
-	if store.users["new@example.com"].hash != "" {
-		t.Error("an invited user must have no usable password")
-	}
-	if _, ok := store.tokens[tok]; ok {
-		t.Fatal("the raw token was stored; only its hash may be")
-	}
+	tok := inviteFromBeforeWorkOS(t, store, "new@example.com")
 
 	rec := getPath(t, handler.AccountToken(store), tokenPattern, "/api/auth/tokens/"+tok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET token: status %d, body %s", rec.Code, rec.Body.String())
 	}
 	var got struct {
-		Purpose   string    `json:"purpose"`
-		Email     string    `json:"email"`
-		ExpiresAt time.Time `json:"expires_at"`
+		Purpose string `json:"purpose"`
+		Email   string `json:"email"`
 	}
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -186,37 +166,11 @@ func TestInviteReturnsTheUserAndALinkThatGreetsThem(t *testing.T) {
 	if got.Purpose != "invite" || got.Email != "new@example.com" {
 		t.Errorf("GET token = %+v", got)
 	}
-	wantExpiry := before.Add(7 * 24 * time.Hour)
-	if got.ExpiresAt.Before(wantExpiry) || got.ExpiresAt.After(wantExpiry.Add(time.Minute)) {
-		t.Errorf("invite expires_at = %v, want about %v", got.ExpiresAt, wantExpiry)
-	}
-}
-
-func TestInviteValidatesInput(t *testing.T) {
-	for name, tt := range map[string]struct {
-		body string
-		want int
-	}{
-		"missing email":   {`{"name":"x"}`, http.StatusBadRequest},
-		"malformed json":  {`{"email":`, http.StatusBadRequest},
-		"duplicate email": {`{"email":"user@example.com"}`, http.StatusConflict},
-	} {
-		t.Run(name, func(t *testing.T) {
-			store := newFakeTokenStore(t)
-			rec := postJSON(t, handler.CreateInvite(store, testWebsiteURL), "/api/admin/invites", tt.body)
-			if rec.Code != tt.want {
-				t.Errorf("status = %d, want %d; body %s", rec.Code, tt.want, rec.Body.String())
-			}
-			if len(store.tokens) != 0 || len(store.created) != 0 {
-				t.Error("an invite was created despite invalid input")
-			}
-		})
-	}
 }
 
 func TestRedeemingATokenSetsThePasswordAndReturnsASession(t *testing.T) {
 	store := newFakeTokenStore(t)
-	_, tok := invite(t, store, `{"email":"new@example.com"}`)
+	tok := inviteFromBeforeWorkOS(t, store, "new@example.com")
 
 	rec := postPath(t, handler.RedeemAccountToken(store, time.Hour, testHasher), tokenPattern,
 		"/api/auth/tokens/"+tok, `{"password":"a-strong-new-password"}`)
@@ -253,7 +207,7 @@ func TestRedeemingATokenSetsThePasswordAndReturnsASession(t *testing.T) {
 
 func TestRedeemingATokenEnforcesThePasswordPolicy(t *testing.T) {
 	store := newFakeTokenStore(t)
-	_, tok := invite(t, store, `{"email":"new@example.com"}`)
+	tok := inviteFromBeforeWorkOS(t, store, "new@example.com")
 
 	rec := postPath(t, handler.RedeemAccountToken(store, time.Hour, testHasher), tokenPattern,
 		"/api/auth/tokens/"+tok, `{"password":"short"}`)
