@@ -85,16 +85,18 @@ const {
   submit,
 } = useRouteDraft(props.slug)
 
+const railOverlay = railOverlayModule(undefined, () => editor.hovered.value?.name)
 // The map is the editor: terra-draw draws the shape through the editor
 // module, so MapView gets no routes of its own and only what to frame.
 const editor = useRouteEditor({
   coordinates,
   setCoordinates,
   readOnly: () => geometryLocked.value,
+  overlay: railOverlay,
 })
-const { mode: editorMode, drawing, following, railAvailable, lastSnap, canUndo, hovered, spans, pointsCrowded } = editor
+const { mode: editorMode, drawing, following, railAvailable, lastSnap, loadFailed, canUndo, hovered, spans, pointsCrowded } = editor
 const mapModules = [
-  railOverlayModule(undefined, () => hovered.value?.name),
+  railOverlay,
   routeSketchModule({
     points: () => coordinates.value,
     spans: () => spans.value,
@@ -171,7 +173,14 @@ const snapNote = computed(() => {
   const snap = lastSnap.value
   if (!snap) return ''
   if (snap.kind === 'snapped') return snap.label
-  return editorMode.value === 'advanced' ? 'Placed a free point.' : ''
+  return snap.kind === 'free' && editorMode.value === 'advanced' ? 'Placed a free point.' : ''
+})
+
+const railFailedNote = computed(() => {
+  if (editorMode.value !== 'easy' || !loadFailed.value) return null
+  return loadFailed.value === 'click'
+    ? "Couldn't load railway data, so that point wasn't added."
+    : "Couldn't load railway data."
 })
 
 const noRailway = computed(() => editorMode.value === 'easy' && lastSnap.value?.kind === 'free')
@@ -281,6 +290,7 @@ const statusProps = computed(() => ({
   following: following.value,
   loading: editor.loading.value,
   railAvailable,
+  failureNote: railFailedNote.value,
   missNote: noRailway.value && drawing.value ? noRailwayNote.value : null,
   hint: hint.value,
   snapNote: snapNote.value,
@@ -385,6 +395,7 @@ watch(savedCount, () => toast('Changes saved'))
               v-if="statusShown"
               :class="[CUE_CLASS, 'top-3 left-3']"
               v-bind="statusProps"
+              @retry="editor.retry()"
               @undo="editor.undo()"
               @draw-by-hand="drawByHand"
             />
@@ -592,6 +603,7 @@ watch(savedCount, () => toast('Changes saved'))
           v-if="statusShown"
           :class="[CUE_CLASS, 'top-2.5 left-[380px]']"
           v-bind="statusProps"
+          @retry="editor.retry()"
           @undo="editor.undo()"
           @draw-by-hand="drawByHand"
         />

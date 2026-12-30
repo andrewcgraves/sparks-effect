@@ -32,10 +32,22 @@ import { RAIL_HOVER_LAYER_ID, RAIL_SOURCE_ID, RAIL_YARD_LAYER_ID } from './railL
 const URL = 'https://rail.example.net/rail-latest.pmtiles'
 
 function makeMap() {
+  const handlers: Record<string, ((event: object) => void)[]> = {}
+  let source: object | undefined
   const layers: { id: string; filter?: unknown; paint?: Record<string, unknown>; minzoom?: number; 'source-layer'?: string }[] = []
   return {
     layers,
-    addSource: vi.fn(),
+    on: (type: string, handler: (event: object) => void) => { (handlers[type] ??= []).push(handler) },
+    off: (type: string, handler: (event: object) => void) => { handlers[type] = (handlers[type] ?? []).filter((h) => h !== handler) },
+    fire: (type: string, event: object = {}) => handlers[type]?.forEach((handler) => handler(event)),
+    getSource: (id: string) => (id === RAIL_SOURCE_ID ? source : undefined),
+    addSource: vi.fn((_id: string, spec: object) => { source = spec }),
+    // As MapLibre does, which will not take a source from under a layer.
+    removeSource: vi.fn(() => {
+      if (layers.length > 0) throw new Error('a layer is still using it')
+      source = undefined
+    }),
+    removeLayer: vi.fn((id: string) => { layers.splice(layers.findIndex((l) => l.id === id), 1) }),
     addLayer: vi.fn((spec: (typeof layers)[number]) => layers.push(spec)),
     getLayer: vi.fn((id: string) => layers.find((l) => l.id === id)),
     getLayersOrder: () => ['background', ...layers.map((l) => l.id)],
@@ -134,6 +146,70 @@ describe('railOverlayModule', () => {
     expect(mockAddProtocol).toHaveBeenCalledTimes(1)
     expect(first.addSource).toHaveBeenCalledTimes(1)
     expect(second.addSource).toHaveBeenCalledTimes(1)
+  })
+
+  describe('when railways fail to load', () => {
+    async function attached() {
+      const map = makeMap()
+      const module = railOverlayModule(URL)
+      attach(module, map)
+      await vi.dynamicImportSettled()
+      return { map, module }
+    }
+
+    it('says so for its own source and no other', async () => {
+      const { map, module } = await attached()
+      map.fire('error', { error: new Error('basemap tile'), sourceId: 'openmaptiles' })
+      map.fire('error', { error: new Error('glyphs') })
+      expect(module.failed.value).toBe(false)
+      map.fire('error', { error: new Error('railway tile'), sourceId: RAIL_SOURCE_ID })
+      expect(module.failed.value).toBe(true)
+    })
+
+    it('starts again with a new source when told to, and on the next move', async () => {
+      const { map, module } = await attached()
+      const drawn = map.layers.map((l) => l.id)
+      map.fire('moveend')
+      expect(map.removeSource).not.toHaveBeenCalled()
+      for (const again of [() => module.reload(), () => map.fire('moveend')]) {
+        map.addSource.mockClear()
+        map.removeSource.mockClear()
+        map.fire('error', { sourceId: RAIL_SOURCE_ID })
+        again()
+        expect(module.failed.value).toBe(false)
+        expect(map.removeSource).toHaveBeenCalledTimes(1)
+        expect(map.addSource.mock.calls).toEqual([[RAIL_SOURCE_ID, { type: 'vector', url: `${PMTILES_PROTOCOL}://${URL}` }]])
+        expect(map.layers.map((l) => l.id)).toEqual(drawn)
+      }
+    })
+
+    it('keeps the railway under the pointer lit when it starts again', async () => {
+      const map = makeMap()
+      const module = railOverlayModule(URL, () => 'Peninsula Subdivision')
+      attach(module, map)
+      await vi.dynamicImportSettled()
+      module.reload()
+      expect(map.layers.find((l) => l.id === RAIL_HOVER_LAYER_ID)?.filter).toEqual(hoverFilter('Peninsula Subdivision'))
+    })
+
+    it('leaves the map alone when told to before the railways were added', async () => {
+      const map = makeMap()
+      const module = railOverlayModule(URL)
+      attach(module, map)
+      module.reload()
+      expect(map.addSource).not.toHaveBeenCalled()
+      await vi.dynamicImportSettled()
+      expect(map.addSource).toHaveBeenCalledTimes(1)
+    })
+
+    it('forgets it on detach, and hears no more from that map', async () => {
+      const { map, module } = await attached()
+      map.fire('error', { sourceId: RAIL_SOURCE_ID })
+      module.detach()
+      expect(module.failed.value).toBe(false)
+      map.fire('error', { sourceId: RAIL_SOURCE_ID })
+      expect(module.failed.value).toBe(false)
+    })
   })
 
   it('adds nothing to a map it was detached from while the protocol was still loading', async () => {

@@ -7,12 +7,13 @@ defineProps<{
   following: boolean
   loading: boolean
   railAvailable: boolean
+  failureNote: string | null
   missNote: string | null
   hint: string
   snapNote: string
 }>()
 
-defineEmits<{ undo: []; 'draw-by-hand': [] }>()
+defineEmits<{ retry: []; undo: []; 'draw-by-hand': [] }>()
 </script>
 
 <template>
@@ -47,6 +48,31 @@ defineEmits<{ undo: []; 'draw-by-hand': [] }>()
     >
       Railway snapping isn't configured here — drawing freely.
     </p>
+    <div
+      v-else-if="failureNote"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1"
+      role="status"
+      aria-live="polite"
+      data-testid="rail-failed"
+    >
+      <span>{{ failureNote }}</span>
+      <button
+        type="button"
+        :class="ACTION_LINK_CLASS"
+        data-testid="rail-retry"
+        @click="$emit('retry')"
+      >
+        Try again
+      </button>
+      <button
+        type="button"
+        :class="ACTION_LINK_CLASS"
+        data-testid="switch-advanced"
+        @click="$emit('draw-by-hand')"
+      >
+        Draw it by hand
+      </button>
+    </div>
     <div
       v-else-if="missNote"
       class="flex flex-wrap items-center gap-x-3 gap-y-1"

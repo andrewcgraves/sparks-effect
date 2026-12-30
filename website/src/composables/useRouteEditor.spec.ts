@@ -205,6 +205,7 @@ import { ROUTE_LINE_WIDTH } from './useRouteLayer'
 import { THEME_TOKEN_FALLBACKS } from '../themeTokens'
 import type { LngLat } from '../rail/railGraph'
 import { RailGraph } from '../rail/railGraph'
+import { configureErrorSink, type ErrorReport } from '../errorReporting'
 
 const TILES = 'https://rail.example.net/rail.pmtiles'
 
@@ -258,7 +259,21 @@ async function tilesLoaded(): Promise<void> {
   await flushPromises()
 }
 
-async function setUp(options: { tilesUrl?: string | null; readOnly?: boolean; initial?: LngLat[]; zoom?: number; bbox?: typeof FRESNO_BBOX } = {}) {
+function fakeOverlay() {
+  const failed = ref(false)
+  return { failed, reload: vi.fn(() => { failed.value = false }) }
+}
+
+interface RigOptions {
+  tilesUrl?: string | null
+  readOnly?: boolean
+  initial?: LngLat[]
+  zoom?: number
+  bbox?: typeof FRESNO_BBOX
+  overlay?: ReturnType<typeof fakeOverlay>
+}
+
+async function setUp(options: RigOptions = {}) {
   const coordinates = ref<LngLat[]>(options.initial ?? [])
   const setCoordinates = vi.fn((points: number[][]) => {
     coordinates.value = points.map(([lng, lat]) => [lng, lat])
@@ -269,6 +284,7 @@ async function setUp(options: { tilesUrl?: string | null; readOnly?: boolean; in
     setCoordinates,
     readOnly: () => readOnly,
     tilesUrl: 'tilesUrl' in options ? options.tilesUrl : TILES,
+    overlay: options.overlay,
   })
   const map = makeMap(options.zoom, options.bbox)
   editor.module.attach(map as unknown as MapLibreMap)
@@ -322,6 +338,8 @@ const bnsfNorth = onDraw(fresnoPoint(2740, 6391, 1443, 1411))
 const bnsfSouth = onDraw(fresnoPoint(2740, 6392, 3064, 914))
 const nearJunction = fresnoPoint(2740, 6392, 2275, 6)
 const nowhere: LngLat = [-119.3, 36.4]
+// On the same tiles, over 350 m from any railway on them.
+const betweenRailways = onDraw(fresnoPoint(2739, 6391, 2300, 1700))
 
 describe('useRouteEditor', () => {
   beforeEach(() => {
@@ -508,10 +526,10 @@ describe('useRouteEditor', () => {
       const { editor, draw, coordinates } = await setUp()
       editor.start()
       click(draw, bnsfNorth)
-      const { guide } = click(draw, nowhere)
+      const { guide } = click(draw, betweenRailways)
       expect(guide).toBeUndefined()
       expect(coordinates.value).toHaveLength(2)
-      expect(coordinates.value[1]).toEqual(nowhere)
+      expect(coordinates.value[1]).toEqual(betweenRailways)
       expect(editor.spans.value).toEqual([{ from: 0, to: 1, provenance: 'free' }])
       expect(editor.freeSpanCount.value).toBe(1)
       expect(editor.lastSnap.value).toEqual({ kind: 'free' })
@@ -584,15 +602,23 @@ describe('useRouteEditor', () => {
         expect(editor.following.value).toBe(false)
       })
 
-      it('draws the span straight, flagged, when the tiles between will not load', async () => {
+      it('refuses the click when the tiles between will not load, and follows them once they do', async () => {
         const { editor, draw, coordinates } = await atFarEnd()
+        const drawn = coordinates.value
         tileFailures.remaining = 1
         click(draw, at(39_000))
         await flushPromises()
-        expect(coordinates.value).toHaveLength(2)
-        expect(editor.freeSpanCount.value).toBe(1)
-        expect(editor.lastSnap.value).toEqual({ kind: 'free', unjoined: true })
+        expect(coordinates.value).toEqual(drawn)
+        expect(editor.freeSpanCount.value).toBe(0)
+        expect(editor.loadFailed.value).toBe('click')
         expect(editor.following.value).toBe(false)
+
+        editor.retry()
+        await flushPromises()
+        expect(coordinates.value.length).toBeGreaterThan(30)
+        expect(coordinates.value[0]).toEqual(drawn[0])
+        expect(editor.freeSpanCount.value).toBe(0)
+        expect(editor.loadFailed.value).toBeNull()
       })
     })
 
@@ -672,7 +698,7 @@ describe('useRouteEditor', () => {
     })
 
     it('says so and draws straight where the map draws railways and the click is on none', async () => {
-      const { editor, draw, map, coordinates } = await setUp({ zoom: 9 })
+      const { editor, draw, map, coordinates } = await setUp({ zoom: 9, bbox: [-120, 36, -119, 37] })
       map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
       Object.assign(map, { queryRenderedFeatures: vi.fn(() => []) })
       editor.start()
@@ -776,6 +802,290 @@ describe('useRouteEditor', () => {
       expect(draw.getSnapshot()).toEqual([])
       expect(editor.spans.value).toEqual([])
       expect(editor.lastSnap.value).toBeNull()
+    })
+  })
+
+  describe('while the railways will not load', () => {
+    let reports: ErrorReport[]
+    const contexts = () => reports.map((report) => report.context)
+
+    beforeEach(() => {
+      reports = []
+      configureErrorSink((report) => reports.push(report))
+    })
+
+    afterEach(() => {
+      configureErrorSink(() => {})
+      vi.useRealTimers()
+    })
+
+    describe('close enough to snap', () => {
+      const closeTo = ([lng, lat]: LngLat): typeof FRESNO_BBOX => [lng - 0.0001, lat - 0.0001, lng + 0.0001, lat + 0.0001]
+
+      async function duringOutage() {
+        tileFailures.remaining = Infinity
+        const rig = await setUp()
+        rig.editor.start()
+        return rig
+      }
+
+      it('refuses a click rather than call it no railway, and reports the outage once', async () => {
+        const { editor, draw, map, coordinates } = await duringOutage()
+        expect(editor.loadFailed.value).toBe('view')
+        expect(contexts()).toEqual([{ data_failure: 'railway' }])
+        for (let i = 0; i < 3; i++) {
+          click(draw, nearJunction)
+          expect(editor.following.value).toBe(true)
+          await flushPromises()
+          expect(editor.following.value).toBe(false)
+          expect(editor.loadFailed.value).toBe('click')
+          expect(editor.lastSnap.value?.kind).toBe('unloaded')
+          map.fire('moveend')
+          await tilesLoaded()
+        }
+        expect(coordinates.value).toEqual([])
+        expect(editor.canUndo.value).toBe(false)
+        expect(contexts()).toEqual([{ data_failure: 'railway' }])
+      })
+
+      it('puts the refused click on the railway on a retry, after the points already drawn', async () => {
+        const { editor, draw, map, coordinates } = await setUp({ bbox: closeTo(bnsfNorth) })
+        editor.start()
+        click(draw, bnsfNorth)
+        const drawn = coordinates.value
+        expect(drawn).toHaveLength(1)
+        tileFailures.remaining = Infinity
+        map.moveTo(FRESNO_BBOX)
+        await tilesLoaded()
+        click(draw, bnsfSouth)
+        await flushPromises()
+        expect(coordinates.value).toEqual(drawn)
+        expect(editor.loadFailed.value).toBe('click')
+
+        editor.retry()
+        await flushPromises()
+        expect(coordinates.value).toEqual(drawn)
+        expect(editor.loadFailed.value).toBe('click')
+
+        tileFailures.remaining = 0
+        editor.retry()
+        await tilesLoaded()
+        expect(coordinates.value.length).toBeGreaterThan(2)
+        expect(coordinates.value[0]).toEqual(drawn[0])
+        expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to BNSF Stockton Subdivision' })
+        expect(editor.freeSpanCount.value).toBe(0)
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('still says there is no railway once the tiles that would show one are in', async () => {
+        const { editor, draw, coordinates } = await duringOutage()
+        click(draw, betweenRailways)
+        await flushPromises()
+        expect(coordinates.value).toEqual([])
+        tileFailures.remaining = 0
+        editor.retry()
+        await tilesLoaded()
+        expect(coordinates.value).toEqual([betweenRailways])
+        expect(editor.lastSnap.value).toEqual({ kind: 'free' })
+      })
+
+      it('forgets the refused click when the next one lands', async () => {
+        const { editor, draw, map, coordinates } = await duringOutage()
+        click(draw, bnsfNorth)
+        await flushPromises()
+        tileFailures.remaining = 0
+        map.fire('moveend')
+        await tilesLoaded()
+        expect(editor.loadFailed.value).toBe('click')
+        const { guide } = click(draw, bnsfSouth)
+        expect(coordinates.value).toEqual([onDraw(guide)])
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('forgets the refused click when the next one changes nothing', async () => {
+        const { editor, draw } = await setUp({ bbox: closeTo(bnsfNorth) })
+        editor.start()
+        click(draw, bnsfNorth)
+        tileFailures.remaining = Infinity
+        click(draw, bnsfSouth)
+        await flushPromises()
+        expect(editor.loadFailed.value).toBe('click')
+        click(draw, bnsfNorth)
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('says nothing of a view the map has left, whenever it failed', async () => {
+        const { editor, map } = await duringOutage()
+        expect(editor.loadFailed.value).toBe('view')
+        map.zoom = 10
+        map.fire('moveend')
+        expect(editor.loadFailed.value).toBeNull()
+
+        let fail = () => {}
+        tileFailures.remaining = 0
+        tileOverride.source = { tile: () => new Promise((_, reject) => { fail = () => reject(new Error('late')) }) }
+        map.zoom = 14
+        map.fire('moveend')
+        await tilesLoaded()
+        map.zoom = 10
+        map.fire('moveend')
+        fail()
+        await flushPromises()
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('loads the view again on a retry when no click was refused', async () => {
+        const { editor, draw } = await duringOutage()
+        expect(guideFor(draw, nearJunction)).toBeUndefined()
+        tileFailures.remaining = 0
+        editor.retry()
+        await tilesLoaded()
+        expect(editor.loadFailed.value).toBeNull()
+        expect(guideFor(draw, nearJunction)).toBeDefined()
+      })
+
+      it('reports a click undone while it was out, and says nothing of it', async () => {
+        const { editor, draw } = await setUp({ bbox: closeTo(bnsfNorth) })
+        editor.start()
+        click(draw, bnsfNorth)
+        tileFailures.remaining = Infinity
+        click(draw, bnsfSouth)
+        editor.undo()
+        await flushPromises()
+        expect(editor.loadFailed.value).toBeNull()
+        expect(contexts()).toEqual([{ data_failure: 'railway' }])
+      })
+
+      it('neither reports nor says anything once the map has gone', async () => {
+        const { editor, draw } = await setUp({ bbox: closeTo(bnsfNorth) })
+        editor.start()
+        tileFailures.remaining = Infinity
+        click(draw, bnsfSouth)
+        editor.module.detach()
+        await flushPromises()
+        expect(editor.loadFailed.value).toBeNull()
+        expect(reports).toEqual([])
+      })
+
+      it('places points by hand all the same', async () => {
+        const { editor, draw, coordinates } = await duringOutage()
+        editor.setMode('advanced')
+        click(draw, bnsfNorth)
+        expect(coordinates.value).toEqual([bnsfNorth])
+      })
+    })
+
+    describe('zoomed out, where a click lands on the railways as drawn', () => {
+      const drawn = { id: 1, geometry: { type: 'LineString', coordinates: [bnsfNorth, bnsfSouth] }, properties: { railway: 'rail', name: 'BNSF' } }
+
+      // The map's own idle, fired by hand, and what it draws, changed by hand.
+      async function farOut() {
+        const overlay = fakeOverlay()
+        const rig = await setUp({ zoom: 9, overlay })
+        const query = vi.fn((): unknown[] => [])
+        Object.assign(rig.map, { queryRenderedFeatures: query })
+        rig.map.once.mockImplementation((type: string, handler: () => void) => rig.map.on(type, handler))
+        rig.map.addLayer({ id: RAIL_EXISTING_LAYER_ID })
+        rig.editor.start()
+        return { ...rig, overlay, query }
+      }
+
+      it('refuses the click while the overlay has failed, and lands it on the railway on a retry', async () => {
+        const { editor, draw, map, coordinates, overlay, query } = await farOut()
+        map.fire('idle')
+        overlay.failed.value = true
+        expect(editor.loadFailed.value).toBe('view')
+
+        click(draw, bnsfNorth)
+        expect(overlay.reload).toHaveBeenCalledTimes(1)
+        expect(editor.following.value).toBe(true)
+        overlay.failed.value = true
+        await flushPromises()
+        expect(coordinates.value).toEqual([])
+        expect(editor.following.value).toBe(false)
+        expect(editor.loadFailed.value).toBe('click')
+        expect(contexts()).toEqual([{ data_failure: 'railway' }])
+
+        editor.retry()
+        expect(overlay.reload).toHaveBeenCalledTimes(2)
+        query.mockReturnValue([drawn])
+        map.fire('idle')
+        await flushPromises()
+        expect(coordinates.value).toHaveLength(1)
+        expect(editor.lastSnap.value).toEqual({ kind: 'snapped', label: 'Snapped to BNSF Stockton Subdivision' })
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('takes the click when what did load has the railway in it', async () => {
+        const { editor, draw, coordinates, overlay, query } = await farOut()
+        click(draw, bnsfNorth)
+        query.mockReturnValue([drawn])
+        overlay.failed.value = true
+        await flushPromises()
+        expect(coordinates.value).toHaveLength(1)
+        expect(editor.lastSnap.value?.kind).toBe('snapped')
+      })
+
+      it('waits for the railways a retry asked for before calling a click a miss', async () => {
+        const { editor, draw, map, coordinates, overlay } = await farOut()
+        map.fire('idle')
+        overlay.failed.value = true
+        editor.retry()
+        click(draw, bnsfNorth)
+        expect(coordinates.value).toEqual([])
+        expect(editor.following.value).toBe(true)
+      })
+
+      it('refuses the click when the railways are never drawn', async () => {
+        const { editor, draw, coordinates } = await farOut()
+        vi.useFakeTimers()
+        click(draw, bnsfNorth)
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(coordinates.value).toEqual([])
+        expect(editor.loadFailed.value).toBe('click')
+        expect(editor.loading.value).toBe(false)
+        expect(contexts()).toEqual([{ data_failure: 'railway' }])
+      })
+
+      it('refuses the click when the track under a railway as drawn will not load', async () => {
+        const { editor, draw, coordinates, query } = await farOut()
+        query.mockReturnValue([drawn])
+        tileFailures.remaining = Infinity
+        click(draw, bnsfNorth)
+        await flushPromises()
+        expect(coordinates.value).toEqual([])
+        expect(editor.loadFailed.value).toBe('click')
+
+        tileFailures.remaining = 0
+        editor.retry()
+        await flushPromises()
+        expect(coordinates.value).toHaveLength(1)
+        expect(editor.loadFailed.value).toBeNull()
+      })
+
+      it('lets go of a refused click the map has moved away from', async () => {
+        const { editor, draw, map, coordinates, overlay } = await farOut()
+        click(draw, bnsfNorth)
+        overlay.failed.value = true
+        await flushPromises()
+        expect(editor.loadFailed.value).toBe('click')
+        overlay.failed.value = false
+        map.moveTo([-121, 38, -120, 39])
+        expect(editor.loadFailed.value).toBeNull()
+        editor.retry()
+        map.fire('idle')
+        await flushPromises()
+        expect(coordinates.value).toEqual([])
+      })
+
+      it('stops saying it is loading when the overlay fails and the map is never idle', async () => {
+        const { editor, overlay } = await farOut()
+        expect(editor.loading.value).toBe(true)
+        overlay.failed.value = true
+        await flushPromises()
+        expect(editor.loading.value).toBe(false)
+        expect(editor.loadFailed.value).toBe('view')
+      })
     })
   })
 
@@ -887,7 +1197,7 @@ describe('useRouteEditor', () => {
       const { editor, draw, map, coordinates } = await setUp()
       editor.start()
       click(draw, bnsfNorth)
-      click(draw, nowhere)
+      click(draw, betweenRailways)
       expect(editor.freeSpanCount.value).toBe(1)
 
       coordinates.value = [[-120, 36], [-120.5, 36.5], [-121, 37]]
