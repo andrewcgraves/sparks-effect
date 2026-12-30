@@ -45,6 +45,16 @@ type WorkOSLink struct {
 	SessionID string
 }
 
+// Unlinked is an account nobody has signed in to through WorkOS, with what an
+// import needs to make it a user there. It carries the password hash, so it is
+// never printed or logged.
+type Unlinked struct {
+	ID           string
+	Email        string
+	Name         string
+	PasswordHash string
+}
+
 // CurrentHash is the hash the caller's current password was verified
 // against. The change applies only while it is still the stored one, so two
 // concurrent changes cannot both win, and only while KeepTokenHash is still a

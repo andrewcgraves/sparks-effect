@@ -83,3 +83,22 @@ func (r *Repo) SaveInvitee(ctx context.Context, u account.User) (account.User, b
 		   WHERE users.workos_user_id IS NULL AND users.password_hash = '' AND users.disabled_at IS NULL
 		 RETURNING `+userColumns, u.ID, u.Email, u.Name, u.IsAdmin))
 }
+
+func (r *Repo) ListUnlinkedUsers(ctx context.Context) ([]account.Unlinked, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id, email, name, password_hash FROM users WHERE workos_user_id IS NULL ORDER BY created_at, id`)
+	if err != nil {
+		return nil, wrap("ListUnlinkedUsers", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[account.Unlinked])
+	return out, wrap("ListUnlinkedUsers rows", err)
+}
+
+// LinkWorkOSUser answers false, changing nothing, for an account that already
+// has a link, which its owner may have made by signing in a moment ago.
+func (r *Repo) LinkWorkOSUser(ctx context.Context, userID, workosUserID string) (bool, error) {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE users SET workos_user_id = $2, updated_at = now() WHERE id = $1 AND workos_user_id IS NULL`,
+		userID, workosUserID)
+	return tag.RowsAffected() == 1, wrap("LinkWorkOSUser", err)
+}
