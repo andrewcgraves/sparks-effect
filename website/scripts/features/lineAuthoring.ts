@@ -40,12 +40,6 @@ export const lineAuthoring: Feature = {
     'A save the API refuses, such as one with a blank stop name, is explained in the save bar and also logged as a console error: list part of it, such as "failed: 422", under expected.',
     'Pages for authors are desktop pages for launch: a stacked layout on a phone is intended, scrolling sideways is not.',
     'Reading a line that is not published answers 404 for its /publication, and its /graph answers 404 until it has compiled.',
-    'Bug: a line\'s page scrolls sideways by 16px at 320px wide; at 360px and up it fits.',
-    'Bug: a headway under half a minute is saved and shown as "every 0 min".',
-    'Bug: the alert for a refused frequency window says a time "isn\'t valid" but not why, and stays after that window is removed.',
-    'Bug: removing a frequency window leaves the focus on nothing.',
-    'Bug: calling off a delete, with Keep it or Escape, leaves the focus on nothing.',
-    "Bug: on a desktop screen a stop's Actions menu can open underneath the save bar, out of sight.",
     'Earlier runs against the same database leave their "Verify line …" rows under Lines.',
   ],
   async script({ page, click, fill, select, shot, check, signIn }) {
