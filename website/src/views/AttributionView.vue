@@ -11,7 +11,7 @@ import {
 import { CONTACT_EMAIL, CONTACT_MAILTO, SOURCE_URL } from '../legal/contact'
 import { resolveTileCredit } from '../mapStyle'
 
-const UPDATED = '2026-10-10'
+const UPDATED = '2026-12-25'
 
 const { name: tileCreditName, href: tileCreditHref } = resolveTileCredit()
 
@@ -79,6 +79,17 @@ const CC_BY_4_FEEDS = inProse([
       OpenMapTiles contributors (<ExternalLink :href="CC_BY_4">CC BY 4.0</ExternalLink>), derived from
       <ExternalLink href="https://github.com/CartoDB/CartoDB-basemaps">CARTO Basemaps</ExternalLink> by
       Stamen and Paul Norman for CARTO (<ExternalLink :href="CC_BY_3">CC BY 3.0</ExternalLink>).
+    </p>
+    <p
+      :class="PROSE_P_CLASS"
+      data-testid="terrain-credit"
+    >
+      The map routes are drawn on always uses <ExternalLink href="https://openfreemap.org">OpenFreeMap</ExternalLink>
+      tiles, recoloured. Its hill shading is from
+      <ExternalLink href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</ExternalLink> by Mapzen,
+      hosted on AWS: United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the
+      U.S. Geological Survey; global ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric
+      Administration; Mexico terrain data from INEGI, Continental relief, 2016.
     </p>
 
     <h2

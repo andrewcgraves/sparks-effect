@@ -10,7 +10,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.stadiamaps.com; connect-src 'self' https://sparks-effect-api-production.up.railway.app https://sparks-effect-api-staging.up.railway.app https://tiles.openfreemap.org https://tiles.stadiamaps.com https://api.stadiamaps.com https://faro-collector-prod-us-west-0.grafana.net; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.stadiamaps.com; connect-src 'self' https://sparks-effect-api-production.up.railway.app https://sparks-effect-api-staging.up.railway.app https://tiles.openfreemap.org https://s3.amazonaws.com https://tiles.stadiamaps.com https://api.stadiamaps.com https://faro-collector-prod-us-west-0.grafana.net; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
@@ -24,7 +24,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.stadiamaps.com; connect-src 'self' https://sparks-effect-api-production.up.railway.app https://sparks-effect-api-staging.up.railway.app https://tiles.openfreemap.org https://tiles.stadiamaps.com https://api.stadiamaps.com https://faro-collector-prod-us-west-0.grafana.net; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors *"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.stadiamaps.com; connect-src 'self' https://sparks-effect-api-production.up.railway.app https://sparks-effect-api-staging.up.railway.app https://tiles.openfreemap.org https://s3.amazonaws.com https://tiles.stadiamaps.com https://api.stadiamaps.com https://faro-collector-prod-us-west-0.grafana.net; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors *"
         },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },

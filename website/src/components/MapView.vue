@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
-import { FullscreenControl, type Map } from 'maplibre-gl'
+import { FullscreenControl, NavigationControl, type Map } from 'maplibre-gl'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { egressStationSlugs, resolveIsochroneColors } from '../composables/useIsochroneLayer'
 import { centerFromCorners, routeBoundsCorners } from '../composables/useRouteLayer'
@@ -10,6 +10,7 @@ import type { StopPreviewPair } from '../composables/useStopPreviewLayer'
 import { stopDragModule } from '../composables/useStopDrag'
 import { stationHighlightModule } from '../composables/useStationHighlight'
 import { mapModules } from '../composables/mapLifecycle'
+import type { MapModule } from '../composables/mapLifecycle'
 import { ISOCHRONE_BOUNDS_CORNERS, ISOCHRONE_CENTER, isochroneBoundsCorners } from '../fixtures/isochrone'
 import type { ChainResponse } from '../fixtures/isochrone'
 import type { Route, Station } from '../api/scenarios'
@@ -36,9 +37,17 @@ const props = defineProps<{
   placementCue?: string
   centerOn?: LatLng | null
   activeStation?: string | null
+  modules?: MapModule[]
+  fitTo?: [[number, number], [number, number]] | null
   label: string
   // For a phone page that gives the map the screen rather than a card.
   flush?: boolean
+  // Hills, water and woods in colour, for a page about where a line runs.
+  terrain?: boolean
+  zoomControl?: boolean
+  // How much of each side of the map the page covers with panels of its own,
+  // read at each fit since a panel comes and goes with the screen's width.
+  covered?: () => Partial<FitPadding>
   // What still works on this page when the map cannot be drawn.
   withoutMap?: string
 }>()
@@ -64,6 +73,7 @@ let resizeObserver: ResizeObserver | null = null
 let resizeFrame: number | null = null
 let hasFittedToSegments = false
 let hasFittedToRoutes = false
+let cameraAtFit: string | null = null
 const isMapLoaded = ref(false)
 let lastClickedPoint: LatLng | null = null
 
@@ -101,7 +111,17 @@ function failMap(kind: MapFailure, error: unknown): void {
 }
 
 function fitPadding(): FitPadding {
-  return mapFitPadding(mapContainer.value?.clientWidth ?? 0, mapContainer.value?.clientHeight ?? 0)
+  return mapFitPadding(mapContainer.value?.clientWidth ?? 0, mapContainer.value?.clientHeight ?? 0, props.covered?.())
+}
+
+function camera(): string {
+  return map ? `${map.getCenter()} ${map.getZoom()}` : ''
+}
+
+// The map can be panned and zoomed while its tiles are still arriving, and by
+// the time it has loaded the reader may have gone somewhere.
+function movedSinceFit(): boolean {
+  return cameraAtFit !== null && cameraAtFit !== camera()
 }
 
 function applyBoundsFit(corners: [[number, number], [number, number]]): boolean {
@@ -112,6 +132,7 @@ function applyBoundsFit(corners: [[number, number], [number, number]]): boolean 
     duration: 0,
     maxZoom: 11,
   })
+  cameraAtFit = camera()
   hasFittedToSegments = true
   return true
 }
@@ -142,7 +163,11 @@ function recenterOnRoutes(): void {
 
 const canRecenter = computed(() => isMapLoaded.value && props.routes.length > 0)
 
+// A page whose shape is not in `routes` — the route builder draws its own
+// through a module — says what to frame instead; otherwise the routes, then
+// the fallback.
 function fitMapToDefaultView(): void {
+  if (props.fitTo && applyBoundsFit(props.fitTo)) return
   if (fitMapToRoutes()) return
   fitMapToStaticFallback()
 }
@@ -214,11 +239,14 @@ const stopDrag = stopDragModule(stopPreviewPairs, {
 })
 stopDrag.requires = [stopPreview]
 
+// A page's own modules go after the built-in ones. Read once: the list is
+// what the map is wired to for its whole life, as the built-in list is.
 const modules = mapModules([
   ...plotModules,
   stationHighlight,
   stopPreview,
   stopDrag,
+  ...(props.modules ?? []),
 ])
 
 function syncModules(): void {
@@ -321,12 +349,13 @@ onMounted(() => {
       cooperativeGestures: !props.flush,
     // What a page adds to the credit has to stay readable, so the credit
     // never folds behind ⓘ when there is something of the page's in it.
-    }, slots.attribution ? { compact: false } : {})
+    }, slots.attribution ? { compact: false } : {}, props.terrain ? 'terrain' : 'plain')
   } catch (error) {
     failMap('no-webgl', error)
     return
   }
 
+  if (props.zoomControl) map.addControl(new NavigationControl({ showCompass: false, visualizePitch: false }))
   map.addControl(new FullscreenControl())
   attributionTarget.value = mapContainer.value.querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
 
@@ -360,7 +389,7 @@ onMounted(() => {
       fitMapToIsochrone(props.isochroneData)
     } else if (props.origin) {
       snapMapToOrigin(props.origin)
-    } else {
+    } else if (!movedSinceFit()) {
       fitMapToDefaultView()
     }
     if (props.centerOn) flyToStop(props.centerOn)
@@ -497,7 +526,7 @@ onUnmounted(() => {
     <!-- MapLibre rewrites the credit's inner list whenever a source changes,
          so the page's part goes after it, inside the same bubble. -->
     <Teleport
-      v-if="attributionTarget && !mapFailure"
+      v-if="slots.attribution && attributionTarget && !mapFailure"
       :to="attributionTarget"
     >
       <span

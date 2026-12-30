@@ -104,16 +104,29 @@ export async function lookupPlace(match: AddressMatch, signal?: AbortSignal): Pr
   return { label: match.label, ...point }
 }
 
-export async function reverseGeocode(lat: number, lng: number): Promise<GeocodingSuggestion | null> {
+async function nearestFeature(lat: number, lng: number): Promise<StadiaFeature | null> {
   try {
     const [place] = await stadiaFeatures('reverse', {
       'point.lat': String(lat),
       'point.lon': String(lng),
       size: '1',
     })
-    const point = coordinatesOf(place)
-    return point ? { label: labelOf(place), ...point } : null
+    return place ?? null
   } catch {
     return null
   }
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<GeocodingSuggestion | null> {
+  const place = await nearestFeature(lat, lng)
+  const point = coordinatesOf(place ?? undefined)
+  return place && point ? { label: labelOf(place), ...point } : null
+}
+
+// The town a point is in, for naming a stop: a street address is too exact for
+// a station. coarse_location reads "San Jose, CA, USA", and out in the country,
+// where there is no town to lead it, it is shorter and says nothing useful.
+export async function placeNameAt(lat: number, lng: number): Promise<string | null> {
+  const parts = (await nearestFeature(lat, lng))?.properties.coarse_location?.split(',').map((part) => part.trim())
+  return parts && parts.length >= 3 && parts[0] ? parts[0] : null
 }

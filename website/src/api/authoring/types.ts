@@ -95,11 +95,34 @@ export type GeoLineString = Narrow<Schemas['GeoLineString'], { type: 'LineString
 export type RouteSegment = Schemas['RouteSegment']
 
 export type Route = Narrow<
-  Pick<Schemas['Route'], 'id' | 'scenario_id' | 'slug' | 'name' | 'mode' | 'geometry' | 'bidirectional' | 'segments'>,
+  Pick<
+    Schemas['Route'],
+    'id' | 'scenario_id' | 'slug' | 'name' | 'description' | 'mode' | 'geometry' | 'bidirectional' | 'segments'
+  >,
   { geometry: GeoLineString; segments: RouteSegment[] }
 >
 
-export type RouteSummary = Pick<Schemas['RouteSummary'], 'slug' | 'name' | 'mode'>
+export type RouteSummary = Pick<Schemas['RouteSummary'], 'slug' | 'name' | 'description' | 'mode'>
+
+export const ROUTE_MODES = ['rail', 'metro', 'tram', 'bus', 'ferry', 'funicular'] as const
+
+export type RouteMode = (typeof ROUTE_MODES)[number]
+
+// What the site writes: a mode always (the builder's picker has no blank), and
+// physics, when there are any, as whole segments read back from the route.
+export type RouteInput = Narrow<
+  Schemas['RouteIngest'],
+  { properties: Narrow<Schemas['RouteProperties'], { mode: string; segments?: RouteSegment[] }> }
+>
+
+export type RouteDependents = Schemas['RouteDependents']
+
+// `dependents` is optional, though the spec requires it, because the website
+// and the API deploy separately: a route read from an API older than SPA-481
+// has none, and the pages say "unknown" rather than crash.
+export type OwnedRouteSummary = Omit<Schemas['OwnedRouteSummary'], 'dependents'> & { dependents?: RouteDependents }
+
+export type OwnedRoute = Route & { length_m: number; dependents?: RouteDependents }
 
 export type SnapStopInput = Narrow<Schemas['SnapStopInput'], { lat: number; lng: number }>
 

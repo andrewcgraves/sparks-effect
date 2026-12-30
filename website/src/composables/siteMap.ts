@@ -8,6 +8,7 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import type { Route, Station } from '../api/scenarios'
 import type { ChainResponse } from '../fixtures/isochrone'
 import { resolveMapStyleUrl } from '../mapStyle'
+import { terrainStyle } from '../terrainStyle'
 import { isochroneLayerModule, type IsochroneColors } from './useIsochroneLayer'
 import type { MapModule } from './mapLifecycle'
 import { originMarkerModule } from './useOriginMarker'
@@ -58,6 +59,10 @@ export function basemapStyle(previous: StyleSpecification | undefined, next: Sty
   return withoutSlowRoads(previous, withoutSourceCredits(previous, next))
 }
 
+export function terrainBasemapStyle(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
+  return terrainStyle(basemapStyle(previous, next))
+}
+
 const MAX_PIXEL_RATIO = 2
 
 // Out of callers' reach, so no page can turn tilting or turning back on.
@@ -66,6 +71,7 @@ type FlatMapOption = 'maxPitch' | 'dragRotate' | 'pitchWithRotate' | 'touchPitch
 export function createSiteMap(
   options: Omit<MapOptions, 'style' | 'attributionControl' | FlatMapOption>,
   credits: { compact?: boolean } = {},
+  basemap: 'plain' | 'terrain' = 'plain',
 ): Map {
   const map = new Map({
     // Every map stays flat and north-up (SPA-498): splash zones and lines are
@@ -93,7 +99,13 @@ export function createSiteMap(
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
   // The constructor's `style` option takes no transformStyle.
-  map.setStyle(resolveMapStyleUrl(), { transformStyle: basemapStyle })
+  if (basemap === 'terrain') {
+    // Always the keyless style, on previews too: the terrain colours are
+    // written against Positron's own layers, and another host's differ.
+    map.setStyle(resolveMapStyleUrl(''), { transformStyle: terrainBasemapStyle })
+  } else {
+    map.setStyle(resolveMapStyleUrl(), { transformStyle: basemapStyle })
+  }
   return map
 }
 

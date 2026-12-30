@@ -9,7 +9,7 @@ import {
 } from '../components/proseStyles'
 import { CONTACT_EMAIL, CONTACT_MAILTO, SOURCE_URL } from '../legal/contact'
 
-const UPDATED = '2026-10-10'
+const UPDATED = '2026-12-25'
 </script>
 
 <template>
@@ -56,7 +56,8 @@ const UPDATED = '2026-10-10'
         Published lines are public; your email address never is.
       </li>
       <li>
-        <strong>Hosting:</strong> our API and database run on Railway; map tiles come from OpenFreeMap.
+        <strong>Hosting:</strong> our API and database run on Railway; map tiles come from OpenFreeMap,
+        and hill shading from Amazon (AWS).
       </li>
     </ul>
   </ProsePage>

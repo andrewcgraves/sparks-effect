@@ -44,7 +44,7 @@ TEST_AMQP_URL    := amqp://guest:guest@localhost:$(TEST_MQ_PORT)/
 .PHONY: all deps build run test test-race test-integration itest \
 	db-up db-wait db-down mq-up mq-wait mq-down vet lint vulncheck tidy clean \
 	dev-workflow check-contract lint-migrations test-lint-migrations \
-	generate generate-check openapi-lint
+	generate generate-check openapi-lint verify verify-up verify-down
 
 all: build
 
@@ -65,6 +65,21 @@ all: build
 # `lint-migrations` only does work when the branch adds or changes a
 # migration, so on most changes it costs nothing.
 dev-workflow: test vet lint lint-migrations generate-check build
+
+# verify boots the real API (with Postgres when it can get one, see
+# scripts/verify.sh) behind cmd/specproxy, smoke-tests it over HTTP and fails on
+# any response openapi.yaml does not allow. Not in dev-workflow: it starts
+# processes and, with Docker, a container. verify-up leaves it running so a
+# change can be exercised by hand; verify-down stops it and reports what the
+# proxy saw.
+verify:
+	scripts/verify.sh
+
+verify-up:
+	scripts/verify.sh up
+
+verify-down:
+	scripts/verify.sh down
 
 deps:
 	go mod download

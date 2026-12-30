@@ -764,6 +764,40 @@ type OutgoingHandover struct {
 	ToName string `json:"to_name"`
 }
 
+// OwnedRoute The curated Route shape plus what only its owner reads.
+type OwnedRoute struct {
+	Bidirectional bool `json:"bidirectional"`
+
+	// Dependents What is built on a route. Any count above zero means the route is in use.
+	Dependents  RouteDependents `json:"dependents"`
+	Description *string         `json:"description,omitempty"`
+	Geometry    GeoLineString   `json:"geometry"`
+	Id          string          `json:"id"`
+
+	// LengthM Metres along the LineString, by the planar chainage stops are placed with.
+	LengthM    float32         `json:"length_m"`
+	Mode       string          `json:"mode"`
+	Name       string          `json:"name"`
+	OwnerId    *string         `json:"owner_id,omitempty"`
+	ScenarioId *string         `json:"scenario_id,omitempty"`
+	Segments   *[]RouteSegment `json:"segments"`
+	Slug       string          `json:"slug"`
+}
+
+// OwnedRouteSummary defines model for OwnedRouteSummary.
+type OwnedRouteSummary struct {
+	// Dependents What is built on a route. Any count above zero means the route is in use.
+	Dependents  RouteDependents `json:"dependents"`
+	Description *string         `json:"description,omitempty"`
+	Id          string          `json:"id"`
+
+	// LengthM Metres along the LineString, by the planar chainage stops are placed with.
+	LengthM float32 `json:"length_m"`
+	Mode    string  `json:"mode"`
+	Name    string  `json:"name"`
+	Slug    string  `json:"slug"`
+}
+
 // OwnedScenarioRequest defines model for OwnedScenarioRequest.
 type OwnedScenarioRequest struct {
 	Description *string `json:"description,omitempty"`
@@ -944,6 +978,13 @@ type Route struct {
 	// Segments null in create and update answers when no physics were authored.
 	Segments *[]RouteSegment `json:"segments"`
 	Slug     string          `json:"slug"`
+}
+
+// RouteDependents What is built on a route. Any count above zero means the route is in use.
+type RouteDependents struct {
+	Segments     int `json:"segments"`
+	Services     int `json:"services"`
+	UserServices int `json:"user_services"`
 }
 
 // RouteIngest defines model for RouteIngest.
