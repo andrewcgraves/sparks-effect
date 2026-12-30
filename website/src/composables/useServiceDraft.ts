@@ -4,7 +4,7 @@ import { useCompileJob } from './useCompileJob'
 import { latestAttempt } from './latestAttempt'
 import { ApiError, isSessionExpiry, stopPlacementFault } from '../api/authoring/client'
 import { placeNameAt } from '../api/geocoding'
-import { authoringFault } from '../api/authoringFault'
+import { authoringFault, validationFaults, validationFaultsSentence, type ValidationFault } from '../api/authoringFault'
 import { fetchMyRoutes, fetchRoute, listRoutes, snapStops } from '../api/authoring/routes'
 import {
   compileService,
@@ -166,6 +166,8 @@ export function useServiceDraft(serviceSlug?: string) {
   let previewTimer: ReturnType<typeof setTimeout> | null = null
   // Read only by schedulePreview, never rendered, so it stays a plain binding.
   let draggingStop = false
+  // What submitError says, when it is worded from validation faults.
+  let refusedFor: ValidationFault[] = []
   let unwatchDraft: WatchStopHandle | null = null
   const routeLoads = latestAttempt()
   const previewRuns = latestAttempt()
@@ -554,11 +556,24 @@ export function useServiceDraft(serviceSlug?: string) {
     if (id) void nameAfterPlace(id, coord)
   }
 
+  // The refusal names windows by their number in the list, so removing any of
+  // them leaves it wrong about the rest. What it said about other fields still
+  // holds. Adding one keeps it: an author splitting a window at midnight adds
+  // the halves first, with the message that says how still in view.
+  function removeFrequencyWindow(index: number): void {
+    drafts.removeFrequencyWindow(index)
+    const stillTrue = refusedFor.filter(({ field }) => field.split('.')[0] !== 'frequency_windows')
+    if (stillTrue.length === refusedFor.length) return
+    refusedFor = stillTrue
+    submitError.value = validationFaultsSentence(stillTrue) ?? ''
+  }
+
   async function submit(): Promise<void> {
     const current = draft.value
     if (!current || !canSave.value) return
     submitting.value = true
     submitError.value = ''
+    refusedFor = []
     submitFault.value = null
     givenNames.clear()
     try {
@@ -599,6 +614,7 @@ export function useServiceDraft(serviceSlug?: string) {
         return
       }
       submitError.value = authoringFault(err)
+      refusedFor = validationFaults(err)
       // Null for anything this build cannot attribute to specific rows, which
       // leaves the banner as the whole of the feedback.
       submitFault.value = stopPlacementFault(err)
@@ -647,7 +663,7 @@ export function useServiceDraft(serviceSlug?: string) {
     dragStop,
     dropStop,
     addFrequencyWindow: drafts.addFrequencyWindow,
-    removeFrequencyWindow: drafts.removeFrequencyWindow,
+    removeFrequencyWindow,
     preview,
     previewLoading,
     previewError,

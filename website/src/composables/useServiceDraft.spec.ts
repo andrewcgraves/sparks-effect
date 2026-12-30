@@ -1338,6 +1338,70 @@ describe('useServiceDraft', () => {
     })
   })
 
+  describe('a save refused over a frequency window', () => {
+    const ORDER = { field: 'frequency_windows.end_time', index: 1, rule: 'order', message: 'x' }
+    const UNNAMED_STOP = { field: 'stops.name', index: 0, rule: 'required', message: 'x' }
+
+    async function refusedOver(err: ApiError): Promise<Draft> {
+      vi.mocked(createService).mockRejectedValue(err)
+      const draft = useServiceDraft()
+      await submittable(draft)
+      draft.addFrequencyWindow({ start_time: '22:00', end_time: '06:00', headway_s: 900 })
+      await draft.submit()
+      return draft
+    }
+
+    function invalid(...faults: unknown[]): ApiError {
+      return new ApiError('POST /api/services failed: 422: rejected', 422, 'validation', { faults })
+    }
+
+    it('drops the message once that window is removed', async () => {
+      const draft = await refusedOver(invalid(ORDER))
+      expect(draft.submitError.value).toContain('Frequency window 2: end time')
+
+      draft.removeFrequencyWindow(1)
+
+      expect(draft.submitError.value).toBe('')
+    })
+
+    // The message names a window by its number, which the removal just moved.
+    it('drops it when another window is removed', async () => {
+      const draft = await refusedOver(invalid(ORDER))
+
+      draft.removeFrequencyWindow(0)
+
+      expect(draft.submitError.value).toBe('')
+    })
+
+    it('keeps what the same refusal said about anything else', async () => {
+      const draft = await refusedOver(invalid(UNNAMED_STOP, ORDER))
+
+      draft.removeFrequencyWindow(1)
+
+      expect(draft.submitError.value).toBe('Stop 1: name is required.')
+    })
+
+    // Adding the two halves comes before removing the window they replace, and
+    // the message is what says to.
+    it('keeps the message while windows are added', async () => {
+      const draft = await refusedOver(invalid(ORDER))
+      const said = draft.submitError.value
+
+      draft.addFrequencyWindow({ start_time: '22:00', end_time: '23:59', headway_s: 900 })
+      await nextTick()
+
+      expect(draft.submitError.value).toBe(said)
+    })
+
+    it('keeps a message that is not about a window', async () => {
+      const draft = await refusedOver(new ApiError('failed: 500', 500))
+
+      draft.removeFrequencyWindow(1)
+
+      expect(draft.submitError.value).toBe("Couldn't reach the server. Your draft is saved; try again.")
+    })
+  })
+
   describe('disposing', () => {
     it('drops a preview that had not fired yet', async () => {
       const draft = useServiceDraft()
