@@ -8,7 +8,8 @@ const REDACTED = '[redacted]'
 const SECRET_KEY = /password|token|authorization|cookie|secret/i
 
 const BEARER = /(bearer\s+)[^\s"',;]+/gi
-const TOKEN_PARAM = /([?&]token=)[^&#\s"']+/gi
+// The basemap's key is in every tile URL, and a tile that fails names its URL.
+const SECRET_PARAM = /([?&](?:token|api_key)=)[^&#\s"']+/gi
 // A set-password link (`/welcome/<token>`) inside a URL or a message.
 const WELCOME_PATH = /\/welcome\/[^\s"'?#]+/g
 // The API path that reads and redeems that same token (`/api/auth/tokens/<token>`),
@@ -22,7 +23,7 @@ function scrubString(value: string, secrets: readonly string[]): string {
   }
   return out
     .replace(BEARER, `$1${REDACTED}`)
-    .replace(TOKEN_PARAM, `$1${REDACTED}`)
+    .replace(SECRET_PARAM, `$1${REDACTED}`)
     .replace(WELCOME_PATH, (path) => redactPath(path))
     .replace(TOKENS_PATH, `$1${REDACTED}`)
 }
