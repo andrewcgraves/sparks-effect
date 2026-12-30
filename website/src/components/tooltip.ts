@@ -31,6 +31,15 @@ export interface TooltipPlacement {
   bottom?: number
 }
 
+export function opensAbove(
+  anchor: Pick<TooltipAnchor, 'top' | 'bottom'>,
+  viewportHeight: number,
+  room: number,
+): boolean {
+  const below = viewportHeight - anchor.bottom
+  return below < room && anchor.top > below
+}
+
 export function placeTooltip(
   anchor: TooltipAnchor,
   viewport: TooltipViewport,
@@ -40,9 +49,8 @@ export function placeTooltip(
     TOOLTIP_GAP_PX,
     Math.min(anchor.left, viewport.width - width - TOOLTIP_GAP_PX),
   )
-  const below = viewport.height - anchor.bottom
   const placement: TooltipPlacement = { left, width }
-  if (below < TOOLTIP_ROOM_PX && anchor.top > below) {
+  if (opensAbove(anchor, viewport.height, TOOLTIP_ROOM_PX)) {
     placement.bottom = viewport.height - anchor.top + TOOLTIP_GAP_PX
   } else {
     placement.top = anchor.bottom + TOOLTIP_GAP_PX
