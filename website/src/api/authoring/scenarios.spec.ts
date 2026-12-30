@@ -70,6 +70,18 @@ describe('scenarios CRUD', () => {
     expect(result).toEqual([stubScenario])
   })
 
+  // The API's list answers `service_ids: null` for a network with no lines,
+  // though its read by slug says []. The site reads them as a list.
+  it('fetchMyScenarios reads null service_ids as none', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => [{ ...stubScenario, service_ids: null }, stubScenario],
+    } as Response)
+    const result = await fetchMyScenarios()
+    expect(result.map((scenario) => scenario.service_ids)).toEqual([[], ['svc1', 'svc2']])
+  })
+
   it('fetchScenario GETs /api/user-scenarios/{slug}', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => stubScenario } as Response)
     await fetchScenario('ca-hsr')
