@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
+	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
 	"github.com/andrewcgraves/sparks-effect-api/internal/config"
 	"github.com/andrewcgraves/sparks-effect-api/internal/persistence/postgres"
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 	"github.com/andrewcgraves/sparks-effect-api/internal/workos/fakeworkos"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -31,8 +33,9 @@ const (
 
 type signInServer struct {
 	http.Handler
-	repo *postgres.Repo
-	fake *fakeworkos.Server
+	repo        *postgres.Repo
+	databaseURL string
+	fake        *fakeworkos.Server
 	// down makes every WorkOS API call fail with what a real outage might
 	// carry. The hosted pages stay up.
 	down atomic.Bool
@@ -56,6 +59,7 @@ func newSignInServer(t *testing.T) *signInServer {
 	t.Cleanup(srv.Close)
 	s.Handler, s.repo = integrationServerWith(t, func(cfg *config.Config) {
 		cfg.WorkOS = workos.Config{APIKey: "sk_test", ClientID: "client_test", BaseURL: srv.URL}
+		s.databaseURL = cfg.DatabaseURL
 	})
 	return s
 }
@@ -360,6 +364,75 @@ func TestIntegration_AnInviteLeavesAccountsThatCanSignInAlone(t *testing.T) {
 	}
 	if sends := s.fake.InvitationSends("password@example.com"); len(sends) != 0 {
 		t.Error("a refused invite was emailed")
+	}
+}
+
+// oldInvite is a set-password link the API before WorkOS sent for the account.
+// Nothing issues one now, so it is written as that API wrote it.
+func (s *signInServer) oldInvite(t *testing.T, email string) string {
+	t.Helper()
+	ctx := context.Background()
+	token, hash, err := auth.NewToken()
+	if err != nil {
+		t.Fatalf("NewToken: %v", err)
+	}
+	conn, err := pgx.Connect(ctx, s.databaseURL)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	tag, err := conn.Exec(ctx,
+		`INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at)
+		 SELECT $1, id, 'invite', now() + interval '7 days' FROM users WHERE email = $2`, hash, email)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("old invite for %s: %d rows, %v", email, tag.RowsAffected(), err)
+	}
+	if rec := request(t, s, http.MethodGet, "/api/auth/tokens/"+token, ""); rec.Code != http.StatusOK {
+		t.Fatalf("the old link does not work to begin with: status %d", rec.Code)
+	}
+	return token
+}
+
+func (s *signInServer) wantDeadLink(t *testing.T, token string) {
+	t.Helper()
+	if rec := request(t, s, http.MethodGet, "/api/auth/tokens/"+token, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("reading the old link: status %d, want 404", rec.Code)
+	}
+	if _, status := redeem(t, s, token, "chosen-by-the-link-holder"); status != http.StatusNotFound {
+		t.Errorf("redeeming the old link: status %d, want 404", status)
+	}
+}
+
+func TestIntegration_InvitingAgainKillsALinkFromBeforeWorkOS(t *testing.T) {
+	s := newSignInServer(t)
+	s.member(t, "admin@example.com")
+	admin := s.signInAs(t, "admin@example.com").Token
+	const invitee, body = "late@example.com", `{"email":"late@example.com","is_admin":true}`
+	if rec := s.invite(t, admin, body); rec.Code != http.StatusCreated {
+		t.Fatalf("invite: status %d, body %s", rec.Code, rec.Body)
+	}
+	old := s.oldInvite(t, invitee)
+
+	if rec := s.invite(t, admin, body); rec.Code != http.StatusCreated {
+		t.Fatalf("invite again: status %d, body %s", rec.Code, rec.Body)
+	}
+	s.wantDeadLink(t, old)
+}
+
+func TestIntegration_SigningInThroughWorkOSKillsLinksFromBeforeIt(t *testing.T) {
+	s := newSignInServer(t)
+	s.member(t, "owner@example.com")
+
+	// The first sign-in matches the account by address, the second by its link.
+	for _, matchedBy := range []string{"address", "link"} {
+		t.Run("matched by "+matchedBy, func(t *testing.T) {
+			old := s.oldInvite(t, "owner@example.com")
+			owner := s.signInAs(t, "owner@example.com")
+			s.wantDeadLink(t, old)
+			if rec := request(t, s, http.MethodGet, "/api/auth/me", owner.Token); rec.Code != http.StatusOK {
+				t.Errorf("the owner's session afterwards: status %d, want 200", rec.Code)
+			}
+		})
 	}
 }
 

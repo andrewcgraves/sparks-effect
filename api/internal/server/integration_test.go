@@ -43,7 +43,8 @@ func integrationServerWith(t *testing.T, configure func(*config.Config)) (http.H
 	// A migrated database of this test's own, rather than a global reset of one
 	// shared with every other test in the repository. See internal/testdb for
 	// why that sharing was what forced `go test -p 1`.
-	repo, err := postgres.Connect(ctx, testdb.Fresh(t), 0)
+	databaseURL := testdb.Fresh(t)
+	repo, err := postgres.Connect(ctx, databaseURL, 0)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
@@ -55,6 +56,7 @@ func integrationServerWith(t *testing.T, configure func(*config.Config)) (http.H
 	}
 	cfg := config.Config{
 		Port:             "8080",
+		DatabaseURL:      databaseURL,
 		SessionTTL:       time.Hour,
 		PasswordHashCost: testHasher.Cost(),
 	}

@@ -24,6 +24,12 @@ func (r *Repo) SignInWithWorkOS(ctx context.Context, who workos.Identity, s acco
 	if err != nil || !found {
 		return account.User{}, false, err
 	}
+	// A set-password link sent before WorkOS would open the account to whoever
+	// still holds it, and sign its owner out.
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM account_tokens WHERE user_id = $1 AND used_at IS NULL`, u.ID); err != nil {
+		return account.User{}, false, wrap("SignInWithWorkOS old links", err)
+	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO sessions (token_hash, user_id, expires_at, workos_session_id) VALUES ($1, $2, $3, $4)`,
 		s.TokenHash, u.ID, s.ExpiresAt, who.SessionID); err != nil {
@@ -73,15 +79,21 @@ func (r *Repo) GetWorkOSLink(ctx context.Context, userID, tokenHash string) (acc
 // SaveInvitee creates the account, or updates it while nobody has a way to
 // sign in to it yet, and answers false for any other account with that email.
 // One statement, so an invitation cannot rename or promote an account that is
-// claimed as it runs.
+// claimed as it runs. It ends any set-password link sent before WorkOS, which
+// would otherwise open the account with whatever is_admin this gives it.
 func (r *Repo) SaveInvitee(ctx context.Context, u account.User) (account.User, bool, error) {
 	// password_hash '' is "no password yet": login rejects it outright (00002).
 	return scanUser(r.pool.QueryRow(ctx,
-		`INSERT INTO users (id, email, name, is_admin, password_hash) VALUES ($1, $2, $3, $4, '')
-		 ON CONFLICT (email) DO UPDATE
-		   SET name = EXCLUDED.name, is_admin = EXCLUDED.is_admin, updated_at = now()
-		   WHERE users.workos_user_id IS NULL AND users.password_hash = '' AND users.disabled_at IS NULL
-		 RETURNING `+userColumns, u.ID, u.Email, u.Name, u.IsAdmin))
+		`WITH saved AS (
+		   INSERT INTO users (id, email, name, is_admin, password_hash) VALUES ($1, $2, $3, $4, '')
+		   ON CONFLICT (email) DO UPDATE
+		     SET name = EXCLUDED.name, is_admin = EXCLUDED.is_admin, updated_at = now()
+		     WHERE users.workos_user_id IS NULL AND users.password_hash = '' AND users.disabled_at IS NULL
+		   RETURNING `+userColumns+`
+		 ), old_links AS (
+		   DELETE FROM account_tokens WHERE used_at IS NULL AND user_id IN (SELECT id FROM saved)
+		 )
+		 SELECT `+userColumns+` FROM saved`, u.ID, u.Email, u.Name, u.IsAdmin))
 }
 
 func (r *Repo) ListUnlinkedUsers(ctx context.Context) ([]account.Unlinked, error) {
