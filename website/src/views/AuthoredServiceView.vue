@@ -232,7 +232,7 @@ watch(service, (loaded) => {
       />
 
       
-      <div class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-4">
+      <div class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] items-start gap-4">
         <section :class="TILE_CLASS">
           <h2 class="t-title text-ink">
             Stops

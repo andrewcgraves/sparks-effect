@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{
 
     <div
       v-if="props.cards > 0"
-      class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-4"
+      class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] items-start gap-4"
     >
       <SkeletonShape
         v-for="card in props.cards"

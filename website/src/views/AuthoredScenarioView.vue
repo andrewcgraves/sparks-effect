@@ -323,7 +323,7 @@ async function recompileForInterchanges(): Promise<void> {
       
       <div
         v-if="!stationTimesFailed"
-        class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-4"
+        class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] items-start gap-4"
       >
         <TimeBetweenStations
           :groups="stationTimeGroups"

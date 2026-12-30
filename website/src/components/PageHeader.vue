@@ -17,8 +17,10 @@ defineExpose({ focus: () => heading.value?.focus() })
 </script>
 
 <template>
-  <div class="flex items-start justify-between gap-4">
-    <hgroup class="flex flex-col gap-2">
+  <div class="flex flex-wrap items-start gap-4">
+    <!-- The title block starts from its longest word, so the actions drop below
+         it only when that word does not fit beside them. -->
+    <hgroup class="flex min-w-0 flex-[1_1_min-content] flex-col gap-2 break-words">
       <h1
         ref="heading"
         class="text-balance text-ink"
@@ -45,7 +47,7 @@ defineExpose({ focus: () => heading.value?.focus() })
     </hgroup>
     <div
       v-if="$slots.actions"
-      class="flex shrink-0 items-center gap-4 pt-1"
+      class="ml-auto flex shrink-0 items-center gap-4 pt-1"
     >
       <slot name="actions" />
     </div>

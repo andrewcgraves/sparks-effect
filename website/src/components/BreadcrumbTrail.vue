@@ -27,7 +27,10 @@ const current = computed(() => props.items.at(-1))
         <span v-else>{{ crumb.label }}</span>
         <span aria-hidden="true">/</span>
       </li>
-      <li v-if="current">
+      <li
+        v-if="current"
+        class="min-w-0 break-words"
+      >
         <span aria-current="page">{{ current.label }}</span>
       </li>
     </ol>
