@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent } from 'vue'
 import { ApiError, SessionExpiredError } from '../api/authoring/client'
 import type { Scenario } from '../api/authoring/types'
 
@@ -13,6 +15,8 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 import { serviceDeletionBody, useRouteDeletion, useScenarioDeletion, useServiceDeletion } from './useDeletion'
 import { useConfirmHost } from './useConfirm'
 import { useToastHost } from './useToast'
+import DeleteMenu from '../components/DeleteMenu.vue'
+import { mountSharedHosts } from '../test/sharedHosts'
 import { deleteService } from '../api/authoring/services'
 import { deleteScenario, fetchMyScenarios } from '../api/authoring/scenarios'
 import { deleteRoute } from '../api/authoring/routes'
@@ -146,19 +150,31 @@ describe('useServiceDeletion', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('is busy from the first click until the delete settles, and ignores a second click', async () => {
+  it('is busy from the yes until the delete settles, and ignores a second click from the first', async () => {
     let finish: () => void = () => {}
     vi.mocked(deleteService).mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const { confirmAndDelete, deleting } = useServiceDeletion()
     const done = confirmAndDelete(coastExpress)
-    expect(deleting.value).toBe(true)
+    expect(deleting.value).toBe(false)
     expect(await confirmAndDelete(coastExpress)).toBe(false)
     await answer(true)
     await vi.waitFor(() => expect(deleteService).toHaveBeenCalled())
     expect(deleting.value).toBe(true)
+    expect(await confirmAndDelete(coastExpress)).toBe(false)
     finish()
     await done
     expect(deleting.value).toBe(false)
+    expect(fetchServicePublication).toHaveBeenCalledTimes(1)
+    expect(deleteService).toHaveBeenCalledTimes(1)
+  })
+
+  it('can be asked again once called off', async () => {
+    const { confirmAndDelete } = useServiceDeletion()
+    const done = confirmAndDelete(coastExpress)
+    await answer(false)
+    expect(await done).toBe(false)
+    void confirmAndDelete(coastExpress)
+    await vi.waitFor(() => expect(pending.value).not.toBeNull())
   })
 })
 
@@ -242,5 +258,57 @@ describe('useRouteDeletion', () => {
       message: 'Not deleted: used by 2 lines. Move them to another route first.',
     })
     expect(push).not.toHaveBeenCalled()
+  })
+})
+
+describe.each([
+  { noun: 'service', useNounDeletion: useServiceDeletion },
+  { noun: 'scenario', useNounDeletion: useScenarioDeletion },
+  { noun: 'route', useNounDeletion: useRouteDeletion },
+] as const)('calling off the delete of a $noun', ({ noun, useNounDeletion }) => {
+  let hosts: ReturnType<typeof mountSharedHosts>
+  let menu: ReturnType<typeof mountMenu>
+  let answerLookup: () => void
+
+  function mountMenu() {
+    return mount(defineComponent({
+      components: { DeleteMenu },
+      setup: () => ({ noun, ...useNounDeletion(), target: coastExpress }),
+      template: '<DeleteMenu :noun="noun" :deleting="deleting" @delete="confirmAndDelete(target)" />',
+    }), { attachTo: document.body })
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(fetchMyScenarios).mockReturnValue(new Promise((resolve) => { answerLookup = () => resolve([]) }))
+    vi.mocked(fetchServicePublication).mockRejectedValue(new ApiError('no publication', 404, 'not_found'))
+    hosts = mountSharedHosts()
+    menu = mountMenu()
+  })
+
+  afterEach(() => {
+    menu.unmount()
+    hosts.unmount()
+  })
+
+  it.each([
+    ['Keep it', () => hosts.cancelButton().trigger('click')],
+    ['Escape', () => hosts.dialog().trigger('keydown', { key: 'Escape' })],
+  ])('puts the focus back on its button after %s', async (_, callOff) => {
+    const button = menu.get<HTMLButtonElement>(`[data-testid="delete-${noun}"]`)
+    button.element.focus()
+    await button.trigger('click')
+    // Chromium takes the focus from a button that becomes disabled and
+    // happy-dom leaves it there, so the focus alone would not show the loss.
+    expect(button.element.disabled).toBe(false)
+    answerLookup()
+    await flushPromises()
+    expect(hosts.dialogOpen()).toBe(true)
+    expect(button.element.disabled).toBe(false)
+
+    await callOff()
+    await flushPromises()
+    expect(hosts.dialogOpen()).toBe(false)
+    expect(document.activeElement).toBe(button.element)
   })
 })
