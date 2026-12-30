@@ -231,6 +231,22 @@ describe('AuthoredServiceView', () => {
     expect(wrapper.get('[data-testid="service-windows-empty"]').text()).toContain('Edit it to say how often it runs.')
   })
 
+  it('reads each headway as it was saved, not rounded to the minute', async () => {
+    vi.mocked(fetchService).mockResolvedValue({
+      ...stubService,
+      frequency_windows: [
+        { start_time: '06:00', end_time: '09:00', headway_s: 24 },
+        { start_time: '09:00', end_time: '22:00', headway_s: 150 },
+      ],
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="service-window-row"]').map((row) => row.text())).toEqual([
+      '06:00–09:00, every 24 s',
+      '09:00–22:00, every 2 min 30 s',
+    ])
+  })
+
   it('shows the vehicle params and frequency windows', async () => {
     vi.mocked(fetchService).mockResolvedValue(stubService)
     const wrapper = mountView()

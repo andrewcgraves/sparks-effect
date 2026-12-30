@@ -8,6 +8,7 @@ import { useToast } from '../composables/useToast'
 import type { DraftStop } from '../stores/drafts'
 import { MAX_DESCRIPTION_CHARS, MAX_SUBTEXT_CHARS, type SnapCoord as LatLng } from '../api/authoring'
 import { definitionOf } from '../copy/authoring'
+import { formatHeadway } from '../copy/headway'
 import BreadcrumbTrail from '../components/BreadcrumbTrail.vue'
 import { AUTHORING_CRUMB, type Crumb } from '../components/crumbs'
 import MapView from '../components/MapView.vue'
@@ -133,7 +134,12 @@ const newStopLng = ref<number | null>(null)
 
 const newWindowStart = ref('06:00')
 const newWindowEnd = ref('22:00')
+const MIN_HEADWAY_MIN = 1
 const newWindowHeadwayMin = ref<number | null>(null)
+const headwayRefused = ref(false)
+watch(newWindowHeadwayMin, () => {
+  headwayRefused.value = false
+})
 
 const placingStops = ref(false)
 
@@ -418,7 +424,11 @@ async function handleRemoveStop(stopId: string): Promise<void> {
 }
 
 function handleAddFrequencyWindow(): void {
-  if (newWindowHeadwayMin.value === null || newWindowHeadwayMin.value <= 0) return
+  // Add is not a submit, so the browser never applies the field's own min.
+  if (newWindowHeadwayMin.value === null || newWindowHeadwayMin.value < MIN_HEADWAY_MIN) {
+    headwayRefused.value = true
+    return
+  }
   addFrequencyWindow({
     start_time: newWindowStart.value,
     end_time: newWindowEnd.value,
@@ -975,7 +985,7 @@ watch(createdSlug, (created) => {
                 :key="window.id"
                 class="t-small flex items-center justify-between gap-2 rounded-(--radius-field) border border-border bg-white px-3 py-2 text-ink"
               >
-                <span>{{ window.start_time }}–{{ window.end_time }}, every {{ Math.round(window.headway_s / 60) }} min</span>
+                <span>{{ window.start_time }}–{{ window.end_time }}, {{ formatHeadway(window.headway_s) }}</span>
                 <button
                   type="button"
                   class="cursor-pointer px-1 text-ink-muted hover:text-ink"
@@ -1014,7 +1024,9 @@ watch(createdSlug, (created) => {
                   :class="FIELD_INPUT_CLASS"
                   data-testid="frequency-headway"
                   type="number"
-                  min="1"
+                  :min="MIN_HEADWAY_MIN"
+                  :aria-invalid="headwayRefused"
+                  :aria-describedby="headwayRefused ? 'frequency-headway-error' : undefined"
                 >
               </label>
               <button
@@ -1025,6 +1037,15 @@ watch(createdSlug, (created) => {
               >
                 Add
               </button>
+              <p
+                v-if="headwayRefused"
+                id="frequency-headway-error"
+                class="t-small text-error col-span-2 sm:col-start-3"
+                role="alert"
+                data-testid="frequency-headway-error"
+              >
+                Headway must be {{ MIN_HEADWAY_MIN }} minute or more.
+              </p>
             </div>
           </section>
 
