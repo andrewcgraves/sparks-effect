@@ -281,7 +281,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange the code WorkOS sent back for a session token
-         * @description Public and behind the login rate limiter. A code works once. Never 401, which means a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account here is theirs; accounts are by invitation and this never creates one. 502 (code identity_provider_unavailable) when WorkOS could not be asked. 503 when the API has no WorkOS credentials.
+         * @description Public and behind the login rate limiter. A code works once. Never 401, which means a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account here is theirs; accounts are by invitation and this never creates one. Its detail is a LogoutResponse: the person is still signed in at WorkOS, so they must visit logout_url before they can try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not be asked. 503 when the API has no WorkOS credentials.
          */
         post: operations["completeSignIn"];
         delete?: never;

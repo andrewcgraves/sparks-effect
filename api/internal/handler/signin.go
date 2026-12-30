@@ -101,8 +101,11 @@ func CompleteSignIn(store SignInStore, idp *workos.Client, ttl time.Duration) ht
 		}
 		if !found {
 			// One answer for uninvited, disabled and unverified, so it says
-			// nothing about which accounts exist.
-			writeErrorCode(w, http.StatusForbidden, NoAccountErrorCode, "no account here for that sign-in")
+			// nothing about which accounts exist. The logout URL is their way
+			// out: they are still signed in at WorkOS, so without it every
+			// further try passes straight through as the same wrong person.
+			writeErrorDetail(w, http.StatusForbidden, NoAccountErrorCode, "no account here for that sign-in",
+				logoutResponseFor(idp, who.SessionID))
 			return
 		}
 		writeJSON(w, http.StatusOK, loginResponse{Token: token, ExpiresAt: expiresAt, User: user})

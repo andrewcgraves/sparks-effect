@@ -373,7 +373,7 @@ name the *routing service*, the process that does the work, never an
 | `route_in_use` | 409 | `DELETE /api/me/routes/{slug}` while something is built on the route. Detail carries the counts `services`, `user_services` and `segments` |
 | `station_in_use` | 409 | `DELETE /api/me/scenarios/{slug}/stations/{stationSlug}` while a service's stopping pattern still calls at the station. Detail carries `service_stops`, the count |
 | `sign_in_failed` | 400 | `POST /api/auth/sign-in/complete`: WorkOS refused the code, because it has expired, was used already or came with the wrong verifier. Start the sign-in again. Not a 401, which clients read as a dead session; neither are the next two |
-| `no_account` | 403 | The person signed in at WorkOS and no enabled account here is theirs: not invited, disabled, or an email WorkOS has not verified. The answer does not say which |
+| `no_account` | 403 | The person signed in at WorkOS and no enabled account here is theirs: not invited, disabled, or an email WorkOS has not verified. The answer does not say which. `detail.logout_url` ends their WorkOS session, without which another try signs in as the same person |
 | `identity_provider_unavailable` | 502 | WorkOS could not be asked, or its answer made no sense. Nothing the caller sent is at fault. From `POST /api/auth/sessions/revoke-all` it means no session was deleted; from `POST /api/admin/invites`, that the account was saved but no invitation went out. Both can be sent again |
 | `service_in_scenarios` | 409 | A [handover](#core-nouns) cannot be accepted, nor forced by an admin, while the service is a member of any of the sender's scenarios. Detail carries `scenarios`, their slugs; the sender removes it from them first |
 

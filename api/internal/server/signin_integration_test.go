@@ -215,14 +215,30 @@ func TestIntegration_SomeoneWithoutAnEnabledAccountIsRefusedAndGetsNone(t *testi
 		t.Fatalf("SetUserDisabled: %v", err)
 	}
 
-	var bodies []string
-	for _, email := range []string{"stranger@example.com", "unproven@example.com", "disabled@example.com"} {
-		rec := s.complete(t, s.codeFor(t, fakeworkos.NewBrowser(), email), codeVerifier)
-		wantCode(t, rec, http.StatusForbidden, "no_account")
-		bodies = append(bodies, rec.Body.String())
+	type refusal struct {
+		Error  string `json:"error"`
+		Detail struct {
+			LogoutURL string `json:"logout_url"`
+		} `json:"detail"`
 	}
-	if len(slices.Compact(bodies)) != 1 {
-		t.Errorf("the refusals tell accounts apart: %q", bodies)
+	var reasons []string
+	for _, email := range []string{"stranger@example.com", "unproven@example.com", "disabled@example.com"} {
+		browser := fakeworkos.NewBrowser()
+		rec := s.complete(t, s.codeFor(t, browser, email), codeVerifier)
+		wantCode(t, rec, http.StatusForbidden, "no_account")
+		refused := decodeBody[refusal](t, rec)
+		reasons = append(reasons, refused.Error)
+
+		if _, err := browser.Visit(refused.Detail.LogoutURL); err != nil {
+			t.Fatalf("visit logout URL: %v", err)
+		}
+		who, _ := s.fake.UserByEmail(email)
+		if live := s.fake.LiveSessions(who.ID); len(live) != 0 {
+			t.Errorf("%s has %d WorkOS sessions left after visiting the logout URL", email, len(live))
+		}
+	}
+	if len(slices.Compact(reasons)) != 1 {
+		t.Errorf("the refusals tell accounts apart: %q", reasons)
 	}
 	if _, exists, err := s.repo.GetUserByEmail(context.Background(), "stranger@example.com"); err != nil || exists {
 		t.Errorf("stranger has an account: %v, %v", exists, err)
