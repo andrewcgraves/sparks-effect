@@ -1,5 +1,4 @@
 import { addProtocol } from 'maplibre-gl'
-import { isDemoRailUrl } from '../rail/demoRailUrl'
 import type { ExpressionSpecification, FilterSpecification, Map } from 'maplibre-gl'
 import type { MapModule } from './mapLifecycle'
 import { addLayerUnderLabels } from './layerStack'
@@ -45,12 +44,9 @@ let protocolRegistration: Promise<void> | null = null
 // pmtiles package is only pulled in here so the builder's route is the one
 // chunk that carries it.
 export function registerPmtilesProtocol(url: string): Promise<void> {
-  return (protocolRegistration ??= import('pmtiles').then(async ({ PMTiles, Protocol }) => {
+  return (protocolRegistration ??= Promise.all([import('pmtiles'), import('../rail/railArchive')]).then(([{ Protocol }, { railArchive }]) => {
     const protocol = new Protocol()
-    if (isDemoRailUrl(url)) {
-      const { DemoRailSource } = await import('../rail/demoRailSource')
-      protocol.add(new PMTiles(new DemoRailSource(url)))
-    }
+    protocol.add(railArchive(url))
     addProtocol(PMTILES_PROTOCOL, protocol.tile)
   }))
 }

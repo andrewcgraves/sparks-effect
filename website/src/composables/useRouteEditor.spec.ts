@@ -142,14 +142,6 @@ const { fakes, tileSources, tileFailures, tileOverride } = vi.hoisted(() => {
 })
 
 vi.mock('maplibre-gl', () => ({ addProtocol: vi.fn() }))
-vi.mock('pmtiles', () => ({
-  PMTiles: class {},
-  FetchSource: class {},
-  Protocol: class {
-    add = vi.fn()
-    tile = vi.fn()
-  },
-}))
 
 vi.mock('terra-draw', () => ({
   TerraDraw: fakes.FakeTerraDraw,
@@ -501,7 +493,7 @@ describe('useRouteEditor', () => {
       editorLast()
 
       railOverlayModule(TILES).attach(map as unknown as MapLibreMap)
-      await flushPromises()
+      await vi.dynamicImportSettled()
       expect(map.layers).toContain(RAIL_EXISTING_LAYER_ID)
       expect(map.layers).toContain(RAIL_PROPOSED_LAYER_ID)
       editorLast()

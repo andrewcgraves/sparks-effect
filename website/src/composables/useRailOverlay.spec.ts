@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
 import type { Map } from 'maplibre-gl'
 
 const { mockAddProtocol, mockAddArchive, mockTile } = vi.hoisted(() => ({
@@ -9,18 +8,12 @@ const { mockAddProtocol, mockAddArchive, mockTile } = vi.hoisted(() => ({
 }))
 
 vi.mock('maplibre-gl', () => ({ addProtocol: mockAddProtocol }))
-vi.mock('pmtiles', () => ({
+vi.mock('pmtiles', async (importOriginal) => ({
+  ...await importOriginal<typeof import('pmtiles')>(),
   Protocol: class {
     tile = mockTile
     add = mockAddArchive
   },
-  PMTiles: class {
-    source: unknown
-    constructor(source: unknown) {
-      this.source = source
-    }
-  },
-  FetchSource: class {},
 }))
 
 import {
@@ -71,7 +64,7 @@ describe('railOverlayModule', () => {
     expect(module.available).toBe(false)
     expect(module.isReady(true)).toBe(false)
     attach(module, map)
-    await flushPromises()
+    await vi.dynamicImportSettled()
     expect(map.addSource).not.toHaveBeenCalled()
     expect(mockAddProtocol).not.toHaveBeenCalled()
   })
@@ -84,9 +77,11 @@ describe('railOverlayModule', () => {
     expect(module.isReady(true)).toBe(true)
 
     attach(module, map)
-    await flushPromises()
+    await vi.dynamicImportSettled()
 
     expect(mockAddProtocol).toHaveBeenCalledWith(PMTILES_PROTOCOL, mockTile)
+    // One the protocol made for itself would never get over a failed read.
+    expect(mockAddArchive.mock.calls[0][0].source.getKey()).toBe(URL)
     expect(map.addSource).toHaveBeenCalledWith(RAIL_SOURCE_ID, { type: 'vector', url: `${PMTILES_PROTOCOL}://${URL}` })
     const layer = (id: string) => map.layers.find((l) => l.id === id)!
     expect(map.layers.map((l) => l.id).sort()).toEqual(
@@ -118,7 +113,7 @@ describe('railOverlayModule', () => {
     attach(module, map)
     module.sync(map as unknown as Map)
     expect(map.setFilter).not.toHaveBeenCalled()
-    await flushPromises()
+    await vi.dynamicImportSettled()
     module.sync(map as unknown as Map)
     expect(map.setFilter).toHaveBeenLastCalledWith(RAIL_HOVER_LAYER_ID, ['==', ['get', 'name'], 'Peninsula Subdivision'])
     hovered = undefined
@@ -135,7 +130,7 @@ describe('railOverlayModule', () => {
     const second = makeMap()
     attach(freshModule(URL), first)
     attach(freshModule(URL), second)
-    await flushPromises()
+    await vi.dynamicImportSettled()
     expect(mockAddProtocol).toHaveBeenCalledTimes(1)
     expect(first.addSource).toHaveBeenCalledTimes(1)
     expect(second.addSource).toHaveBeenCalledTimes(1)
@@ -146,7 +141,7 @@ describe('railOverlayModule', () => {
     const module = railOverlayModule(URL)
     attach(module, map)
     module.detach()
-    await flushPromises()
+    await vi.dynamicImportSettled()
     expect(map.addSource).not.toHaveBeenCalled()
   })
 })
