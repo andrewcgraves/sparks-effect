@@ -103,6 +103,9 @@ const RULE_PHRASES: Record<string, string> = {
   zero_length: 'has no length',
   same_service: 'joins a line to itself',
   not_member: "isn't part of this network",
+  order:
+    'must be after the start time. To run past midnight, add two windows: one that ends at 23:59 and one that starts at 00:00',
+  overlap: 'overlaps another window',
 }
 
 const PLURAL_FIELDS = new Set([
@@ -207,10 +210,10 @@ export function validationFaultsSentence(faults: ValidationFault[]): string | nu
   return sentences.length ? sentences.join(' ') : null
 }
 
-function validationSentence(detail: unknown): string | null {
-  const faults = (detail as { faults?: unknown } | null)?.faults
-  if (!Array.isArray(faults)) return null
-  return validationFaultsSentence(faults.filter(isValidationFault))
+export function validationFaults(err: unknown): ValidationFault[] {
+  if (!(err instanceof ApiError) || err.status !== 422 || err.code !== VALIDATION_ERROR_CODE) return []
+  const faults = (err.detail as { faults?: unknown } | null)?.faults
+  return Array.isArray(faults) ? faults.filter(isValidationFault) : []
 }
 
 function plural(count: number, word: string): string {
@@ -262,7 +265,7 @@ function apiFault(err: ApiError, noun: AuthoringNoun): string {
   }
   if (err.status === 422) {
     return (
-      (err.code === VALIDATION_ERROR_CODE ? validationSentence(err.detail) : null) ??
+      validationFaultsSentence(validationFaults(err)) ??
       `Some of this ${word}'s details weren't accepted. Check them and try again.`
     )
   }
