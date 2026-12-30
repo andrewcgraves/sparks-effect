@@ -438,3 +438,4 @@ and is not to be re-litigated on the strength of a name.
 - [ADR-0003 — Shared contract module for API↔worker wire types](docs/adr/0003-shared-contract-module.md)
 - [ADR-0004 — What a transit isochrone claims, and what a reported access time means](docs/adr/0004-transit-isochrone-claim-and-reported-time.md)
 - [ADR-0005 — What publishing an authored service means, and where it lives](docs/adr/0005-publishing-an-authored-service.md)
+- [ADR-0006 — WorkOS AuthKit says who someone is; our own sessions say they are signed in](docs/adr/0006-workos-authkit-for-sign-in.md)

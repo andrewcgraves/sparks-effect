@@ -203,7 +203,7 @@ The four policies, overridable by env, are disabled only by `PER_MIN=0`
 | --- | --- | --- |
 | Isochrone | All `POST .../isochrone` (one shared limiter) | 10/min, burst 5 |
 | Snap-stops | `POST /api/routes/{slug}/snap-stops` | 30/min, burst 10 |
-| Login | `POST /api/auth/login`, `GET`/`POST /api/auth/tokens/{token}` and `POST /api/auth/password` (one shared limiter) | 5/min, burst 5 |
+| Login | `POST /api/auth/login`, `POST /api/auth/sign-in/complete`, `GET`/`POST /api/auth/tokens/{token}` and `POST /api/auth/password` (one shared limiter) | 5/min, burst 5 |
 | Compile | All three compile POSTs (one shared limiter) | 10/min, burst 3 |
 
 Ordinary CRUD, routing-job polling, public scenario/graph reads, `/healthz`,
@@ -543,45 +543,127 @@ of them.
   finds a graph already matching its source rows leaves it alone, so restarting
   is not a recompile.
 
-## Authentication
+## Signing in
 
 The API is **invite-only**: there is no signup route. Accounts exist only
 because an admin created them, and the first admin comes from the environment.
 
-Authentication is bearer-token based. `POST /api/auth/login` returns a token
-that clients send as `Authorization: Bearer <token>`. Tokens are opaque and
-stored server-side (only as a SHA-256 hash) rather than being JWTs, so logout
-genuinely revokes them and there is no signing key to manage. Passwords are
-bcrypt-hashed. Sessions expire after `SESSION_TTL_HOURS` (default 24).
+People prove who they are on WorkOS AuthKit's hosted pages; the API then starts
+a session of its own (why:
+[ADR-0006](docs/adr/0006-workos-authkit-for-sign-in.md)).
 
-Authentication requires `DATABASE_URL`; with the read-only embedded store the
-auth endpoints answer `503` rather than pretending to work.
+1. The website sends `POST /api/auth/sign-in` a `redirect_uri`, a `state` and a
+   PKCE `code_challenge`, and sends the browser to the `url` it gets back.
+2. WorkOS returns the browser to `<site>/auth/callback` with a code.
+3. The website sends `POST /api/auth/sign-in/complete` the code and its
+   `code_verifier`. The answer is a token, sent from then on as
+   `Authorization: Bearer <token>`.
 
-### Invite and reset links
+Tokens are opaque and stored only as a SHA-256 hash rather than being JWTs, so
+logout genuinely revokes them and there is no signing key to manage. Sessions
+expire after `SESSION_TTL_HOURS` (default 24). `POST /api/auth/logout` and
+`POST /api/auth/sessions/revoke-all` answer `{logout_url}`: visiting it ends the
+browser's WorkOS session, without which the next sign-in passes straight
+through. It is `null` for a session that did not come from WorkOS.
 
-An admin never chooses another person's password (SPA-387).
-`POST /api/admin/invites` with `{email, name, is_admin}` creates the account
-with no usable password and answers `{user, url}`.
-`POST /api/admin/users/{id}/reset-link` answers `{url}`. The admin sends the
-link however they like; there is no email delivery.
+An account is found by the WorkOS user it is linked to. One with no link is
+matched by email, if WorkOS has verified the address, and linked from then on.
+Anyone else gets `403` `no_account`.
 
-The link is `<WEBSITE_URL>/set-password?token=<token>`. `WEBSITE_URL` defaults
-to `https://sparks-effect.app`. The page reads the token with
-`GET /api/auth/tokens/{token}` (`{purpose, email, expires_at}`) and submits the
-new password to `POST /api/auth/tokens/{token}` with `{password}`. That checks
-the password policy, sets the password, signs out every existing session, and
-answers exactly what login does.
+Signing in requires `DATABASE_URL`; with the read-only embedded store the auth
+endpoints answer `503` rather than pretending to work. Without the WorkOS
+variables, the sign-in and invite endpoints answer `503` and everything else
+works.
 
-- An invite lasts 7 days; a reset link lasts 1 hour.
-- A link works once. Issuing a reset link revokes the account's earlier unused
-  one, and redeeming any link revokes every other unused link for the account.
-- A used, expired, unknown, or disabled-account link all answer the same `404`.
-- Only the SHA-256 hash of the token is stored, in `account_tokens`, as with
-  sessions.
-- Both token routes share the login rate limiter's bucket.
+### Setting up WorkOS
 
-`POST /api/admin/users`, which takes the password in the request, stays for
-scripts.
+| Variable | |
+| --- | --- |
+| `WORKOS_API_KEY` | The environment's secret key, `sk_…` |
+| `WORKOS_CLIENT_ID` | The application's client id, `client_…` |
+| `WORKOS_BASE_URL` | Leave unset. Only for pointing at the fake, below |
+
+Use one WorkOS environment for staging and another for production. In each, in
+the WorkOS dashboard:
+
+- **Sign-up: off** (Authentication). The API refuses strangers either way; this
+  saves them making a WorkOS user that leads nowhere.
+- **Redirect URI** (Applications → Redirects): `<site>/auth/callback`, as the
+  default. WorkOS sends people there after they accept an invite or reset a
+  password. Outside production, also add a wildcard for Vercel's previews, such
+  as `https://<project>-*-<team>.vercel.app/auth/callback`.
+- **Initiate login URI**: `<site>/auth/callback` as well. The page begins a
+  sign-in when it is opened without one under way.
+- **Default Sign-out URI**: `<site>/`. Without it, signing out ends on a WorkOS
+  error page. A preview signs out to the same place, since a default cannot have
+  a wildcard.
+
+### Invites
+
+`POST /api/admin/invites` with `{email, name, is_admin}` creates the account,
+has WorkOS email an invitation, and answers `{user, url}` with the same link, in
+case the email does not arrive. An invitation lasts 7 days.
+
+Inviting the address again, while nobody can sign in to the account yet, sends
+the invitation again and updates the name and admin flag to what was sent. That
+is how an expired invite is reissued, and how to retry after a `502`. An account
+someone can already sign in to, or a disabled one, answers `409`.
+
+### Signing in locally
+
+`cmd/fakeworkos` stands in for WorkOS: the same hosted pages, codes, sessions and
+invitations, with an email field and no passwords. It sends no email; use the
+link the invite answers. It only listens on loopback, and forgets everything when
+it stops. In one terminal:
+
+```sh
+go run ./cmd/fakeworkos -users you@example.com
+```
+
+In another, with a database and `.env` holding:
+
+```sh
+WORKOS_API_KEY=sk_fake_local
+WORKOS_CLIENT_ID=client_fake_local
+WORKOS_BASE_URL=http://127.0.0.1:8091
+BOOTSTRAP_ADMIN_EMAIL=you@example.com
+ALLOW_LOCALHOST_CORS=true
+```
+
+start the API with `make run` and the website with `make -C ../website dev`, then
+sign in at <http://localhost:5173/login>. `-redirect-uris` and `-sign-out-uri`
+allow another port.
+
+### Moving existing accounts to WorkOS
+
+`cmd/workos-import` makes a WorkOS user for each account that has none, with the
+password hash it has now, so people keep their password. WorkOS emails them a
+code the first time, because we never checked their address. It is not in the
+Docker image; run it from a checkout, with `DATABASE_URL`, `WORKOS_API_KEY` and
+`WORKOS_CLIENT_ID` set:
+
+```sh
+go run ./cmd/workos-import          # says what it would do
+go run ./cmd/workos-import -apply
+```
+
+It is safe to stop and to run again. It skips, and names, an account whose
+address WorkOS already holds but has not verified. That one is linked when its
+owner first signs in with the address verified, without the password it has here.
+It exits non-zero if any account failed.
+
+The order to roll out in:
+
+1. Set the WorkOS variables on the API and the dashboard settings above.
+2. Release the API. The deployed website goes on signing in with passwords.
+3. Run the import.
+4. Release the website. Until then, send no invites: accepting one leads to
+   `/auth/callback`, which the old website does not have.
+5. In a later change, delete the password endpoints (`/api/auth/login`,
+   `/api/auth/password`, `/api/auth/tokens/{token}`, the admin `reset-link`),
+   `WEBSITE_URL`, `BOOTSTRAP_ADMIN_PASSWORD` and the stored hashes. Until this is
+   done an account's old password still works at `/api/auth/login`, even after
+   it is changed at WorkOS.
 
 ### Two scenario models
 
@@ -603,14 +685,16 @@ scenario/route reads or `/api/internal/*`.
 
 | Endpoint | Access | Purpose |
 | --- | --- | --- |
-| `POST /api/auth/login` | public | Exchange email + password for a token |
-| `GET /api/auth/tokens/{token}` | public | Read an invite or reset link: purpose, email, expiry |
-| `POST /api/auth/tokens/{token}` | public | Set the password from a link and sign in |
-| `POST /api/auth/logout` | authenticated | Revoke the presented token |
+| `POST /api/auth/sign-in` | public | Where to send a browser to sign in |
+| `POST /api/auth/sign-in/complete` | public | Exchange the code it comes back with for a token |
+| `POST /api/auth/login` | public | Exchange email + password for a token. For the website from before WorkOS |
+| `GET /api/auth/tokens/{token}` | public | Read an old invite or reset link: purpose, email, expiry. Likewise |
+| `POST /api/auth/tokens/{token}` | public | Set the password from an old link and sign in. Likewise |
+| `POST /api/auth/logout` | authenticated | Revoke the presented token, and answer `{logout_url}` |
 | `GET /api/auth/me` | authenticated | The caller's identity and admin flag |
 | `PATCH /api/auth/me` | authenticated | Set the caller's display name (`{name}`, 1–80 characters after trimming); nothing else on the account changes |
-| `POST /api/auth/password` | authenticated | Change the caller's password (`{current_password, new_password}`): `401` on a wrong current password, `422` `validation` on a weak new one, `409` if a concurrent change or revocation got there first. Revokes every other session; the presenting one keeps working |
-| `POST /api/auth/sessions/revoke-all` | authenticated | Revoke every session the caller has, the presenting one included. `204` |
+| `POST /api/auth/password` | authenticated | Change the caller's password (`{current_password, new_password}`): `401` on a wrong current password, `422` `validation` on a weak new one, `409` if a concurrent change or revocation got there first. Revokes every other session; the presenting one keeps working. For the website from before WorkOS |
+| `POST /api/auth/sessions/revoke-all` | authenticated | Revoke every session the caller has, the presenting one included, and every WorkOS session but the browser's own, which `{logout_url}` ends. `502` with nothing revoked if WorkOS cannot be reached |
 | `GET /api/me/scenarios` | authenticated | Seeded Scenarios the caller owns |
 | `GET /api/me/services` | authenticated | Seeded Services the caller owns, not UserServices |
 | `GET`/`POST /api/me/routes` | authenticated | Your alignments, each with `id`, `length_m` and `dependents`; author one of your own |
@@ -629,8 +713,8 @@ scenario/route reads or `/api/internal/*`.
 | `POST /api/handovers/{id}/decline` | authenticated | Refuse a pending offer sent to you |
 | `POST /api/handovers/{id}/accept` | authenticated | Take ownership of a service offered to you, with its compile jobs and publication, in one transaction. 409 `service_in_scenarios` (detail lists the slugs) while the sender's scenarios still include it; 409 if the offer has closed or expired, or the sender no longer owns the service |
 | `POST /api/admin/users` | admin | Provision an account with a password (for scripts) |
-| `POST /api/admin/invites` | admin | Create an account and return its one-time invite link |
-| `POST /api/admin/users/{id}/reset-link` | admin | Return a one-time password-reset link |
+| `POST /api/admin/invites` | admin | Create an account, or update one nobody can sign in to yet, and email its invitation |
+| `POST /api/admin/users/{id}/reset-link` | admin | Return a one-time password-reset link. For the website from before WorkOS |
 | `GET /api/admin/users` | admin | Every account, oldest first, with `disabled_at` and how many UserServices it authored (`service_count`) and has published (`published_count`) |
 | `PATCH /api/admin/users/{id}` | admin | Set `is_admin` and/or `disabled`; disabling revokes the account's sessions. An admin demoting or disabling themselves gets 409 |
 | `POST /api/admin/routes` | admin | Ingest a curated alignment |
@@ -732,20 +816,23 @@ lists both calls both and merges them.
 
 ### Bootstrapping the first admin
 
-Set both variables and boot once; the account is created if that email does not
-already exist, and is never overwritten on later boots (so leaving the variables
-in place cannot silently reset a password). The password must be at least 12
-characters, at most 72 bytes, not the same as the email, and not a common
-password, and a weak value fails the boot that would create the account.
-Existing accounts are left unchanged.
+Set the email and boot once; an admin account is created if that email does not
+already exist, and is never changed on later boots.
 
 ```sh
 BOOTSTRAP_ADMIN_EMAIL=you@example.com
-BOOTSTRAP_ADMIN_PASSWORD=<a strong password>
 ```
 
+That person claims it by signing in. With sign-up off they need a WorkOS user
+first: create one, or send an invitation, in the WorkOS dashboard.
+
+`BOOTSTRAP_ADMIN_PASSWORD` also gives the account a password, for
+`POST /api/auth/login` and for the import to carry over. It must be at least 12
+characters, at most 72 bytes, not the same as the email, and not a common
+password; a weak value fails the boot that would create the account.
+
 Everyone else is then invited through `POST /api/admin/invites` (see
-[Invite and reset links](#invite-and-reset-links)), or provisioned with a
+[Invites](#invites)), or provisioned with a
 password through `POST /api/admin/users`.
 
 ### Authorization
@@ -885,11 +972,14 @@ The runtime image is distroless static: non-root (uid 65532), CA certificates in
 
 ```
 cmd/api/                     entrypoint (main.go)
+cmd/workos-import/           moves existing accounts to WorkOS
+cmd/fakeworkos/              stands in for WorkOS, for local sign-in and `make verify`
 contract/                    shared API↔worker wire types (nested module)
 internal/config/             environment-based configuration
 internal/server/             HTTP server and route registration
 internal/handler/            HTTP handlers
 internal/auth/               password hashing, session tokens, middleware, ownership rule
+internal/workos/             WorkOS client, and the fake the tests use
 internal/ids/                UUID generation for runtime-created rows
 internal/compile/            in-process compile-job runner (not the routing worker)
 internal/transit/            domain types, TransitGraph compile, seed
