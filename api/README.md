@@ -572,6 +572,15 @@ An account is found by the WorkOS user it is linked to. One with no link is
 matched by email, if WorkOS has verified the address, and linked from then on.
 Anyone else gets `403` `no_account`.
 
+To cut someone off, disable their account here rather than delete their user at
+WorkOS. A WorkOS user deleted and made again has a new id, so its owner is
+refused. To let them back in, clear the old link by hand, and their next sign-in
+makes a new one:
+
+```sql
+UPDATE users SET workos_user_id = NULL WHERE email = 'them@example.com';
+```
+
 Signing in requires `DATABASE_URL`; with the read-only embedded store the auth
 endpoints answer `503` rather than pretending to work. Without the WorkOS
 variables, the sign-in and invite endpoints answer `503` and everything else
@@ -640,9 +649,9 @@ allow another port.
 
 `cmd/workos-import` makes a WorkOS user for each account that has a password and
 no WorkOS user, with the hash it has now, so people keep their password. WorkOS
-emails them a code the first time, because we never checked their address. It is not in the
-Docker image; run it from a checkout, with `DATABASE_URL`, `WORKOS_API_KEY` and
-`WORKOS_CLIENT_ID` set:
+emails them a code the first time, because we never checked their address. It is
+not in the Docker image; run it from a checkout, with `DATABASE_URL`,
+`WORKOS_API_KEY` and `WORKOS_CLIENT_ID` set:
 
 ```sh
 go run ./cmd/workos-import          # says what it would do
@@ -663,7 +672,8 @@ The order to roll out in:
 
 1. Set the WorkOS variables on the API and the dashboard settings above.
 2. Release the API. The deployed website goes on signing in with passwords.
-3. Run the import.
+3. Run the import, immediately before the next step. A password changed on the old
+   website after it does not reach WorkOS; that person uses "Forgot password?".
 4. Release the website. Until then, send no invites: accepting one leads to
    `/auth/callback`, which the old website does not have.
 5. In a later change, delete the password endpoints (`/api/auth/login`,
