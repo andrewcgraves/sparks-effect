@@ -1,5 +1,7 @@
 // @vitest-environment node
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './authoring/client'
 import type { ScenarioInput, ServiceInput } from './authoring/types'
@@ -73,6 +75,34 @@ function validation(faults: unknown[]): ApiError {
     'validation',
     { faults },
   )
+}
+
+// What the author reads for each fault the API can find in a frequency window,
+// the second one of the list here.
+const WINDOW_FAULT_SENTENCES: Record<string, string> = {
+  'start_time:required': 'Frequency window 2: start time is required.',
+  'end_time:required': 'Frequency window 2: end time is required.',
+  'start_time:format': "Frequency window 2: start time isn't in the right format.",
+  'end_time:format': "Frequency window 2: end time isn't in the right format.",
+  'headway_s:positive': 'Frequency window 2: headway must be more than zero.',
+  'end_time:order':
+    'Frequency window 2: end time must be after the start time. To run past midnight, add two windows: one that ends at 23:59 and one that starts at 00:00.',
+  ':overlap': 'Frequency window 2 overlaps another window.',
+}
+
+// Read from the API's own source, because openapi.yaml does not list the rules.
+function windowRulesTheApiSends(): string[] {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), '../api/internal', path), 'utf8')
+  const wireNames = new Map(
+    [...read('fault/validation.go').matchAll(/(Rule\w+)\s*= "(\w+)"/g)].map(([, name, wire]) => [name, wire]),
+  )
+  const validators = ['validateFrequencyWindows', 'parseWindowTime'].map((name) => {
+    const body = read('transit/userservice.go').match(new RegExp(`^func ${name}\\([^]*?^}`, 'm'))?.[0]
+    if (!body) throw new Error(`userservice.go no longer has ${name}: point this at what checks a window now`)
+    return body
+  })
+  const used = [...validators.join('\n').matchAll(/fault\.(Rule\w+)/g)].map(([, name]) => wireNames.get(name) ?? name)
+  return [...new Set(used)].sort()
 }
 
 describe('authoringFault', () => {
@@ -159,6 +189,17 @@ describe('authoringFault', () => {
       expect(message).toBe('Frequency window 1: headway must be more than zero.')
       expect(message).not.toContain('headway_s')
       expect(message).not.toContain('frequency_windows')
+    })
+
+    it.each(Object.entries(WINDOW_FAULT_SENTENCES))('says what is wrong with a frequency window: %s', (fault, sentence) => {
+      const [member, rule] = fault.split(':')
+      const field = ['frequency_windows', member].filter(Boolean).join('.')
+      expect(authoringFault(validation([{ field, index: 1, rule, message: 'x' }]))).toBe(sentence)
+    })
+
+    it('has a sentence above for every rule the API can send for a window', () => {
+      const worded = Object.keys(WINDOW_FAULT_SENTENCES).map((fault) => fault.split(':')[1])
+      expect([...new Set(worded)].sort()).toEqual(windowRulesTheApiSends())
     })
 
     it('says the first fault for each field, and only the first', () => {
