@@ -308,6 +308,14 @@ describe('AuthoredScenarioView', () => {
     expect(wrapper.find('[data-testid="map"]').exists()).toBe(true)
   })
 
+  it('opens a network compiled with no lines, whose graph has null services', async () => {
+    vi.mocked(fetchScenarioGraph).mockResolvedValue({ services: null, merge: {} })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('h1').text()).toBe('CA HSR')
+    expect(wrapper.find('[data-testid="station-times-empty"]').exists()).toBe(true)
+  })
+
   it('shows where it sits: the scenario, under My authoring', async () => {
     const wrapper = mountView()
     await flushPromises()
