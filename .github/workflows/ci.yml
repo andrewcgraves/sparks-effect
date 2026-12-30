@@ -46,6 +46,7 @@ jobs:
       worker: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.worker == 'true' }}
       website: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.website == 'true' }}
       migrations: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.migrations == 'true' }}
+      repo: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.repo == 'true' }}
       # A JSON list of the migration files the event added or modified, paths
       # from the repository root. Empty on a manual run.
       migration_files: ${{ steps.filter.outputs.migration_files_files }}
@@ -88,6 +89,16 @@ jobs:
               - 'api/scripts/lint-migrations.sh'
               - 'api/scripts/testdata/lint-migrations/**'
               - '.github/workflows/ci.yml'
+            # Files outside the services, plus every file the repo-lint job
+            # lints or reads a pin from, run that job.
+            repo:
+              - '*'
+              - '.github/**'
+              - 'scripts/**'
+              - '**/*.sh'
+              - '**/Makefile'
+              - '**/Dockerfile'
+              - '**/go.mod'
             # Only added or modified files are linted. The migrations that
             # predate the lint are never re-linted, and a deleted file has
             # nothing to lint.
@@ -168,6 +179,35 @@ jobs:
           fi
           api/scripts/lint-migrations.sh "${files[@]}"
 
+  # What lives outside the services: actionlint over the workflows,
+  # ShellCheck over every tracked shell script, the Dependabot gate's tests,
+  # scripts/check-pins.sh (values and path lists kept in more than one file)
+  # and a dry run of `make prepush`. It is `make lint-repo`, which pins
+  # actionlint. ShellCheck is the runner image's.
+  repo-lint:
+    name: Repo lint
+    needs: changes
+    if: needs.changes.outputs.repo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # actionlint is built with `go run`, at the version the Makefile pins.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache: false
+
+      - name: Lint
+        run: |
+          shellcheck --version
+          make lint-repo
+
   ci-ok:
     if: always()
     needs:
@@ -176,6 +216,7 @@ jobs:
       - worker
       - website
       - migrations-lint
+      - repo-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

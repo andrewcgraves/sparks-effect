@@ -118,3 +118,19 @@ doctor: ## Check Go, Node, npm and Docker against go.mod and package.json
 		echo; echo "doctor: a required tool is missing or too old (see FAIL above)" >&2; exit 1; \
 	fi; \
 	echo; echo "doctor: everything make prepush needs is installed"
+
+# The checks for what lives outside the services, which CI runs as the
+# repo-lint job: actionlint over the workflows, ShellCheck over every tracked
+# shell script, the Dependabot gate's tests, scripts/check-pins.sh, and a dry
+# run of prepush. Needs shellcheck on PATH (brew install shellcheck), so it is
+# not part of prepush; `go run` builds actionlint at the pinned version.
+ACTIONLINT_VERSION := v1.7.12
+
+.PHONY: lint-repo
+lint-repo: ## Lint workflows, shell scripts and duplicated pins outside the services
+	@command -v shellcheck >/dev/null || { echo "lint-repo: shellcheck not found; install it (brew install shellcheck)" >&2; exit 1; }
+	go run github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+	git ls-files -z '*.sh' | xargs -0 shellcheck
+	python3 .github/scripts/test_dependabot_gate.py
+	scripts/check-pins.sh
+	$(MAKE) -n prepush >/dev/null
