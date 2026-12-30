@@ -81,7 +81,7 @@ export function graphStationTimeGroups(
     (graph.nodes ?? []).filter((node) => node.names.length).map((node) => [node.slug, node.names[0]]),
   )
 
-  return graph.services
+  return (graph.services ?? [])
     .filter((member) => member.edges.length > 0)
     .map((member) => {
       const { outbound, returning } = splitByDirection(member.edges, displayName)
