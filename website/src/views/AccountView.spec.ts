@@ -133,7 +133,7 @@ describe('AccountView', () => {
 
   describe('sessions', () => {
     it('signs out of this device and goes to sign in', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(respond(200, { logout_url: null }))
+      vi.mocked(fetch).mockResolvedValueOnce(respond(204))
       const { wrapper, router, auth } = await mountAccount()
 
       await wrapper.get('[data-testid="sign-out"]').trigger('click')
@@ -160,7 +160,7 @@ describe('AccountView', () => {
     })
 
     it('revokes every session once confirmed, then goes to sign in', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(respond(200, { logout_url: null }))
+      vi.mocked(fetch).mockResolvedValueOnce(respond(204))
       const { wrapper, router, auth } = await mountAccount()
 
       await wrapper.get('[data-testid="sign-out-everywhere"]').trigger('click')

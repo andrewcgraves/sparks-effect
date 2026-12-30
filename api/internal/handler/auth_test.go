@@ -13,7 +13,6 @@ import (
 	"github.com/andrewcgraves/sparks-effect-api/internal/account"
 	"github.com/andrewcgraves/sparks-effect-api/internal/auth"
 	"github.com/andrewcgraves/sparks-effect-api/internal/handler"
-	"github.com/andrewcgraves/sparks-effect-api/internal/workos"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -80,12 +79,12 @@ func (f *fakeAuthStore) CreateSession(_ context.Context, s account.Session) erro
 	return nil
 }
 
-func (f *fakeAuthStore) DeleteSession(_ context.Context, tokenHash string) (string, error) {
+func (f *fakeAuthStore) DeleteSession(_ context.Context, tokenHash string) error {
 	if f.failWith != nil {
-		return "", f.failWith
+		return f.failWith
 	}
 	delete(f.sessions, tokenHash)
-	return "", nil
+	return nil
 }
 
 func (f *fakeAuthStore) GetUserByEmail(_ context.Context, email string) (account.User, bool, error) {
@@ -236,10 +235,10 @@ func TestLogoutRevokesTheSession(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
-	handler.Logout(store, workos.New(workos.Config{})).ServeHTTP(rec, req)
+	handler.Logout(store).ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"logout_url":null}` {
-		t.Fatalf("status = %d, want 200 with no logout URL; body %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204; body %s", rec.Code, rec.Body.String())
 	}
 	if _, ok := store.sessions[hash]; ok {
 		t.Error("session survived logout")

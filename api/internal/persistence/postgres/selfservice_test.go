@@ -118,7 +118,7 @@ func TestChangePasswordRefusesWhenItsPreconditionsNoLongerHold(t *testing.T) {
 		mustCreateUser(t, repo, u, "old-password")
 		gone := mustCreateSession(t, repo, u.ID)
 		other := mustCreateSession(t, repo, u.ID)
-		if _, err := repo.DeleteSession(ctx, gone); err != nil {
+		if err := repo.DeleteSession(ctx, gone); err != nil {
 			t.Fatalf("DeleteSession: %v", err)
 		}
 

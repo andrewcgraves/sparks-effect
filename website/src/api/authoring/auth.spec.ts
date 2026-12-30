@@ -3,10 +3,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { completeSignIn, logout, revokeAllSessions, startSignIn, updateMe } from './auth'
 
-const LOGOUT_URL = 'https://workos.example/logout?session_id=s1'
-
 function respond(body: unknown): void {
   vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => body } as Response)
+}
+
+function respondNoContent(): void {
+  vi.mocked(fetch).mockResolvedValueOnce({ ok: true, status: 204 } as Response)
 }
 
 function sent(): { path: string; init: RequestInit; body: unknown } {
@@ -33,7 +35,12 @@ describe('auth API', () => {
   })
 
   it('completes a sign-in with the code and its verifier, answering the session', async () => {
-    const session = { token: 'tok-1', expires_at: '2026-07-21T00:00:00Z', user: { id: 'u1', email: 'a@example.com' } }
+    const session = {
+      token: 'tok-1',
+      expires_at: '2026-07-21T00:00:00Z',
+      user: { id: 'u1', email: 'a@example.com' },
+      logout_url: 'https://workos.example/logout?session_id=s1',
+    }
     respond(session)
 
     expect(await completeSignIn({ code: 'c', code_verifier: 'v' })).toEqual(session)
@@ -45,19 +52,19 @@ describe('auth API', () => {
     })
   })
 
-  it('logs out on the token it is given and answers the logout URL', async () => {
-    respond({ logout_url: LOGOUT_URL })
+  it('logs out on the token it is given', async () => {
+    respondNoContent()
 
-    expect(await logout('tok-1')).toBe(LOGOUT_URL)
+    await logout('tok-1')
 
     expect(sent()).toMatchObject({ path: '/api/auth/logout', init: { method: 'POST' } })
     expect(new Headers(sent().init.headers).get('Authorization')).toBe('Bearer tok-1')
   })
 
-  it('revokes every session and answers the logout URL, null when WorkOS has no part in it', async () => {
-    respond({ logout_url: null })
+  it('revokes every session', async () => {
+    respondNoContent()
 
-    expect(await revokeAllSessions()).toBeNull()
+    await revokeAllSessions()
 
     expect(sent()).toMatchObject({ path: '/api/auth/sessions/revoke-all', init: { method: 'POST' } })
   })

@@ -164,8 +164,8 @@ cmd_up() {
 EOF
 }
 
-# The website's sign-in, with curl as the browser.
-cmd_token() {
+# The website's sign-in, with curl as the browser. Prints the API's answer.
+sign_in() {
 	local verifier challenge page back code
 	verifier=$(openssl rand -hex 32)
 	challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
@@ -175,7 +175,11 @@ cmd_token() {
 		"${page/user_management\/authorize/authkit/sign-in}")
 	code=${back#*code=}
 	curl -sf -X POST "$BASE/api/auth/sign-in/complete" -H 'Content-Type: application/json' \
-		-d "{\"code\":\"${code%%&*}\",\"code_verifier\":\"$verifier\"}" | jq -er .token
+		-d "{\"code\":\"${code%%&*}\",\"code_verifier\":\"$verifier\"}"
+}
+
+cmd_token() {
+	sign_in | jq -er .token
 }
 
 FAILED=0
@@ -225,9 +229,18 @@ cmd_smoke() {
 		check 401 GET /api/internal/worker
 
 		say "smoke: signed in"
-		local token
-		token=$(cmd_token) || { echo "  FAIL  could not sign in as $ADMIN_EMAIL"; FAILED=1; token=""; }
-		if [ -n "$token" ]; then
+		local session token
+		session=$(sign_in) || { echo "  FAIL  could not sign in as $ADMIN_EMAIL"; FAILED=1; session=""; }
+		if [ -n "$session" ]; then
+			token=$(jq -r .token <<<"$session")
+			local logout_url
+			logout_url=$(jq -r .logout_url <<<"$session")
+			if [ "${logout_url#"$WORKOS/"}" != "$logout_url" ]; then
+				printf '  ok    signing in says where to end the WorkOS session\n'
+			else
+				printf '  FAIL  logout_url is %s, want one at %s\n' "$logout_url" "$WORKOS"
+				FAILED=1
+			fi
 			local auth=(-H "Authorization: Bearer $token")
 			check 200 GET /api/auth/me "${auth[@]}"
 			check 200 GET /api/me/scenarios "${auth[@]}"
@@ -247,15 +260,7 @@ cmd_smoke() {
 				printf '  FAIL  compile job %s ended %s, want succeeded\n' "$job" "${status:-unknown}"
 				FAILED=1
 			fi
-			check 200 POST /api/auth/logout "${auth[@]}"
-			local logout_url
-			logout_url=$(jq -r .logout_url "$STATE/last-body")
-			if [ "${logout_url#"$WORKOS/"}" != "$logout_url" ]; then
-				printf '  ok    logging out ends the WorkOS session too\n'
-			else
-				printf '  FAIL  logout_url is %s, want one at %s\n' "$logout_url" "$WORKOS"
-				FAILED=1
-			fi
+			check 204 POST /api/auth/logout "${auth[@]}"
 			check 401 GET /api/auth/me "${auth[@]}"
 		fi
 	fi

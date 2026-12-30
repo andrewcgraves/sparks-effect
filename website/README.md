@@ -84,7 +84,9 @@ WorkOS. So a visit with no attempt stored is normal, not an error.
 
 Signing out ends the session here, then sends the browser to WorkOS to end its
 session too, and WorkOS sends it back to the front page. Without that second
-step the next sign-in would not ask who it is.
+step the next sign-in would not ask who it is, so it does not wait on our API
+succeeding: the address to go to comes with the session at sign-in and is stored
+beside the token. A session that expires by itself leaves WorkOS's alone.
 
 The WorkOS dashboard settings, and how to sign in on your own machine, are in
 [the API's README](../api/README.md#signing-in).

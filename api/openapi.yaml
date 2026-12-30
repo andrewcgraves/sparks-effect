@@ -494,16 +494,12 @@ paths:
       - auth
       summary: End the caller's current session
       description: A browser that signed in through WorkOS still holds a session there, and is signed
-        straight back in until it visits logout_url.
+        straight back in until it visits the logout_url its sign-in answered.
       security:
       - session: []
       responses:
-        '200':
+        '204':
           description: The session is deleted.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogoutResponse'
         '401':
           $ref: '#/components/responses/Error'
         '503':
@@ -619,17 +615,13 @@ paths:
       - auth
       summary: Sign the caller out everywhere, including this session
       description: Ends the caller's other WorkOS sessions too; this browser's own ends when it visits
-        logout_url. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code
+        the logout_url its sign-in answered. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code
         identity_provider_unavailable), so the caller can try again.
       security:
       - session: []
       responses:
-        '200':
+        '204':
           description: Every session of the caller is deleted.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogoutResponse'
         '401':
           $ref: '#/components/responses/Error'
         '502':
@@ -690,9 +682,9 @@ paths:
       description: 'Public and behind the login rate limiter. A code works once. Never 401, which means
         a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or
         the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account
-        here is theirs; accounts are by invitation and this never creates one. Its detail is a
-        LogoutResponse: the person is still signed in at WorkOS, so they must visit logout_url before
-        they can try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not
+        here is theirs; accounts are by invitation and this never creates one. Its detail carries
+        logout_url: the person is still signed in at WorkOS, so they must visit it before they can
+        try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not
         be asked. 503 when the API has no WorkOS credentials.'
       security: []
       requestBody:
@@ -3797,19 +3789,16 @@ components:
           format: date-time
         user:
           $ref: '#/components/schemas/User'
+        logout_url:
+          type: string
+          nullable: true
+          description: Where to send the browser to end its WorkOS session when the person signs out.
+            Given now so that it does not depend on this API answering then. Null when the session
+            came from a password.
       required:
       - token
       - expires_at
       - user
-    LogoutResponse:
-      type: object
-      properties:
-        logout_url:
-          type: string
-          nullable: true
-          description: Where to send the browser to end its WorkOS session. Null when the session did not
-            come from WorkOS.
-      required:
       - logout_url
     MergeReport:
       type: object

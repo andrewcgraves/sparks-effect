@@ -21,6 +21,7 @@ export type AuthUser = CurrentUser
 interface PersistedSession {
   token: string
   userId?: string
+  logoutUrl?: string
 }
 
 function readPersistedSession(): PersistedSession | null {
@@ -29,6 +30,7 @@ function readPersistedSession(): PersistedSession | null {
   return {
     token: parsed.token,
     userId: typeof parsed.userId === 'string' && parsed.userId ? parsed.userId : undefined,
+    logoutUrl: typeof parsed.logoutUrl === 'string' && parsed.logoutUrl ? parsed.logoutUrl : undefined,
   }
 }
 
@@ -48,6 +50,9 @@ export const useAuthStore = defineStore('auth', () => {
   // /api/auth/me answers — or forever, if it never does.
   const userId = ref<string | null>(restored?.userId ?? null)
   const user = ref<AuthUser | null>(null)
+  // Where this browser goes to end its WorkOS session. Kept from sign-in, so
+  // that signing out can end it when the API is down or our session has gone.
+  const logoutUrl = ref<string | null>(restored?.logoutUrl ?? null)
 
   // Set when the session died under the user rather than being ended by them,
   // so the sign-in page can say why they are there. Cleared by the next sign-in.
@@ -66,12 +71,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
     const session: PersistedSession = { token: token.value }
     if (userId.value) session.userId = userId.value
+    if (logoutUrl.value) session.logoutUrl = logoutUrl.value
     writeJson(AUTH_STORAGE_KEY, session)
   }
 
-  function signIn(newToken: string, newUser: AuthUser | null = null): void {
+  function signIn(newToken: string, newUser: AuthUser | null = null, newLogoutUrl: string | null = null): void {
     token.value = newToken
     userId.value = newUser?.id ?? null
+    logoutUrl.value = newLogoutUrl
     user.value = newUser
     sessionExpired.value = false
     persist()
@@ -80,11 +87,13 @@ export const useAuthStore = defineStore('auth', () => {
   function signOut(): void {
     token.value = null
     userId.value = null
+    logoutUrl.value = null
     user.value = null
     persist()
   }
 
-  // Local only: the token is already dead, so there is nothing to revoke. Drafts
+  // Local only: the token is already dead, so there is nothing to revoke, and
+  // WorkOS is left alone, so signing back in may ask for nothing. Drafts
   // are untouched — their stored copy waits for the same user to sign back in.
   function expireSession(): void {
     signOut()
@@ -109,34 +118,39 @@ export const useAuthStore = defineStore('auth', () => {
   // address) is the only visible effect.
   async function completeSignIn(code: string, codeVerifier: string): Promise<void> {
     const session = await completeSignInRequest({ code, code_verifier: codeVerifier })
-    signIn(session.token, session.user)
+    signIn(session.token, session.user, session.logout_url)
   }
 
   // Our session is only half of being signed in: while WorkOS's own lives, the
   // next sign-in on this browser passes through without asking who it is.
-  function endWorkOSSession(logoutUrl: string | null): void {
-    if (logoutUrl) leaveSiteFor(logoutUrl)
+  function endWorkOSSession(url: string | null): void {
+    if (url) leaveSiteFor(url)
   }
 
   // Signs out locally first, then revokes; an already-expired token can't be
   // revoked, but the user still expects to end up signed out.
   async function logout(): Promise<void> {
     const endingToken = token.value
+    const endingUrl = logoutUrl.value
     signOut()
     if (!endingToken) return
     try {
-      endWorkOSSession(await logoutRequest(endingToken))
+      await logoutRequest(endingToken)
     } catch {
-      // Token already invalid/expired server-side; nothing left to revoke.
+      // Already dead server-side, or the API is down and it lasts until it
+      // expires. Either way nobody at this browser holds it any more, while
+      // the WorkOS session still has to end.
     }
+    endWorkOSSession(endingUrl)
   }
 
   // Other devices are only signed out once the API confirms it, so a failed
   // revoke leaves this one signed in too rather than pretending it worked.
   async function logoutEverywhere(): Promise<void> {
-    const logoutUrl = await revokeAllSessions()
+    const endingUrl = logoutUrl.value
+    await revokeAllSessions()
     signOut()
-    endWorkOSSession(logoutUrl)
+    endWorkOSSession(endingUrl)
   }
 
   async function updateName(name: string): Promise<void> {

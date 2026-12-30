@@ -82,9 +82,9 @@ func (s *stubAuthDeps) UpdateUserName(context.Context, string, string) (account.
 func (s *stubAuthDeps) ChangePassword(context.Context, account.PasswordChange) (bool, error) {
 	return false, nil
 }
-func (s *stubAuthDeps) DeleteUserSessions(context.Context, string) error      { return nil }
-func (s *stubAuthDeps) CreateSession(context.Context, account.Session) error  { return nil }
-func (s *stubAuthDeps) DeleteSession(context.Context, string) (string, error) { return "", nil }
+func (s *stubAuthDeps) DeleteUserSessions(context.Context, string) error     { return nil }
+func (s *stubAuthDeps) CreateSession(context.Context, account.Session) error { return nil }
+func (s *stubAuthDeps) DeleteSession(context.Context, string) error          { return nil }
 func (s *stubAuthDeps) GetWorkOSLink(context.Context, string, string) (account.WorkOSLink, error) {
 	return account.WorkOSLink{}, nil
 }

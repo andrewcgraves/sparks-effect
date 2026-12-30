@@ -179,7 +179,7 @@ export interface paths {
         put?: never;
         /**
          * End the caller's current session
-         * @description A browser that signed in through WorkOS still holds a session there, and is signed straight back in until it visits logout_url.
+         * @description A browser that signed in through WorkOS still holds a session there, and is signed straight back in until it visits the logout_url its sign-in answered.
          */
         post: operations["logout"];
         delete?: never;
@@ -241,7 +241,7 @@ export interface paths {
         put?: never;
         /**
          * Sign the caller out everywhere, including this session
-         * @description Ends the caller's other WorkOS sessions too; this browser's own ends when it visits logout_url. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code identity_provider_unavailable), so the caller can try again.
+         * @description Ends the caller's other WorkOS sessions too; this browser's own ends when it visits the logout_url its sign-in answered. When WorkOS cannot be reached nothing is deleted and the answer is 502 (code identity_provider_unavailable), so the caller can try again.
          */
         post: operations["revokeAllSessions"];
         delete?: never;
@@ -281,7 +281,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange the code WorkOS sent back for a session token
-         * @description Public and behind the login rate limiter. A code works once. Never 401, which means a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account here is theirs; accounts are by invitation and this never creates one. Its detail is a LogoutResponse: the person is still signed in at WorkOS, so they must visit logout_url before they can try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not be asked. 503 when the API has no WorkOS credentials.
+         * @description Public and behind the login rate limiter. A code works once. Never 401, which means a dead session. 400 (code sign_in_failed) when WorkOS refuses the code: expired, already used or the wrong verifier. 403 (code no_account) when WorkOS knows the person but no enabled account here is theirs; accounts are by invitation and this never creates one. Its detail carries logout_url: the person is still signed in at WorkOS, so they must visit it before they can try as someone else. 502 (code identity_provider_unavailable) when WorkOS could not be asked. 503 when the API has no WorkOS credentials.
          */
         post: operations["completeSignIn"];
         delete?: never;
@@ -1573,9 +1573,7 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             user: components["schemas"]["User"];
-        };
-        LogoutResponse: {
-            /** @description Where to send the browser to end its WorkOS session. Null when the session did not come from WorkOS. */
+            /** @description Where to send the browser to end its WorkOS session when the person signs out. Given now so that it does not depend on this API answering then. Null when the session came from a password. */
             logout_url: string | null;
         };
         /** @description Always present on a TransitGraph (omitempty has no effect on a struct); {} when there is nothing to report. */
@@ -2601,13 +2599,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The session is deleted. */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["LogoutResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -2712,13 +2708,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Every session of the caller is deleted. */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["LogoutResponse"];
-                };
+                content?: never;
             };
             401: components["responses"]["Error"];
             502: components["responses"]["Error"];

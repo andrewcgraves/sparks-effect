@@ -102,8 +102,9 @@ func (s *signInServer) complete(t *testing.T, code, verifier string) *httptest.R
 }
 
 type signedIn struct {
-	Token string       `json:"token"`
-	User  account.User `json:"user"`
+	Token     string       `json:"token"`
+	User      account.User `json:"user"`
+	LogoutURL string       `json:"logout_url"`
 }
 
 func (s *signInServer) signIn(t *testing.T, b *fakeworkos.Browser, email string) signedIn {
@@ -140,17 +141,14 @@ func (s *signInServer) invite(t *testing.T, adminToken, body string) *httptest.R
 	return request(t, s, http.MethodPost, "/api/admin/invites", adminToken, body)
 }
 
-func logoutURL(t *testing.T, rec *httptest.ResponseRecorder) string {
+func (s *signInServer) wantSignedOut(t *testing.T, path, token string) {
 	t.Helper()
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d, want 200; body %s", rec.Code, rec.Body)
+	if rec := request(t, s, http.MethodPost, path, token); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("%s: status %d, body %q; want 204 with none", path, rec.Code, rec.Body)
 	}
-	if to := decodeBody[struct {
-		LogoutURL *string `json:"logout_url"`
-	}](t, rec).LogoutURL; to != nil {
-		return *to
+	if rec := request(t, s, http.MethodGet, "/api/auth/me", token); rec.Code != http.StatusUnauthorized {
+		t.Errorf("session after %s: status %d, want 401", path, rec.Code)
 	}
-	return ""
 }
 
 func TestIntegration_SigningInThroughWorkOSAndOut(t *testing.T) {
@@ -166,11 +164,8 @@ func TestIntegration_SigningInThroughWorkOSAndOut(t *testing.T) {
 		t.Errorf("admin route with the new session: status %d", rec.Code)
 	}
 
-	to := logoutURL(t, request(t, s, http.MethodPost, "/api/auth/logout", in.Token))
-	if rec := request(t, s, http.MethodGet, "/api/auth/me", in.Token); rec.Code != http.StatusUnauthorized {
-		t.Errorf("session after logout: status %d, want 401", rec.Code)
-	}
-	if home, err := browser.Visit(to); err != nil || home.String() != siteHome {
+	s.wantSignedOut(t, "/api/auth/logout", in.Token)
+	if home, err := browser.Visit(in.LogoutURL); err != nil || home.String() != siteHome {
 		t.Errorf("the logout URL leads to %v (%v), want %s", home, err, siteHome)
 	}
 	if live := s.fake.LiveSessions(who.ID); len(live) != 0 {
@@ -471,29 +466,25 @@ func TestIntegration_AWorkOSFailureIsReportedWithoutItsDetailsAndCanBeRetried(t 
 	if rec := s.invite(t, admin, `{"email":"secret@example.com"}`); rec.Code != http.StatusCreated {
 		t.Errorf("invite after the outage: status %d, body %s", rec.Code, rec.Body)
 	}
-	if to := logoutURL(t, request(t, s, http.MethodPost, "/api/auth/sessions/revoke-all", admin)); to == "" {
-		t.Error("revoke-all after the outage gave no logout URL")
-	}
+	s.wantSignedOut(t, "/api/auth/sessions/revoke-all", admin)
 }
 
 func TestIntegration_RevokeAllEndsWorkOSSessionsButLeavesTheCallersToTheBrowser(t *testing.T) {
 	s := newSignInServer(t)
 	_, who := s.member(t, "admin@example.com")
 	browser := fakeworkos.NewBrowser()
-	caller := s.signIn(t, browser, "admin@example.com").Token
+	caller := s.signIn(t, browser, "admin@example.com")
 	callers := s.fake.LiveSessions(who.ID)
 	elsewhere := s.signInAs(t, "admin@example.com").Token
 
-	to := logoutURL(t, request(t, s, http.MethodPost, "/api/auth/sessions/revoke-all", caller))
-	for name, token := range map[string]string{"caller": caller, "elsewhere": elsewhere} {
-		if rec := request(t, s, http.MethodGet, "/api/auth/me", token); rec.Code != http.StatusUnauthorized {
-			t.Errorf("%s after revoke-all: status %d, want 401", name, rec.Code)
-		}
+	s.wantSignedOut(t, "/api/auth/sessions/revoke-all", caller.Token)
+	if rec := request(t, s, http.MethodGet, "/api/auth/me", elsewhere); rec.Code != http.StatusUnauthorized {
+		t.Errorf("the session elsewhere after revoke-all: status %d, want 401", rec.Code)
 	}
 	if live := s.fake.LiveSessions(who.ID); !slices.Equal(live, callers) {
 		t.Errorf("live WorkOS sessions = %v, want only the caller's %v", live, callers)
 	}
-	if _, err := browser.Visit(to); err != nil {
+	if _, err := browser.Visit(caller.LogoutURL); err != nil {
 		t.Fatalf("visit logout URL: %v", err)
 	}
 	if live := s.fake.LiveSessions(who.ID); len(live) != 0 {
@@ -506,15 +497,18 @@ func TestIntegration_APasswordSessionHasNoLogoutURL(t *testing.T) {
 	_, who := s.member(t, "admin@example.com")
 	s.signInAs(t, "admin@example.com")
 
-	for _, path := range []string{"/api/auth/logout", "/api/auth/sessions/revoke-all"} {
-		token, status := login(t, s, "admin@example.com", "admin-password")
-		if status != http.StatusOK {
-			t.Fatalf("password login on a linked account: status %d", status)
+	fromPassword := func(path, body string) string {
+		t.Helper()
+		rec := request(t, s, http.MethodPost, path, "", body)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"logout_url":null`) {
+			t.Fatalf("%s on a linked account: status %d, body %s; want 200 with a null logout_url", path, rec.Code, rec.Body)
 		}
-		if to := logoutURL(t, request(t, s, http.MethodPost, path, token)); to != "" {
-			t.Errorf("%s: logout URL = %q, want null", path, to)
-		}
+		return decodeBody[signedIn](t, rec).Token
 	}
+	s.wantSignedOut(t, "/api/auth/logout",
+		fromPassword("/api/auth/tokens/"+s.oldInvite(t, "admin@example.com"), `{"password":"admin-password-2"}`))
+	s.wantSignedOut(t, "/api/auth/sessions/revoke-all",
+		fromPassword("/api/auth/login", `{"email":"admin@example.com","password":"admin-password-2"}`))
 	if live := s.fake.LiveSessions(who.ID); len(live) != 0 {
 		t.Errorf("revoke-all from a password session left %d WorkOS sessions", len(live))
 	}

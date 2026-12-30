@@ -129,8 +129,8 @@ func TestIntegration_ProvisionedAccountLogsInAndUsesItsToken(t *testing.T) {
 	}
 
 	// Logout revokes the token for good.
-	if rec := request(t, h, http.MethodPost, "/api/auth/logout", token); rec.Code != http.StatusOK {
-		t.Fatalf("logout: status %d, want 200", rec.Code)
+	if rec := request(t, h, http.MethodPost, "/api/auth/logout", token); rec.Code != http.StatusNoContent {
+		t.Fatalf("logout: status %d, want 204", rec.Code)
 	}
 	if rec := request(t, h, http.MethodGet, "/api/auth/me", token); rec.Code != http.StatusUnauthorized {
 		t.Errorf("revoked token still works: status %d, want 401", rec.Code)

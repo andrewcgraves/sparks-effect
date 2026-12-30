@@ -306,8 +306,8 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 	// where it is bcrypt.MinCost.
 	hasher := auth.NewHasher(cfg.PasswordHashCost)
 
-	// Logout and revoke-all are not behind requireWorkOS: password sessions
-	// still have to end where WorkOS is not set up.
+	// Revoke-all is not behind requireWorkOS: password sessions still have to
+	// end where WorkOS is not set up.
 	idp := workos.New(cfg.WorkOS)
 	requireWorkOS := func(next http.Handler) http.Handler {
 		if missing := cfg.WorkOS.Missing(); len(missing) > 0 {
@@ -333,7 +333,7 @@ func registerAuthRoutes(mux *routeTable, cfg config.Config, deps AuthDeps, publi
 	mux.Handle("POST /api/auth/tokens/{token}", limitLogin(handler.RedeemAccountToken(deps, cfg.SessionTTL, hasher)))
 
 	// Authenticated.
-	mux.Handle("POST /api/auth/logout", authenticated(handler.Logout(deps, idp)))
+	mux.Handle("POST /api/auth/logout", authenticated(handler.Logout(deps)))
 	mux.Handle("GET /api/auth/me", authenticated(handler.Me()))
 	mux.Handle("PATCH /api/auth/me", authenticated(handler.UpdateMe(deps)))
 	// Shares login's limiter instance, not just its policy: each attempt runs

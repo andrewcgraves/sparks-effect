@@ -723,15 +723,12 @@ type LinkResponse struct {
 type LoginResponse struct {
 	ExpiresAt time.Time `json:"expires_at"`
 
+	// LogoutUrl Where to send the browser to end its WorkOS session when the person signs out. Given now so that it does not depend on this API answering then. Null when the session came from a password.
+	LogoutUrl *string `json:"logout_url"`
+
 	// Token Bearer session token.
 	Token string `json:"token"`
 	User  User   `json:"user"`
-}
-
-// LogoutResponse defines model for LogoutResponse.
-type LogoutResponse struct {
-	// LogoutUrl Where to send the browser to end its WorkOS session. Null when the session did not come from WorkOS.
-	LogoutUrl *string `json:"logout_url"`
 }
 
 // MergeReport Always present on a TransitGraph (omitempty has no effect on a struct); {} when there is nothing to report.

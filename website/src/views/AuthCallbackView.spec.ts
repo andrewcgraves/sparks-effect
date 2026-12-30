@@ -10,7 +10,12 @@ import { seriousA11yViolations } from '../test/axe'
 const Stub = { template: '<div />' }
 const AUTHORIZE_URL = 'https://workos.example/authorize'
 const LOGOUT_URL = 'https://workos.example/logout?session_id=s1'
-const SESSION = { token: 'tok-1', expires_at: '2026-12-30T00:00:00Z', user: { id: 'u1', email: 'a@example.com' } }
+const SESSION = {
+  token: 'tok-1',
+  expires_at: '2026-12-30T00:00:00Z',
+  user: { id: 'u1', email: 'a@example.com' },
+  logout_url: LOGOUT_URL,
+}
 
 function respond(status: number, body: unknown): void {
   vi.mocked(fetch).mockResolvedValueOnce({ ok: status < 400, status, json: async () => body } as Response)

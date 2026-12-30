@@ -14,6 +14,12 @@ function ok(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as Response
 }
 
+const NO_CONTENT = { ok: true, status: 204 } as Response
+
+function failed(status: number): Response {
+  return { ok: false, status, json: async () => ({ error: 'refused' }) } as Response
+}
+
 describe('useAuthStore', () => {
   let leave: MockInstance<Location['replace']>
 
@@ -55,13 +61,14 @@ describe('useAuthStore', () => {
     expect(restored.isAuthenticated).toBe(true)
   })
 
-  it('persists only the token and the account id, so nothing can go stale', () => {
-    useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com', is_admin: true })
-    // The id can never go stale for a given token; email and is_admin can, and
-    // is_admin gates admin-only UI, so neither is written.
+  it('persists only what belongs to the session itself, so nothing can go stale', () => {
+    useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com', is_admin: true }, LOGOUT_URL)
+    // The id and logout URL can never go stale for a given token; email and
+    // is_admin can, and is_admin gates admin-only UI, so neither is written.
     expect(JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) as string)).toEqual({
       token: 'tok-1',
       userId: 'u1',
+      logoutUrl: LOGOUT_URL,
     })
 
     setActivePinia(createPinia())
@@ -264,6 +271,7 @@ describe('useAuthStore', () => {
         token: 'tok-1',
         expires_at: '2026-07-21T00:00:00Z',
         user: { id: 'u1', email: 'a@example.com', is_admin: false },
+        logout_url: LOGOUT_URL,
       }
       vi.mocked(fetch).mockResolvedValueOnce(ok(session))
 
@@ -273,6 +281,7 @@ describe('useAuthStore', () => {
       expect(auth.token).toBe('tok-1')
       expect(auth.user).toEqual(session.user)
       expect(auth.isAuthenticated).toBe(true)
+      expect(JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) as string).logoutUrl).toBe(LOGOUT_URL)
     })
 
     it('leaves the store signed out and propagates the error when refused', async () => {
@@ -294,44 +303,85 @@ describe('useAuthStore', () => {
       vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       const leaving = auth.logout()
 
       expect(auth.isAuthenticated).toBe(false)
+      expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull()
       expect(leave).not.toHaveBeenCalled()
       const [url, init] = vi.mocked(fetch).mock.calls[0]
       expect(url).toContain('/api/auth/logout')
       expect(new Headers((init as RequestInit).headers).get('Authorization')).toBe('Bearer tok-1')
 
-      answer(ok({ logout_url: LOGOUT_URL }))
+      answer(NO_CONTENT)
       await leaving
       expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
     })
 
-    it('stays on the site when the session did not come from WorkOS', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(ok({ logout_url: null }))
+    // Otherwise the next person at this browser is let straight in as them.
+    it.each<[string, () => Promise<Response>]>([
+      ['has already ended the session', async () => failed(401)],
+      ['fails', async () => failed(500)],
+      ['cannot be reached', async () => { throw new TypeError('Failed to fetch') }],
+    ])('still ends the WorkOS session when the API %s', async (_label, respond) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.mocked(fetch).mockImplementationOnce(respond)
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       await auth.logout()
 
-      expect(leave).not.toHaveBeenCalled()
+      expect(auth.isAuthenticated).toBe(false)
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
     })
 
-    it('still signs out locally when revocation fails (e.g. an already-expired token)', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        json: async () => ({ error: 'session expired' }),
-      } as Response)
+    it('does not wait for ever on an API that never answers', async () => {
+      vi.useFakeTimers()
+      try {
+        vi.mocked(fetch).mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }))
+
+        const auth = useAuthStore()
+        auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+        void auth.logout()
+        await vi.advanceTimersByTimeAsync(10_000)
+
+        expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('ends the WorkOS session of a sign-in from before a reload', async () => {
+      useAuthStore().signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+      setActivePinia(createPinia())
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
+
+      await useAuthStore().logout()
+
+      expect(leave).toHaveBeenCalledExactlyOnceWith(LOGOUT_URL)
+    })
+
+    it('stays on the site when the session was stored with no logout URL', async () => {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token: 'tok-1', userId: 'u1' }))
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
       await auth.logout()
 
       expect(auth.isAuthenticated).toBe(false)
       expect(leave).not.toHaveBeenCalled()
     })
+  })
+
+  it('leaves the WorkOS session alone when ours expires', () => {
+    const auth = useAuthStore()
+    auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
+    auth.expireSession()
+
+    expect(auth.isAuthenticated).toBe(false)
+    expect(leave).not.toHaveBeenCalled()
   })
 
   describe('updateName', () => {
@@ -365,10 +415,10 @@ describe('useAuthStore', () => {
 
   describe('logoutEverywhere', () => {
     it('revokes every session, then signs out locally and ends the WorkOS session', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(ok({ logout_url: LOGOUT_URL }))
+      vi.mocked(fetch).mockResolvedValueOnce(NO_CONTENT)
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       setAuthTokenProvider(() => auth.token)
       await auth.logoutEverywhere()
       setAuthTokenProvider(null)
@@ -382,10 +432,10 @@ describe('useAuthStore', () => {
     })
 
     it('stays signed in when the other sessions could not be revoked', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as Response)
+      vi.mocked(fetch).mockResolvedValueOnce(failed(500))
 
       const auth = useAuthStore()
-      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' })
+      auth.signIn('tok-1', { id: 'u1', email: 'a@example.com' }, LOGOUT_URL)
       await expect(auth.logoutEverywhere()).rejects.toBeInstanceOf(ApiError)
       expect(auth.isAuthenticated).toBe(true)
       expect(leave).not.toHaveBeenCalled()

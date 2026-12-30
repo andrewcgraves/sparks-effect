@@ -29,5 +29,5 @@ export function signInFault(err: unknown): string {
 // brings back the same refusal. This is the link that ends that session.
 export function refusedSessionLogoutUrl(err: unknown): string | null {
   if (!(err instanceof ApiError) || err.code !== NO_ACCOUNT_CODE) return null
-  return (err.detail as Partial<Schemas['LogoutResponse']> | null | undefined)?.logout_url ?? null
+  return (err.detail as Partial<Pick<Schemas['LoginResponse'], 'logout_url'>> | null | undefined)?.logout_url ?? null
 }

@@ -26,12 +26,20 @@ export async function completeSignIn(request: CompleteSignIn): Promise<LoginResp
   })
 }
 
+const LOGOUT_TIMEOUT_MS = 5_000
+
 // An explicit token marks the request as not riding on the ambient session, so
 // a 401 from an already-dead token is not mistaken for the session expiring.
-export async function logout(token?: string): Promise<string | null> {
+// Bounded, because signing out goes on to WorkOS once this settles.
+export async function logout(token?: string): Promise<void> {
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined
-  const ended = await apiRequest<Schemas['LogoutResponse']>('/api/auth/logout', { method: 'POST', headers })
-  return ended.logout_url
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS)
+  try {
+    await apiRequest<void>('/api/auth/logout', { method: 'POST', headers, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function fetchCurrentUser(): Promise<CurrentUser> {
@@ -48,7 +56,6 @@ export async function updateMe(name: string): Promise<CurrentUser> {
 // Mirrors the API's own limit, for wording it; the API enforces it.
 export const NAME_MAX_LENGTH = 80
 
-export async function revokeAllSessions(): Promise<string | null> {
-  const ended = await apiRequest<Schemas['LogoutResponse']>('/api/auth/sessions/revoke-all', { method: 'POST' })
-  return ended.logout_url
+export async function revokeAllSessions(): Promise<void> {
+  await apiRequest<void>('/api/auth/sessions/revoke-all', { method: 'POST' })
 }

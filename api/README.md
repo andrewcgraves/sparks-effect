@@ -557,14 +557,16 @@ a session of its own (why:
 2. WorkOS returns the browser to `<site>/auth/callback` with a code.
 3. The website sends `POST /api/auth/sign-in/complete` the code and its
    `code_verifier`. The answer is a token, sent from then on as
-   `Authorization: Bearer <token>`.
+   `Authorization: Bearer <token>`, and a `logout_url`.
 
 Tokens are opaque and stored only as a SHA-256 hash rather than being JWTs, so
 logout genuinely revokes them and there is no signing key to manage. Sessions
-expire after `SESSION_TTL_HOURS` (default 24). `POST /api/auth/logout` and
-`POST /api/auth/sessions/revoke-all` answer `{logout_url}`: visiting it ends the
-browser's WorkOS session, without which the next sign-in passes straight
-through. It is `null` for a session that did not come from WorkOS.
+expire after `SESSION_TTL_HOURS` (default 24).
+
+Signing out takes two steps: `POST /api/auth/logout` ends our session, and
+visiting `logout_url` ends the browser's WorkOS session, without which the next
+sign-in passes straight through. The second does not depend on the first
+succeeding. `logout_url` is `null` for a session that came from a password.
 
 An account is found by the WorkOS user it is linked to. One with no link is
 matched by email, if WorkOS has verified the address, and linked from then on.
@@ -686,15 +688,15 @@ scenario/route reads or `/api/internal/*`.
 | Endpoint | Access | Purpose |
 | --- | --- | --- |
 | `POST /api/auth/sign-in` | public | Where to send a browser to sign in |
-| `POST /api/auth/sign-in/complete` | public | Exchange the code it comes back with for a token |
+| `POST /api/auth/sign-in/complete` | public | Exchange the code it comes back with for a token and a `logout_url` |
 | `POST /api/auth/login` | public | Exchange email + password for a token. For the website from before WorkOS |
 | `GET /api/auth/tokens/{token}` | public | Read an old invite or reset link: purpose, email, expiry. Likewise |
 | `POST /api/auth/tokens/{token}` | public | Set the password from an old link and sign in. Likewise |
-| `POST /api/auth/logout` | authenticated | Revoke the presented token, and answer `{logout_url}` |
+| `POST /api/auth/logout` | authenticated | Revoke the presented token |
 | `GET /api/auth/me` | authenticated | The caller's identity and admin flag |
 | `PATCH /api/auth/me` | authenticated | Set the caller's display name (`{name}`, 1–80 characters after trimming); nothing else on the account changes |
 | `POST /api/auth/password` | authenticated | Change the caller's password (`{current_password, new_password}`): `401` on a wrong current password, `422` `validation` on a weak new one, `409` if a concurrent change or revocation got there first. Revokes every other session; the presenting one keeps working. For the website from before WorkOS |
-| `POST /api/auth/sessions/revoke-all` | authenticated | Revoke every session the caller has, the presenting one included, and every WorkOS session but the browser's own, which `{logout_url}` ends. `502` with nothing revoked if WorkOS cannot be reached |
+| `POST /api/auth/sessions/revoke-all` | authenticated | Revoke every session the caller has, the presenting one included, and every WorkOS session but the browser's own, which its `logout_url` ends. `204`, or `502` with nothing revoked if WorkOS cannot be reached |
 | `GET /api/me/scenarios` | authenticated | Seeded Scenarios the caller owns |
 | `GET /api/me/services` | authenticated | Seeded Services the caller owns, not UserServices |
 | `GET`/`POST /api/me/routes` | authenticated | Your alignments, each with `id`, `length_m` and `dependents`; author one of your own |

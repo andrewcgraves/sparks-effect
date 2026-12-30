@@ -197,8 +197,8 @@ func TestRevokeAllSessionsLeavesTheUserNone(t *testing.T) {
 
 	rec := callAs(t, handler.RevokeAllSessions(store, workos.New(workos.Config{})), http.MethodPost, "/api/auth/sessions/revoke-all", token, signedInUser, "")
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204; body %s", rec.Code, rec.Body.String())
 	}
 	for _, s := range store.sessions {
 		if s.UserID == signedInUser.ID {

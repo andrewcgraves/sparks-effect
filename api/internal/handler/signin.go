@@ -63,6 +63,10 @@ type completeSignInRequest struct {
 	CodeVerifier string `json:"code_verifier"`
 }
 
+type noAccountDetail struct {
+	LogoutURL string `json:"logout_url"`
+}
+
 // CompleteSignIn never answers 401, which clients read as their session having
 // died.
 func CompleteSignIn(store SignInStore, idp *workos.Client, ttl time.Duration) http.HandlerFunc {
@@ -93,6 +97,7 @@ func CompleteSignIn(store SignInStore, idp *workos.Client, ttl time.Duration) ht
 			return
 		}
 		expiresAt := time.Now().Add(ttl)
+		logoutURL := idp.LogoutURL(who.SessionID)
 		user, found, err := store.SignInWithWorkOS(r.Context(), who,
 			account.Session{TokenHash: tokenHash, ExpiresAt: expiresAt})
 		if err != nil {
@@ -105,10 +110,10 @@ func CompleteSignIn(store SignInStore, idp *workos.Client, ttl time.Duration) ht
 			// out: they are still signed in at WorkOS, so without it every
 			// further try passes straight through as the same wrong person.
 			writeErrorDetail(w, http.StatusForbidden, NoAccountErrorCode, "no account here for that sign-in",
-				logoutResponseFor(idp, who.SessionID))
+				noAccountDetail{LogoutURL: logoutURL})
 			return
 		}
-		writeJSON(w, http.StatusOK, loginResponse{Token: token, ExpiresAt: expiresAt, User: user})
+		writeJSON(w, http.StatusOK, loginResponse{Token: token, ExpiresAt: expiresAt, User: user, LogoutURL: &logoutURL})
 	}
 }
 

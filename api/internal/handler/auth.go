@@ -19,7 +19,7 @@ import (
 type AuthStore interface {
 	GetUserCredentialsByEmail(ctx context.Context, email string) (account.User, string, bool, error)
 	CreateSession(ctx context.Context, s account.Session) error
-	DeleteSession(ctx context.Context, tokenHash string) (workosSessionID string, err error)
+	DeleteSession(ctx context.Context, tokenHash string) error
 }
 
 type loginRequest struct {
@@ -31,6 +31,10 @@ type loginResponse struct {
 	Token     string       `json:"token"`
 	ExpiresAt time.Time    `json:"expires_at"`
 	User      account.User `json:"user"`
+	// Null for a session that came from a password. Given at sign-in because
+	// only the browser can end its WorkOS session, and it has to be able to
+	// when our own has expired or this API is down.
+	LogoutURL *string `json:"logout_url"`
 }
 
 const invalidCredentials = "invalid email or password"
@@ -86,33 +90,20 @@ func Login(store AuthStore, ttl time.Duration, hasher auth.Hasher) http.HandlerF
 	}
 }
 
-type logoutResponse struct {
-	LogoutURL *string `json:"logout_url"`
-}
-
-func logoutResponseFor(idp *workos.Client, workosSessionID string) logoutResponse {
-	if workosSessionID == "" {
-		return logoutResponse{}
-	}
-	url := idp.LogoutURL(workosSessionID)
-	return logoutResponse{LogoutURL: &url}
-}
-
-func Logout(store AuthStore, idp *workos.Client) http.HandlerFunc {
+func Logout(store AuthStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := auth.BearerToken(r)
 		if !ok {
 			// Unreachable behind RequireAuth; answered idempotently rather than
 			// as an error, since "no session" is the state the caller wanted.
-			writeJSON(w, http.StatusOK, logoutResponse{})
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		workosSessionID, err := store.DeleteSession(r.Context(), auth.HashToken(token))
-		if err != nil {
+		if err := store.DeleteSession(r.Context(), auth.HashToken(token)); err != nil {
 			writeInternalError(r.Context(), w, "deleting session", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, logoutResponseFor(idp, workosSessionID))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -272,7 +263,7 @@ func RevokeAllSessions(store AccountStore, idp *workos.Client) http.HandlerFunc 
 			writeInternalError(r.Context(), w, "revoking sessions", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, logoutResponseFor(idp, link.SessionID))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
