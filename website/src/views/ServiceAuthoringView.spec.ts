@@ -399,6 +399,28 @@ describe('ServiceAuthoringView', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    ['the remove button of the window that took its place', ['06:00', '10:00', '14:00'], 0, 'Remove the 10:00–22:00 window'],
+    ['the last window\'s remove button, when it was last', ['06:00', '10:00', '14:00'], 2, 'Remove the 10:00–22:00 window'],
+    ['the start of a new window, when it was the only one', ['06:00'], 0, 'Start'],
+  ])('moves focus to %s once a frequency window is removed', async (_, starts, removed, focused) => {
+    const wrapper = mount(ServiceAuthoringView, { global: { stubs: { MapView: true } }, attachTo: document.body })
+    await flushPromises()
+    for (const start of starts) {
+      await wrapper.get('[data-testid="frequency-start"]').setValue(start)
+      await wrapper.get('[data-testid="frequency-headway"]').setValue(15)
+      await wrapper.get('[data-testid="add-frequency"]').trigger('click')
+    }
+
+    const remove = wrapper.get<HTMLButtonElement>(`[data-testid="frequency-remove-${removed}"]`)
+    remove.element.focus()
+    await remove.trigger('click')
+    await flushPromises()
+    const active = document.activeElement
+    expect(active?.getAttribute('aria-label') ?? active?.closest('label')?.textContent?.trim()).toBe(focused)
+    wrapper.unmount()
+  })
+
   it('returns focus to the stop\'s menu when removing it is backed out of', async () => {
     const wrapper = mount(ServiceAuthoringView, { global: { stubs: { MapView: true } }, attachTo: document.body })
     await flushPromises()
