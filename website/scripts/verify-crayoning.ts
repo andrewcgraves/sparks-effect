@@ -191,6 +191,40 @@ async function followed(page: Page, along: LngLat[], km: [number, number]): Prom
   return `${said(before)} from ${along.length === 1 ? 'one more click' : `${along.length} clicks`}`
 }
 
+const RAIL_FILE = '**/rail/ca-nv.pmtiles'
+
+// The railway file goes down before `at` is clicked and comes back before "Try
+// again" is pressed. Whatever is drawn already has to be there throughout.
+async function refusedThenRetried(page: Page, arrive: () => Promise<void>, at: LngLat, shot: string): Promise<string> {
+  const before = await shapeOf(page)
+  await page.route(RAIL_FILE, (route) => route.abort())
+  try {
+    await arrive()
+    await id(page, 'rail-failed').waitFor({ state: 'visible' })
+    const arrived = (await id(page, 'rail-failed').locator('span').textContent())?.trim()
+    expect(arrived === "Couldn't load railway data.", `before the click the page says "${arrived}"`)
+    await clickMap(page, at)
+    await settled(page)
+    await page.screenshot({ path: join(OUT, `${shot}-refused.png`) })
+    const note = await id(page, 'rail-failed').locator('span').textContent({ timeout: 2_000 }).catch(() => '')
+    const miss = await textOf(page, 'no-railway')
+    expect(miss === '', `it says "${miss}"`)
+    expect(note === "Couldn't load railway data, so that point wasn't added.", `after the click it says "${note}"`)
+    const refused = await shapeOf(page)
+    expect(refused.points === before.points && refused.km === before.km, `the route went from ${said(before)} to ${said(refused)}`)
+  } finally {
+    await page.unroute(RAIL_FILE)
+  }
+  await id(page, 'rail-retry').click()
+  await settled(page)
+  const after = await shapeOf(page)
+  const left = (await textOf(page, 'rail-failed')) || (await textOf(page, 'no-railway'))
+  expect(left === '', `after Try again it says "${left}"`)
+  expect(after.points > before.points, `after Try again the route is ${said(after)}`)
+  expect((await textOf(page, 'route-straights')) === '', 'part of the route is a straight line')
+  return `refused with ${said(before)}, then ${said(after)} after Try again`
+}
+
 const zoomOf = (page: Page): Promise<number> => page.evaluate('window.__map.getZoom()')
 
 async function named(page: Page, name: string): Promise<void> {
@@ -395,6 +429,32 @@ async function main(): Promise<void> {
     expect((await textOf(page, 'route-straights')).startsWith('1 stretch'), 'the panel does not count the straight stretch')
     return `"${note.replace(/\s+/g, ' ')}"`
   }, page, '6-no-railway')
+
+  // A page keeps the tiles it has loaded, so each of these starts on a new one
+  // and takes the file down before it goes somewhere it has not been.
+  await page.goto('about:blank')
+  await check('SPA-582', 'with the railway file down from the start, refuses a click, then takes it on Try again', () =>
+    refusedThenRetried(page, () => openBuilder(page), SAN_FRANCISCO, '6a-down-from-the-start'), page, '6a-down-from-the-start-retried')
+  await openBuilder(page)
+  await show(page, SAN_FRANCISCO, 9)
+  await clickMap(page, SAN_FRANCISCO)
+  await settled(page)
+  await check('SPA-582', 'zoomed out, keeps the route when the file goes down, then follows on to Los Angeles', async () => {
+    const saw = await refusedThenRetried(page, () => show(page, LOS_ANGELES, 9), LOS_ANGELES, '6b-down-zoomed-out')
+    const { km } = await shapeOf(page)
+    expect(km >= 650 && km <= 760, `${km} km, wanted 650 to 760`)
+    return saw
+  }, page, '6b-down-zoomed-out-retried')
+  await openBuilder(page)
+  await show(page, SAN_FRANCISCO, 13)
+  await clickMap(page, SAN_FRANCISCO)
+  await settled(page)
+  await check('SPA-582', 'zoomed in, keeps the route when the file goes down, then follows on to San José', async () => {
+    const saw = await refusedThenRetried(page, () => show(page, SAN_JOSE, 13), SAN_JOSE, '6c-down-zoomed-in')
+    const { km } = await shapeOf(page)
+    expect(km >= 70 && km <= 82, `${km} km, wanted 70 to 82`)
+    return saw
+  }, page, '6c-down-zoomed-in-retried')
 
   await openBuilder(page)
   await id(page, 'editor-mode').getByText('Advanced').click()
