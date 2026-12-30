@@ -128,7 +128,7 @@ export default defineConfig(({ command, mode }) => {
     },
     test: {
       environment: 'happy-dom',
-      include: ['src/**/*.spec.ts', 'middleware.spec.ts'],
+      include: ['src/**/*.spec.ts', 'scripts/**/*.spec.ts', 'middleware.spec.ts'],
       setupFiles: ['src/test/setup.ts'],
     },
   }

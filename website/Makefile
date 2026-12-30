@@ -1,4 +1,4 @@
-.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check verify verify-crayoning
+.PHONY: install test typecheck build run dev lint clean dev-workflow tour-fixture generate generate-check verify verify-up verify-down verify-crayoning
 
 NODE_MODULES := node_modules/.install-stamp
 
@@ -45,6 +45,14 @@ dev-workflow: lint generate-check typecheck test build
 # dev-workflow: it starts servers and needs Go for the API. See scripts/verify.sh.
 verify: install
 	scripts/verify.sh
+
+# The same site and API, left running for scripts/explore.ts. verify-down stops
+# them and fails if the API gave an answer openapi.yaml does not allow.
+verify-up: install
+	scripts/verify.sh up
+
+verify-down:
+	scripts/verify.sh down
 
 # verify-crayoning drives the whole of custom crayoning in Chromium: trace real
 # railways, save the route, build a line on it, plot its travel zone. Writes

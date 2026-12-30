@@ -27,8 +27,9 @@ STATE=$API_DIR/bin/verify
 API_PORT=${VERIFY_API_PORT:-18080}
 PROXY_PORT=${VERIFY_PORT:-18081}
 BASE=http://127.0.0.1:$PROXY_PORT
-DB_CONTAINER=sparks-effect-verify-db
 DB_PORT=${VERIFY_DB_PORT:-15432}
+# Named after its port, so a run in another checkout never removes this one's.
+DB_CONTAINER=sparks-effect-verify-db-$DB_PORT
 DOCKER=${DOCKER:-docker}
 
 # Local-only credentials for a throwaway database. `up` refuses a database
@@ -79,9 +80,10 @@ start_database() {
 		port_busy "$DB_PORT" && die "port $DB_PORT is in use; set VERIFY_DB_PORT"
 		"$DOCKER" rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
 		say "database: starting postgres:16 as $DB_CONTAINER on port $DB_PORT"
+		# Written first: a run that cannot bind its port still leaves a container.
+		echo "$DB_CONTAINER" >"$STATE/docker"
 		"$DOCKER" run -d --name "$DB_CONTAINER" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=sparks_effect_verify \
 			-p "$DB_PORT:5432" postgres:16 >/dev/null
-		touch "$STATE/docker"
 		# Over TCP: while the image sets the database up it runs a server that
 		# answers only on the socket, then restarts it.
 		for _ in $(seq 1 60); do
@@ -104,6 +106,7 @@ cmd_up() {
 	port_busy "$PROXY_PORT" && die "port $PROXY_PORT is in use; set VERIFY_PORT"
 	mkdir -p "$STATE"
 	rm -f "$STATE"/*.log "$STATE/violations"
+	trap 'cmd_down >/dev/null 2>&1 || true' EXIT
 
 	say "building the API and specproxy"
 	(cd "$API_DIR" && go build -o "$STATE/sparks-effect-api" ./cmd/api && go build -o "$STATE/specproxy" ./cmd/specproxy)
@@ -136,6 +139,7 @@ cmd_up() {
 		tail -n 30 "$STATE/api.log" >&2 || true
 		die "the API did not come up; its log is $STATE/api.log"
 	fi
+	trap - EXIT
 	say "up"
 	cat <<EOF
 
@@ -251,7 +255,7 @@ cmd_down() {
 	stop_pid proxy
 	stop_pid api
 	if [ -f "$STATE/docker" ]; then
-		"$DOCKER" rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
+		"$DOCKER" rm -f "$(cat "$STATE/docker")" >/dev/null 2>&1 || true
 		rm -f "$STATE/docker"
 	fi
 	if [ -s "$STATE/violations" ]; then
