@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import StopActionsMenu from './StopActionsMenu.vue'
 
@@ -141,5 +141,41 @@ describe('StopActionsMenu', () => {
     expect(document.activeElement).toBe(wrapper.get('[data-testid="stop-down-3"]').element)
     await wrapper.get('[role="menu"]').trigger('keydown', { key: 'Home' })
     expect(document.activeElement).toBe(wrapper.get('[data-testid="stop-up-3"]').element)
+  })
+
+  // jsdom lays nothing out, so the button's place, the menu's height and the
+  // window's are given here.
+  describe('which way it opens', () => {
+    const MENU_HEIGHT = 168
+
+    afterEach(() => vi.restoreAllMocks())
+
+    async function openWithButtonAt(top: number, windowHeight: number): Promise<string[]> {
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(windowHeight)
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(MENU_HEIGHT)
+      const wrapper = mountMenu()
+      const trigger = wrapper.get('[data-testid="stop-actions-3"]')
+      vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 28, 28))
+      await trigger.trigger('click')
+      await flushPromises()
+      expect(document.activeElement).toBe(wrapper.get('[data-testid="stop-up-3"]').element)
+      return wrapper.get('[role="menu"]').classes()
+    }
+
+    it('drops below its button where the window has room for it', async () => {
+      const classes = await openWithButtonAt(300, 800)
+      expect(classes).toContain('top-full')
+      expect(classes).not.toContain('bottom-full')
+    })
+
+    it('rises above a button too near the foot of the window', async () => {
+      const classes = await openWithButtonAt(721, 800)
+      expect(classes).toContain('bottom-full')
+      expect(classes).not.toContain('top-full')
+    })
+
+    it('stays below when a short window has even less room above', async () => {
+      expect(await openWithButtonAt(60, 200)).toContain('top-full')
+    })
   })
 })

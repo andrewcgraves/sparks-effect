@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { opensAbove, TOOLTIP_GAP_PX } from './tooltip'
 
 const props = defineProps<{
   label: string
@@ -22,6 +23,7 @@ interface Item {
 }
 
 const open = ref(false)
+const above = ref(false)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
@@ -52,6 +54,15 @@ function menuItems(): HTMLButtonElement[] {
 async function openMenu(focus: 'first' | 'last'): Promise<void> {
   open.value = true
   await nextTick()
+  // Placed before it takes focus, so focusing an item never scrolls the page.
+  if (trigger.value && menu.value) {
+    above.value = opensAbove(
+      trigger.value.getBoundingClientRect(),
+      window.innerHeight,
+      menu.value.offsetHeight + TOOLTIP_GAP_PX,
+    )
+    await nextTick()
+  }
   const usable = menuItems().filter((item) => item.getAttribute('aria-disabled') !== 'true')
   ;(focus === 'first' ? usable[0] : usable[usable.length - 1])?.focus()
 }
@@ -145,13 +156,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDownO
     >
       <span aria-hidden="true">⋯</span>
     </button>
+    <!-- Above the page's sticky header (z-30) and save bar (z-20). -->
     <ul
       v-if="open"
       :id="menuId"
       ref="menu"
       role="menu"
       :aria-label="`Actions for ${label}`"
-      class="absolute top-full right-0 z-10 mt-1 flex w-max max-w-72 flex-col rounded-(--radius-card) border border-border bg-white p-1 shadow-(--shadow-panel)"
+      class="absolute right-0 z-40 flex w-max max-w-72 flex-col rounded-(--radius-card) border border-border bg-white p-1 shadow-(--shadow-panel)"
+      :class="above ? 'bottom-full mb-1' : 'top-full mt-1'"
       :data-testid="`stop-menu-${index}`"
       @keydown="onMenuKeydown"
     >
