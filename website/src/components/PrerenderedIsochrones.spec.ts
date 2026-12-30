@@ -168,15 +168,56 @@ describe('PrerenderedIsochrones', () => {
 
       const entries = () => wrapper.findAll('[data-testid="prerendered-entry"]')
       expect(entries()[0].attributes('aria-busy')).toBe('true')
-      expect(entries()[0].attributes('disabled')).toBeDefined()
+      expect(entries()[0].attributes('aria-disabled')).toBe('true')
       expect(entries()[0].get('[data-testid="prerendered-entry-detail"]').text()).toBe('Loading…')
       expect(entries()[1].attributes('aria-busy')).toBe('false')
-      expect(entries()[1].attributes('disabled')).toBeUndefined()
+      expect(entries()[1].attributes('aria-disabled')).toBe('false')
 
       resolveDetail(detail())
       await flushPromises()
-      expect(entries()[0].attributes('disabled')).toBeUndefined()
+      expect(entries()[0].attributes('aria-busy')).toBe('false')
+      expect(entries()[0].attributes('aria-disabled')).toBe('false')
       expect(entries()[0].get('[data-testid="prerendered-entry-detail"]').text()).toContain('30 min')
+    })
+
+    // A browser takes the focus from a button that becomes disabled. happy-dom
+    // leaves it there, so this checks the attribute, not document.activeElement.
+    it.each(['loads', 'fails'])('never disables the entry that was pressed, so it keeps the focus when its chain %s', async (outcome) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      let settle!: () => void
+      vi.mocked(fetchPrerenderedIsochrone).mockReturnValue(
+        new Promise<PrerenderedIsochrone>((res, rej) => {
+          settle = () => (outcome === 'loads' ? res(detail()) : rej(new Error('API down')))
+        }),
+      )
+      const wrapper = await mountLoaded([summary()])
+      const entry = wrapper.get('[data-testid="prerendered-entry"]')
+
+      await entry.trigger('click')
+      expect(entry.attributes('aria-busy')).toBe('true')
+      expect(entry.attributes('disabled')).toBeUndefined()
+
+      settle()
+      await flushPromises()
+      expect(wrapper.get('[data-testid="prerendered-entry"]').element).toBe(entry.element)
+      expect(entry.attributes('disabled')).toBeUndefined()
+    })
+
+    it('does nothing more when the entry is pressed again while its chain is in flight', async () => {
+      let resolveDetail!: (value: PrerenderedIsochrone) => void
+      vi.mocked(fetchPrerenderedIsochrone).mockReturnValue(
+        new Promise<PrerenderedIsochrone>((res) => { resolveDetail = res }),
+      )
+      const wrapper = await mountLoaded([summary()])
+      const entry = wrapper.get('[data-testid="prerendered-entry"]')
+
+      await entry.trigger('click')
+      await entry.trigger('click')
+      expect(fetchPrerenderedIsochrone).toHaveBeenCalledTimes(1)
+
+      resolveDetail(detail())
+      await flushPromises()
+      expect(wrapper.emitted('select')).toHaveLength(1)
     })
 
     // The payloads are hundreds of kilobytes, so a second pick landing before
@@ -215,8 +256,8 @@ describe('PrerenderedIsochrones', () => {
       expect(error.classes()).toContain('text-error')
       expect(wrapper.emitted('select')).toBeUndefined()
       expect(wrapper.findAll('[data-testid="prerendered-entry"]')).toHaveLength(1)
-      expect(wrapper.findAll('[data-testid="prerendered-entry"]')[0].attributes('disabled'))
-        .toBeUndefined()
+      expect(wrapper.findAll('[data-testid="prerendered-entry"]')[0].attributes('aria-disabled'))
+        .toBe('false')
     })
 
     it('clears the error when a later pick succeeds', async () => {
