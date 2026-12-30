@@ -42,6 +42,9 @@ const OUTDATED_HINT =
   'Plotted before this network’s lines last changed, so it may be out of date.'
 
 async function choose(entry: PrerenderedIsochroneSummary): Promise<void> {
+  // The button is aria-disabled while it loads, not disabled: a button that
+  // disables itself under the key that pressed it loses the focus.
+  if (pendingId.value === entry.id) return
   const mine = attempt.begin()
   pendingId.value = entry.id
   detailError.value = null
@@ -84,9 +87,9 @@ function summarise(entry: PrerenderedIsochroneSummary): string {
       >
         <button
           type="button"
-          class="t-small flex size-full cursor-pointer flex-col gap-0.5 rounded-(--radius-field) border border-border bg-white px-3 py-2 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:bg-surface disabled:cursor-progress disabled:opacity-60"
+          class="t-small flex size-full cursor-pointer flex-col gap-0.5 rounded-(--radius-field) border border-border bg-white px-3 py-2 text-left leading-tight text-ink transition-colors duration-200 ease-(--ease-smooth) hover:bg-surface aria-disabled:cursor-progress aria-disabled:opacity-60"
           :class="PRESSED_CHOICE_CLASS"
-          :disabled="pendingId === entry.id"
+          :aria-disabled="pendingId === entry.id"
           :aria-busy="pendingId === entry.id"
           :aria-pressed="selectedId === entry.id"
           :title="entry.label"
