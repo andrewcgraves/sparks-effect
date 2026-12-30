@@ -93,7 +93,7 @@ curl -sf -o /dev/null "$SITE/" || { cat "$STATE/site.log" >&2; die "the site did
 kill -0 "$worker_pid" 2>/dev/null || { cat "$STATE/worker.log" >&2; die "the worker did not stay up"; }
 
 # The admin ../api/scripts/verify.sh provisions.
-export VERIFY_EMAIL=verify@example.test VERIFY_PASSWORD=verify-local-only-password
+export VERIFY_EMAIL=verify@example.test
 status=0
 (cd "$SITE_DIR" && node scripts/verify-crayoning.ts --site "$SITE" --api "$API" --dist "$STATE/dist" --out "$OUT") || status=1
 

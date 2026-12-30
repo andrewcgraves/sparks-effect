@@ -512,8 +512,13 @@ func (s *Server) resendInvitation(w http.ResponseWriter, r *http.Request) {
 // --- State ---
 
 func (s *Server) addUser(u User) *User {
-	u.ID = newID("user")
 	u.Email = normalize(u.Email)
+	// The same address gets the same id each time the fake starts, or a local
+	// database that outlived it would hold links to people who are gone.
+	u.ID = "user_" + challengeOf(u.Email)[:26]
+	if s.userWhere(func(other *User) bool { return other.ID == u.ID }) != nil {
+		u.ID = newID("user")
+	}
 	s.users = append(s.users, &u)
 	return &u
 }

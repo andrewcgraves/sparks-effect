@@ -23,10 +23,10 @@ API_VERIFY=$SITE_DIR/../api/scripts/verify.sh
 STATE=$SITE_DIR/node_modules/.tmp/verify
 SITE_PORT=${VERIFY_SITE_PORT:-14173}
 SITE=http://localhost:$SITE_PORT
-# The admin ../api/scripts/verify.sh provisions. Against another API, set the
-# account to sign in with, or VERIFY_EMAIL= to skip the signed-in pages.
+# The admin ../api/scripts/verify.sh provisions. Signing in needs an API that
+# goes through cmd/fakeworkos; against any other, set VERIFY_EMAIL= to skip the
+# signed-in pages.
 export VERIFY_EMAIL=${VERIFY_EMAIL-verify@example.test}
-export VERIFY_PASSWORD=${VERIFY_PASSWORD-verify-local-only-password}
 
 say() { printf 'verify: %s\n' "$*"; }
 die() { printf 'verify: %s\n' "$*" >&2; exit 1; }
@@ -68,8 +68,8 @@ cmd_up() {
 	curl -sf -o /dev/null "$SITE/" || { cat "$STATE/preview.log" >&2; die "vite preview did not come up"; }
 
 	(umask 077 && SITE=$SITE API=$API node -e '
-		const { SITE: site, API: api, VERIFY_EMAIL: email, VERIFY_PASSWORD: password } = process.env
-		console.log(JSON.stringify({ site, api, email, password }, null, 2))
+		const { SITE: site, API: api, VERIFY_EMAIL: email } = process.env
+		console.log(JSON.stringify({ site, api, email }, null, 2))
 	' >"$STATE/stack.json")
 	trap - EXIT
 }

@@ -4,14 +4,15 @@
 
 import type { Browser, Locator } from 'playwright'
 import type { ViewportName } from '../features/feature.ts'
-import { createRecorder, DESKTOP, PHONE, type Account } from '../verifyBrowser.ts'
+import { createRecorder, DESKTOP, PHONE } from '../verifyBrowser.ts'
 import { startRecording } from './recording.ts'
 import { untouched, unvisited, withoutQuery } from './remaining.ts'
 import { controls, nameOf, summarize, type PageSummary } from './snapshot.ts'
 
-export interface Stack extends Account {
+export interface Stack {
   site: string
   api: string
+  email: string
 }
 
 export interface PageState extends PageSummary {
