@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from '../composables/useConfirm'
 import { usePageTitle } from '../composables/usePageTitle'
+import { useSaveBar } from '../composables/useSaveBar'
 import { useServiceDraft } from '../composables/useServiceDraft'
 import { useToast } from '../composables/useToast'
 import type { DraftStop } from '../stores/drafts'
@@ -492,6 +493,9 @@ watch(createdSlug, (created) => {
   toast('Line created')
   void router.replace(`/authoring/services/${created}`)
 })
+
+const saveBar = ref<HTMLElement | null>(null)
+useSaveBar(saveBar)
 </script>
 
 <template>
@@ -1083,6 +1087,7 @@ watch(createdSlug, (created) => {
         </fieldset>
 
         <div
+          ref="saveBar"
           class="sticky bottom-0 z-20 flex flex-col gap-2 rounded-t-(--radius-card) border border-b-0 border-border bg-white/92 px-4 py-3 shadow-(--shadow-bar) backdrop-blur"
           data-testid="save-bar"
         >

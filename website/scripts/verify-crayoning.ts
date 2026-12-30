@@ -684,6 +684,9 @@ async function main(): Promise<void> {
     await small.waitForURL(/\/authoring\/services\/new/)
     const picker = await id(small, 'route-select').boundingBox()
     expect(picker !== null && picker.width >= 200, `the route picker is ${picker?.width} px wide`)
+    const toast = await id(small, 'toast').boundingBox()
+    const bar = await id(small, 'save-bar').boundingBox()
+    expect(toast !== null && bar !== null && toast.y + toast.height <= bar.y, 'the "Route created" message covers the save bar')
     await small.waitForTimeout(1_500)
     return 'saved, and picked on the new line'
   }, small, '14-phone-line')

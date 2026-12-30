@@ -43,7 +43,7 @@ watch(toasts, () => {
   </div>
   <div
     ref="stack"
-    class="pointer-events-none fixed right-4 bottom-4 left-4 z-50 flex flex-col items-end gap-2 sm:left-auto"
+    class="pointer-events-none fixed right-4 bottom-[calc(1rem+var(--save-bar-height,0px))] left-4 z-50 flex flex-col items-end gap-2 sm:left-auto"
     data-testid="toast-stack"
     @mouseenter="hold('hover')"
     @mouseleave="release('hover')"
