@@ -427,6 +427,18 @@ function handleAddFrequencyWindow(): void {
   newWindowHeadwayMin.value = null
 }
 
+const operationsSection = ref<HTMLElement | null>(null)
+
+async function handleRemoveFrequencyWindow(index: number): Promise<void> {
+  removeFrequencyWindow(index)
+  // The button that had focus went with its row; carry focus to the window that
+  // took its place, or the one before, or the way to add a new one.
+  await nextTick()
+  const next = Math.min(index, frequencyWindows.value.length - 1)
+  const target = next >= 0 ? `[data-testid="frequency-remove-${next}"]` : '[data-testid="frequency-start"]'
+  operationsSection.value?.querySelector<HTMLElement>(target)?.focus()
+}
+
 function handleStopDrag(pairId: string, coord: LatLng): void {
   dragStop(Number(pairId), coord)
 }
@@ -949,7 +961,10 @@ watch(createdSlug, (created) => {
             />
           </div>
 
-          <section :class="TILE_CLASS">
+          <section
+            ref="operationsSection"
+            :class="TILE_CLASS"
+          >
             <h2 class="t-title text-ink">
               Operations
             </h2>
@@ -981,7 +996,7 @@ watch(createdSlug, (created) => {
                   class="cursor-pointer px-1 text-ink-muted hover:text-ink"
                   :aria-label="`Remove the ${window.start_time}–${window.end_time} window`"
                   :data-testid="`frequency-remove-${index}`"
-                  @click="removeFrequencyWindow(index)"
+                  @click="handleRemoveFrequencyWindow(index)"
                 >
                   <span aria-hidden="true">✕</span>
                 </button>
