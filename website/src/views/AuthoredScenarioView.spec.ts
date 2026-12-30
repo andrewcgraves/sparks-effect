@@ -42,6 +42,7 @@ import { useConfirmHost } from '../composables/useConfirm'
 import { fetchMyServices } from '../api/authoring/services'
 import { busyRegion, visibleText } from '../test/loading'
 import { hopCells } from '../test/stationTimes'
+import { historyAt } from '../test/router'
 
 const Stub = { template: '<div>stub</div>' }
 
@@ -67,7 +68,7 @@ const graph = {
 
 function mountView(slug = 'ca-hsr') {
   const router = createRouter({
-    history: createMemoryHistory(),
+    history: historyAt(`/authoring/scenarios/${slug}`),
     routes: [
       { path: '/authoring', name: 'authoring', component: Stub },
       { path: '/authoring/scenarios/:slug', name: 'scenario-detail', component: AuthoredScenarioView, props: true },
@@ -102,7 +103,7 @@ describe('AuthoredScenarioView', () => {
 
   it('has no serious or critical accessibility violations once loaded', async () => {
     const router = createRouter({
-      history: createMemoryHistory(),
+      history: historyAt('/authoring/scenarios/ca-hsr'),
       routes: [
         { path: '/authoring', name: 'authoring', component: Stub },
         { path: '/authoring/scenarios/:slug', name: 'scenario-detail', component: AuthoredScenarioView, props: true },

@@ -57,6 +57,17 @@ describe('isochroneFault', () => {
       expect(isochroneFault(new JobFailedError('rj1', ''), 'walk', 30)).toBe(ROUTING_FAILED)
       expect(console.warn).toHaveBeenCalledWith('[isochrone] routing job failed:', '(no reason given)')
     })
+
+    it('leaves a quick job failure as a routing failure', () => {
+      expect(isochroneFault(new JobFailedError('rj1', 'no route'), 'walk', 30, { hasExamples: true })).toBe(
+        ROUTING_FAILED,
+      )
+    })
+
+    it('counts a failed routing job with a null status', () => {
+      isochroneFault(new JobFailedError('rj1', 'down'), 'walk', 30)
+      expect(trackIsochroneError).toHaveBeenCalledWith('walk', 30, null)
+    })
   })
 
   it('reports an origin_out_of_range ApiError in its own terms', () => {
@@ -104,12 +115,6 @@ describe('isochroneFault', () => {
     )
   })
 
-  it('leaves a quick job failure as a routing failure', () => {
-    expect(isochroneFault(new JobFailedError('rj1', 'no route'), 'walk', 30, { hasExamples: true })).toBe(
-      ROUTING_FAILED,
-    )
-  })
-
   it('falls back for an unclassified failure', () => {
     expect(isochroneFault(new ApiError('boom', 500), 'walk', 30)).toBe(GENERIC)
     expect(isochroneFault(new Error('network down'), 'walk', 30)).toBe(GENERIC)
@@ -124,11 +129,6 @@ describe('isochroneFault', () => {
 
   it('counts a network failure with a null status', () => {
     isochroneFault(new Error('offline'), 'walk', 30)
-    expect(trackIsochroneError).toHaveBeenCalledWith('walk', 30, null)
-  })
-
-  it('counts a failed routing job with a null status', () => {
-    isochroneFault(new JobFailedError('rj1', 'down'), 'walk', 30)
     expect(trackIsochroneError).toHaveBeenCalledWith('walk', 30, null)
   })
 })

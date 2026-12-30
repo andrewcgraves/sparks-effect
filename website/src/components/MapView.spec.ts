@@ -539,7 +539,7 @@ describe('MapView', () => {
     })
 
     it('says the browser cannot draw it when the Map constructor throws', async () => {
-      vi.mocked(Map).mockImplementationOnce(() => {
+      vi.mocked(Map).mockImplementationOnce(function () {
         throw new Error('WebGL2 is required to display this map')
       })
       const wrapper = mount(MapView, { props: defaultProps })
@@ -642,7 +642,7 @@ describe('MapView', () => {
     })
 
     it('adds what the page can still do without the map', async () => {
-      vi.mocked(Map).mockImplementationOnce(() => {
+      vi.mocked(Map).mockImplementationOnce(function () {
         throw new Error('WebGL2 is required to display this map')
       })
       const wrapper = mount(MapView, {
@@ -656,7 +656,7 @@ describe('MapView', () => {
     })
 
     it('has no serious or critical accessibility violations while saying so', async () => {
-      vi.mocked(Map).mockImplementationOnce(() => {
+      vi.mocked(Map).mockImplementationOnce(function () {
         throw new Error('WebGL2 is required to display this map')
       })
       const wrapper = mount(MapView, { props: defaultProps, attachTo: document.body })
