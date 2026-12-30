@@ -34,13 +34,14 @@ type Consumer struct {
 	log        *logger.Logger
 	metrics    *metrics.Set
 	jobs       JobTracker
+	publish    func(queue string, msg amqp.Publishing) error
 	mu         sync.Mutex
 	conn       *amqp.Connection
 	ch         *amqp.Channel
 }
 
 func NewConsumer(url, queue, deadLetter string, maxRetries int, handler *Handler, log *logger.Logger, metricSet *metrics.Set) *Consumer {
-	return &Consumer{
+	c := &Consumer{
 		url:        url,
 		queue:      queue,
 		deadLetter: deadLetter,
@@ -49,6 +50,8 @@ func NewConsumer(url, queue, deadLetter string, maxRetries int, handler *Handler
 		log:        log,
 		metrics:    metricSet,
 	}
+	c.publish = c.publishOnChannel
+	return c
 }
 
 // TrackJobs must be called before Run.
@@ -103,33 +106,70 @@ func (c *Consumer) handle(ctx context.Context, d amqp.Delivery) {
 	}
 	ctx = logger.WithTraceID(ctx, traceIDFromDelivery(d))
 
-	res := c.handler.Handle(ctx, d.Body)
+	// A redelivery means the previous delivery was never settled: the worker
+	// crashed, hung until restarted, or lost its channel. Running it again
+	// in place would not move the attempt count, which only the republished
+	// header carries, so a message that kills the worker would loop forever.
+	// It is charged as a failed attempt and requeued or dead-lettered unrun.
+	res := interrupted
+	if !d.Redelivered {
+		res = c.handler.Handle(ctx, d.Body)
+		ctx = logger.WithTraceID(ctx, res.TraceID)
+	}
 
-	ctx = logger.WithTraceID(ctx, res.TraceID)
-
-	switch res.Outcome {
-	case OutcomeSucceeded, OutcomePermanent:
-
+	switch next, attempts := settle(res.Outcome, attemptCount(d.Headers), c.maxRetries); next {
+	case settleAck:
 		c.ack(ctx, d, res)
 
-	case OutcomeTransient:
-		attempts := attemptCount(d.Headers) + 1
-		if attempts > c.maxRetries {
-			c.log.Warn(ctx, "routing: job exhausted retries; dead-lettering",
-				"job_id", res.JobID, "max_retries", c.maxRetries)
-
-			if res.JobID != "" {
-				c.handler.Fail(ctx, res.JobID, fmt.Errorf("exhausted %d retries: %w", c.maxRetries, res.Err))
-			}
-			c.metrics.DeadLetter()
-			c.deadLetterDelivery(ctx, d, res)
-			return
-		}
-
+	case settleRetry:
 		c.log.Warn(ctx, "routing: job attempt failed; requeueing",
 			"job_id", res.JobID, "attempt", attempts, "max_retries", c.maxRetries, "err", errString(res.Err))
-		c.requeue(ctx, d, attempts)
+		headers := cloneHeaders(d.Headers)
+		headers[retryHeader] = int32(attempts)
+		c.forward(ctx, d, c.queue, headers)
+
+	case settleDeadLetter:
+		c.log.Warn(ctx, "routing: job exhausted retries; dead-lettering",
+			"job_id", res.JobID, "max_retries", c.maxRetries, "err", errString(res.Err))
+		// An interrupted delivery has no job ID and is not failed here: the
+		// job may have succeeded before the crash, and failing is
+		// unconditional. The API fails a job left running past
+		// RoutingJobStaleAfter.
+		if res.JobID != "" {
+			c.handler.Fail(ctx, res.JobID, fmt.Errorf("exhausted %d retries: %w", c.maxRetries, res.Err))
+		}
+		headers := cloneHeaders(d.Headers)
+		headers[deadLetterReason] = errString(res.Err)
+		if c.forward(ctx, d, c.deadLetter, headers) {
+			c.metrics.DeadLetter()
+		}
 	}
+}
+
+var interrupted = Result{
+	Outcome: OutcomeTransient,
+	Err:     errors.New("routing: redelivered; the previous delivery crashed, hung or lost its channel"),
+}
+
+type settlement int
+
+const (
+	settleAck settlement = iota
+	settleRetry
+	settleDeadLetter
+)
+
+// settle is the whole retry policy. attempts counts the failed attempts the
+// message carries; the returned count includes this one.
+func settle(outcome Outcome, attempts, maxRetries int) (settlement, int) {
+	if outcome != OutcomeTransient {
+		return settleAck, attempts
+	}
+	attempts++
+	if attempts > maxRetries {
+		return settleDeadLetter, attempts
+	}
+	return settleRetry, attempts
 }
 
 func traceIDFromDelivery(d amqp.Delivery) string {
@@ -151,35 +191,26 @@ func errString(err error) string {
 	return err.Error()
 }
 
-func (c *Consumer) requeue(ctx context.Context, d amqp.Delivery, attempts int) {
-	headers := cloneHeaders(d.Headers)
-	headers[retryHeader] = int32(attempts)
-
-	if err := c.publish(c.queue, d, headers); err != nil {
-		c.log.Error(ctx, "routing: republishing for retry failed", "err", err.Error())
-
+// forward moves the delivery to queue: publish the copy, then ack the
+// original. It reports whether the copy was published.
+func (c *Consumer) forward(ctx context.Context, d amqp.Delivery, queue string, headers amqp.Table) bool {
+	if err := c.publish(queue, republishing(d, headers)); err != nil {
+		// Nothing was published, so the original must stay: the broker
+		// redelivers it and the redelivery is charged as an attempt.
+		c.log.Error(ctx, "routing: publishing failed; returning the message to the queue",
+			"queue", queue, "err", err.Error())
 		if nackErr := d.Nack(false, true); nackErr != nil {
 			c.log.Error(ctx, "routing: nack failed", "err", nackErr.Error())
 		}
-		return
+		return false
 	}
+	// A lost ack leaves two copies: the one just published and the original,
+	// which comes back redelivered and is charged an attempt. Each spends its
+	// own budget, so the duplicate is bounded.
 	if err := d.Ack(false); err != nil {
-		c.log.Error(ctx, "routing: ack after requeue failed", "err", err.Error())
+		c.log.Error(ctx, "routing: ack after publishing failed", "queue", queue, "err", err.Error())
 	}
-}
-
-func (c *Consumer) deadLetterDelivery(ctx context.Context, d amqp.Delivery, res Result) {
-	headers := cloneHeaders(d.Headers)
-	if res.Err != nil {
-		headers[deadLetterReason] = res.Err.Error()
-	}
-
-	if err := c.publish(c.deadLetter, d, headers); err != nil {
-		c.log.Error(ctx, "routing: publishing to dead-letter queue failed", "err", err.Error())
-	}
-	if err := d.Ack(false); err != nil {
-		c.log.Error(ctx, "routing: ack after dead-lettering failed", "err", err.Error())
-	}
+	return true
 }
 
 func (c *Consumer) ack(ctx context.Context, d amqp.Delivery, res Result) {
@@ -188,21 +219,24 @@ func (c *Consumer) ack(ctx context.Context, d amqp.Delivery, res Result) {
 	}
 }
 
-func (c *Consumer) publish(queue string, d amqp.Delivery, headers amqp.Table) error {
+func (c *Consumer) publishOnChannel(queue string, msg amqp.Publishing) error {
 	c.mu.Lock()
 	ch := c.ch
 	c.mu.Unlock()
 	if ch == nil {
 		return errors.New("routing: no channel")
 	}
+	return ch.PublishWithContext(context.Background(), "", queue, false, false, msg)
+}
 
-	return ch.PublishWithContext(context.Background(), "", queue, false, false, amqp.Publishing{
+func republishing(d amqp.Delivery, headers amqp.Table) amqp.Publishing {
+	return amqp.Publishing{
 		ContentType:  d.ContentType,
 		DeliveryMode: amqp.Persistent,
 		MessageId:    d.MessageId,
 		Headers:      headers,
 		Body:         d.Body,
-	})
+	}
 }
 
 func (c *Consumer) connect() (<-chan amqp.Delivery, error) {
