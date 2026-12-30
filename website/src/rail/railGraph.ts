@@ -143,12 +143,13 @@ export class RailGraph {
   }
 
   async extend(source: RailTileSource, bbox: Bbox): Promise<void> {
-    const { x0, y0, x1, y1 } = tileRange(bbox, this.zoom)
-    const tiles: [number, number][] = []
-    for (let x = x0; x <= x1; x++) {
-      for (let y = y0; y <= y1; y++) tiles.push([x, y])
-    }
-    await this.loadTiles(source, tiles)
+    await this.loadTiles(source, this.tilesIn(bbox))
+  }
+
+  // Whether extend() has already loaded this box, so that a search of it which
+  // finds nothing has looked at everything there is.
+  has(bbox: Bbox): boolean {
+    return this.hasTiles(this.tilesIn(bbox))
   }
 
   // Load the tiles along the straight line from a to b, so a walk can follow a
@@ -159,7 +160,20 @@ export class RailGraph {
   }
 
   hasAlong(a: LngLat, b: LngLat, marginM: number): boolean {
-    return corridorTiles(a, b, marginM, this.zoom).every(([x, y]) => this.loadedTiles.has(`${x}/${y}`))
+    return this.hasTiles(corridorTiles(a, b, marginM, this.zoom))
+  }
+
+  private tilesIn(bbox: Bbox): [number, number][] {
+    const { x0, y0, x1, y1 } = tileRange(bbox, this.zoom)
+    const tiles: [number, number][] = []
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) tiles.push([x, y])
+    }
+    return tiles
+  }
+
+  private hasTiles(tiles: [number, number][]): boolean {
+    return tiles.every(([x, y]) => this.loadedTiles.has(`${x}/${y}`))
   }
 
   private async loadTiles(source: RailTileSource, range: [number, number][]): Promise<boolean> {

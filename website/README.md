@@ -118,7 +118,16 @@ What is reported:
   error or unhandled rejection (Faro's own instrumentation);
 - every 5xx the API answers, from `apiRequest`, tagged with the `trace_id` it
   sent as `X-Trace-Id`. Search the API's reports and the worker's logs for that
-  id. A 4xx is an answer, not a fault, and is not reported.
+  id. A 4xx is an answer, not a fault, and is not reported;
+- data that would not load, from `reportDataFailure`, tagged `data_failure`:
+  - `railway`: railway tiles, for the map or for a click in the route builder;
+  - `map`: any other map data, once the map has opened;
+  - `route`: a saved route that got no answer at all (a 5xx is reported as above).
+
+  Reports from a map also carry `map_source`, the MapLibre source that failed
+  (`style` when it names none). One outage fails every tile on the screen, so
+  the same `data_failure` and `map_source` are reported at most once in ten
+  minutes per page load.
 
 Each report carries the route pattern (`/scenario/:slug`, never the path), the
 release (the short commit SHA, `__BUILD_VERSION__`) and an environment.
@@ -128,7 +137,7 @@ and `www.sparks-effect.app`, `staging` anywhere else.
 
 Nothing leaves without passing `scrubItem` (`src/errorReporting/scrub.ts`), the
 `beforeSend` hook. It walks every string in the item and removes bearer tokens,
-the session token held in `sparks-effect.auth`, `token=` query values,
+the session token held in `sparks-effect.auth`, `token=` and `api_key=` query values,
 `/welcome/<token>` links and the `/api/auth/tokens/<token>` path. It also blanks any field whose name contains
 `password`, `token`, `authorization`, `cookie` or `secret`. Console capture and
 performance timings are off.
@@ -247,7 +256,13 @@ within 30 px and the railway itself is filled in between clicks:
   tracks run a few metres apart in places, and no train changes between them.
 
 Where there is no railway the span is drawn straight, dashed and flagged, with
-Undo and advanced mode offered. In **advanced mode** a click snaps but appends a
+Undo and advanced mode offered. The builder says so only once the railways round
+the click have loaded. If they will not load (or, zoomed out, are not drawn
+within 15 seconds) the click is refused: no point is added, the route stays as it
+was, and the page says "Couldn't load railway data, so that point wasn't added."
+**Try again** loads the railways again and takes the same click.
+
+In **advanced mode** a click snaps but appends a
 straight span, Shift places a free point, and terra-draw's select mode lets the
 author drag a point, pull a midpoint out into a new one, or right-click a point
 to remove it. Switching mode keeps the shape.

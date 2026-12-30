@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { reportDataFailure } from '../errorReporting'
 import { ApiError, isSessionExpiry } from '../api/authoring/client'
 import { authoringFault, validationFaultsSentence } from '../api/authoringFault'
 import { createRoute, fetchMyRoute, updateRoute } from '../api/authoring/routes'
@@ -194,6 +195,9 @@ export function useRouteDraft(routeSlug?: string) {
       adopt(await fetchMyRoute(routeSlug))
     } catch (err) {
       if (isSessionExpiry(err)) return
+      // An answer from the API is not a failure to load, and apiRequest has
+      // reported a 5xx already, under its trace id.
+      if (!(err instanceof ApiError)) reportDataFailure('route', err)
       if (err instanceof ApiError && err.status === 404) editNotFound.value = true
       else editLoadFailed.value = true
     }

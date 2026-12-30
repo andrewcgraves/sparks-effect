@@ -52,6 +52,13 @@ describe('scrubItem', () => {
     expect(serialised(scrubItem(issued, []))).not.toContain('one-time-xyz')
   })
 
+  it('drops the map key from the URL of a tile that failed', () => {
+    const item = exceptionItem('AJAXError: Forbidden (403): https://tiles.stadiamaps.com/data/openmaptiles/9/82/198.pbf?api_key=stadia-key-123&v=2')
+    const { value } = scrubItem(item, []).payload
+    expect(value).not.toContain('stadia-key-123')
+    expect(value).toContain('/9/82/198.pbf?api_key=[redacted]&v=2')
+  })
+
   it('drops the account-setup token from the API path that redeems it', () => {
     const item = exceptionItem('POST /api/auth/tokens/live-setup-abc failed: 500: internal error', {
       path: '/api/auth/tokens/live-setup-abc',

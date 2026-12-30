@@ -10,6 +10,7 @@ vi.mock('../api/authoring/routes', () => ({
 import { useRouteDraft, usedBySentence } from './useRouteDraft'
 import { createRoute, fetchMyRoute, updateRoute } from '../api/authoring/routes'
 import { ApiError, SessionExpiredError } from '../api/authoring/client'
+import { configureErrorSink, type ErrorReport } from '../errorReporting'
 
 const sfToSj: [number, number][] = [[-122.4194, 37.7749], [-121.8863, 37.3382]]
 
@@ -265,6 +266,18 @@ describe('useRouteDraft', () => {
       await draft.start()
       expect(draft.editLoadFailed.value).toBe(true)
       expect(draft.editNotFound.value).toBe(false)
+    })
+
+    it('sends word of a route that never arrived, and not of an answer from the API', async () => {
+      const reports: ErrorReport[] = []
+      configureErrorSink((report) => reports.push(report))
+      const offline = new TypeError('Failed to fetch')
+      for (const error of [new ApiError('not found', 404), new ApiError('internal error', 500), new SessionExpiredError('GET failed: 401'), offline]) {
+        vi.mocked(fetchMyRoute).mockRejectedValue(error)
+        await useRouteDraft('main-line').start()
+      }
+      configureErrorSink(() => {})
+      expect(reports).toEqual([{ error: offline, context: { data_failure: 'route' } }])
     })
 
     it('stays loading, not failed, when the read is refused for an expired session', async () => {

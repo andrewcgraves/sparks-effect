@@ -29,6 +29,7 @@ import {
   SNAPPED_STOP_SOURCE_ID,
   LEADER_SOURCE_ID,
 } from '../composables/useStopPreviewLayer'
+import { RAIL_SOURCE_ID } from '../composables/railLayerIds'
 import type { StopPreviewPair } from '../composables/useStopPreviewLayer'
 import {
   ORIGIN_WALK_LAYER_ID,
@@ -611,14 +612,22 @@ describe('MapView', () => {
       expect(reports).toEqual([])
     })
 
-    it('keeps an error after load to itself', async () => {
+    it('keeps drawing through errors after load, and reports each source that failed once', async () => {
       const wrapper = mount(MapView, { props: defaultProps })
       await triggerMapLoad()
-      fireMapEvent('error', { error: new Error('Failed to fetch tile') })
+      for (let tile = 0; tile < 20; tile++) {
+        fireMapEvent('error', { error: new Error(`tile ${tile}`), sourceId: 'openmaptiles' })
+        fireMapEvent('error', { error: new Error(`railway tile ${tile}`), sourceId: RAIL_SOURCE_ID })
+      }
+      fireMapEvent('error', { error: new Error('glyphs') })
       await wrapper.vm.$nextTick()
 
       expect(wrapper.find('[data-testid="map-failed"]').exists()).toBe(false)
-      expect(reports).toEqual([])
+      expect(reports.map(({ error, context }) => [(error as Error).message, context])).toEqual([
+        ['tile 0', { data_failure: 'map', map_source: 'openmaptiles' }],
+        ['railway tile 0', { data_failure: 'railway', map_source: RAIL_SOURCE_ID }],
+        ['glyphs', { data_failure: 'map', map_source: 'style' }],
+      ])
     })
 
     it('draws the map after all if a slow one loads after giving up on it', async () => {

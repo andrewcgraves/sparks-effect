@@ -444,6 +444,62 @@ describe('RouteBuilderView', () => {
       expect(wrapper.get('[data-testid="snap-note"]').text()).toBe('Placed a free point.')
     })
 
+    describe('when railway data will not load', () => {
+      const DESKTOP_WIDTH = window.innerWidth
+      afterEach(() => {
+        window.innerWidth = DESKTOP_WIDTH
+      })
+
+      interface Overlay { failed: { value: boolean }; reload: () => void }
+      function railOverlay(wrapper: Wrapper): Overlay {
+        const modules = mapStub(wrapper).props('modules') as Overlay[]
+        return modules.find((module) => 'reload' in module)!
+      }
+
+      for (const [screen, width] of [['desktop', DESKTOP_WIDTH], ['phone', 390]] as const) {
+        it(`says so in place of the hint on a ${screen}, and tries again when asked`, async () => {
+          window.innerWidth = width
+          tiles.url = RAIL
+          const { wrapper } = await mountAt('/authoring/routes/new')
+          railOverlay(wrapper).failed.value = true
+          await flushPromises()
+          const note = wrapper.get('[data-testid="rail-failed"]')
+          expect(note.get('span').text()).toBe("Couldn't load railway data.")
+          expect(note.attributes()).toMatchObject({ role: 'status', 'aria-live': 'polite' })
+          expect(wrapper.find('[data-testid="mode-hint"]').exists()).toBe(false)
+
+          await note.get('[data-testid="rail-retry"]').trigger('click')
+          expect(wrapper.find('[data-testid="rail-failed"]').exists()).toBe(false)
+          expect(wrapper.find('[data-testid="mode-hint"]').exists()).toBe(true)
+        })
+      }
+
+      it('says a click was not taken, never that there is no railway, and offers to draw by hand', async () => {
+        tiles.url = RAIL
+        const { wrapper } = await mountAt('/authoring/routes/new')
+        const click = { lng: -122, lat: 37, containerX: 0, containerY: 0, button: 'left', heldKeys: [], isContextMenu: false } as const
+        editors[0].lastSnap.value = { kind: 'unloaded', click: { ...click, heldKeys: [] } }
+        await flushPromises()
+        const note = wrapper.get('[data-testid="rail-failed"]')
+        expect(note.get('span').text()).toBe("Couldn't load railway data, so that point wasn't added.")
+        expect(wrapper.find('[data-testid="no-railway"]').exists()).toBe(false)
+
+        await note.get('[data-testid="switch-advanced"]').trigger('click')
+        expect(drawMode(wrapper)).toBe('advanced')
+        expect(wrapper.find('[data-testid="rail-failed"]').exists()).toBe(false)
+        expect(wrapper.find('[data-testid="snap-note"]').exists()).toBe(false)
+      })
+
+      it('has no serious or critical accessibility violations while saying so', async () => {
+        tiles.url = RAIL
+        const { wrapper } = await mountAt('/authoring/routes/new', undefined, document.body)
+        railOverlay(wrapper).failed.value = true
+        await flushPromises()
+        expect(await seriousA11yViolations(wrapper)).toEqual([])
+        wrapper.unmount()
+      })
+    })
+
     it('says it is following the railway while the tiles between two clicks load', async () => {
       tiles.url = RAIL
       const { wrapper } = await mountAt('/authoring/routes/new')

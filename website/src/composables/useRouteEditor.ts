@@ -3,9 +3,12 @@ import type { Map } from 'maplibre-gl'
 import type { GeoJSONStoreFeatures, HexColor, TerraDraw, TerraDrawLineStringMode, TerraDrawMouseEvent } from 'terra-draw'
 import type { Position } from 'geojson'
 import type { MapModule } from './mapLifecycle'
+import { latestAttempt } from './latestAttempt'
 import { layerAboveInStack } from './layerStack'
 import { RAIL_EXISTING_LAYER_ID, ROUTE_EDITOR_LAYER_IDS, ROUTE_EDITOR_PREFIX } from './railLayerIds'
+import type { RailOverlayModule } from './useRailOverlay'
 import { chainageAlong } from '../chainage'
+import { reportDataFailure } from '../errorReporting'
 import { RailGraph } from '../rail/railGraph'
 import type { Bbox, LngLat, RailHit, RailState, RailTileSource, RailWalk } from '../rail/railGraph'
 import { seenRailAt } from '../rail/seenRail'
@@ -46,13 +49,19 @@ interface Snapped {
   walk: RailWalk | null
 }
 
-export type SnapNote = { kind: 'snapped'; label: string } | { kind: 'free'; unjoined?: boolean }
+export type SnapNote =
+  | { kind: 'snapped'; label: string }
+  | { kind: 'free'; unjoined?: boolean }
+  // Not taken, because the railways it might be on would not load.
+  | { kind: 'unloaded'; click: TerraDrawMouseEvent }
 
 export interface RouteEditorOptions {
   coordinates: Ref<LngLat[]>
   setCoordinates: (points: LngLat[]) => void
   readOnly: () => boolean
   tilesUrl?: string | null
+  // The railways as drawn. Without it they are taken to have loaded.
+  overlay?: Pick<RailOverlayModule, 'failed' | 'reload'>
 }
 
 export { ROUTE_EDITOR_LAYER_IDS, ROUTE_EDITOR_PREFIX } from './railLayerIds'
@@ -132,6 +141,12 @@ export function viewportBbox(map: Pick<Map, 'getBounds'>, margin: number): Bbox 
   ]
 }
 
+function boxAround([lng, lat]: LngLat, radiusM: number): Bbox {
+  const dLat = radiusM / 111_000
+  const dLng = dLat / Math.cos((lat * Math.PI) / 180)
+  return [lng - dLng, lat - dLat, lng + dLng, lat + dLat]
+}
+
 function samePoint(a: LngLat, b: LngLat): boolean {
   return a[0] === b[0] && a[1] === b[1]
 }
@@ -189,6 +204,12 @@ export function useRouteEditor(options: RouteEditorOptions) {
   const hovered = shallowRef<HoveredRail | null>(null)
   const pointsCrowded = ref(false)
   let drawnSinceMove = false
+  const viewFailed = ref(false)
+  const viewAttempt = latestAttempt()
+  const loadFailed = computed<'click' | 'view' | null>(() => {
+    if (lastSnap.value?.kind === 'unloaded') return 'click'
+    return viewFailed.value || options.overlay?.failed.value ? 'view' : null
+  })
   const freeSpanCount = computed(() => spans.value.filter((span) => span.provenance === 'free').length)
   // One entry per author action, taken before it lands: an easy-mode click
   // that walks a whole span is one step back, not one per point it added.
@@ -250,6 +271,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
   function captureClick(event: TerraDrawMouseEvent): boolean {
     // One click at a time: the next is drawn from wherever this one ends up.
     if (!drawing.value || following.value) return false
+    if (lastSnap.value?.kind === 'unloaded') lastSnap.value = null
     const hit = graphHit(event)
     if (!hit) {
       const seen = seenHit(event)
@@ -257,12 +279,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
         void placeSeen(event, seen)
         return false
       }
-      if (mode.value === 'easy') {
-        if (!railwaysShown()) return false
-        if (!drawnSinceMove && map?.getLayer(RAIL_EXISTING_LAYER_ID)) {
-          void clickOnceDrawn(event)
-          return false
-        }
+      if (mode.value === 'easy' && !surelyNoRailway(event)) {
+        if (railwaysShown()) void lookAgain(event)
+        return false
       }
     }
     const candidates = snapCandidates(event, hit)
@@ -280,6 +299,7 @@ export function useRouteEditor(options: RouteEditorOptions) {
   // on one would read as "no railway here" and be drawn straight, so in easy
   // mode it is not taken yet.
   function railwaysShown(): boolean {
+    if (!source) return false
     if (map?.getLayer(RAIL_EXISTING_LAYER_ID)) return true
     if (!closeEnough()) {
       zoomedOut.value = true
@@ -288,25 +308,108 @@ export function useRouteEditor(options: RouteEditorOptions) {
     return !loading.value
   }
 
-  // A click that finds nothing just after the map moved may be on a railway
-  // whose tile is still on its way, so it is tried again once the map is drawn.
-  async function clickOnceDrawn(event: TerraDrawMouseEvent): Promise<void> {
+  // Finding nothing at a click is an answer only once everything that would
+  // show a railway there has loaded.
+  function surelyNoRailway({ lng, lat }: TerraDrawMouseEvent): boolean {
+    if (closeEnough()) return graph !== null && graph.has(boxAround([lng, lat], snapRadiusM(lat)))
+    return drawnSinceMove && !options.overlay?.failed.value
+  }
+
+  // Loads what surelyNoRailway found missing and takes the click again. When
+  // it will not load the click is refused: drawn straight, it would be saved
+  // as a straight line where there may well be track.
+  async function lookAgain(click: TerraDrawMouseEvent): Promise<void> {
     if (!map) return
     const mine = generation
-    const target = map
+    const moved = movedSinceNow()
+    let loaded = true
     following.value = true
-    await new Promise<void>((done) => {
-      const timer = setTimeout(done, DRAWN_WAIT_MS)
-      target.once('idle', () => {
+    try {
+      if (closeEnough()) await loadGraph(boxAround([click.lng, click.lat], snapRadiusM(click.lat)))
+      else await overlayDrawn(map)
+    } catch (error) {
+      loaded = false
+      reportRailFailure(error, mine)
+    } finally {
+      if (mine === generation) following.value = false
+    }
+    const now = moved() ? null : clickNow(click)
+    if (!now) return
+    // What did arrive may hold the railway that was clicked.
+    if (loaded || graphHit(now) || seenHit(now)) captureClick(now)
+    else refuse(now)
+  }
+
+  function overlayDrawn(target: Map): Promise<void> {
+    if (options.overlay?.failed.value) reloadOverlay()
+    return new Promise((drawn, gaveUp) => {
+      const stop = () => {
         clearTimeout(timer)
-        done()
-      })
+        stopWatching()
+        target.off('idle', onDrawn)
+      }
+      const giveUp = (why: string) => {
+        stop()
+        gaveUp(new Error(why))
+      }
+      const onDrawn = () => {
+        stop()
+        drawnSinceMove = true
+        drawn()
+      }
+      const timer = setTimeout(() => giveUp(`The railways were not drawn within ${DRAWN_WAIT_MS} ms`), DRAWN_WAIT_MS)
+      // A source that fails changes nothing on the map, so MapLibre may draw no
+      // further frame and never be idle again.
+      const stopWatching = watch(
+        () => options.overlay?.failed.value,
+        (failed) => { if (failed) giveUp('The railways on the map would not load') },
+        { flush: 'sync' },
+      )
+      target.once('idle', onDrawn)
     })
-    if (mine !== generation) return
-    following.value = false
-    drawnSinceMove = true
-    const { x, y } = target.project([event.lng, event.lat])
-    captureClick({ ...event, containerX: x, containerY: y })
+  }
+
+  function reloadOverlay(): void {
+    // The idle that came before the reload says nothing about what it brings.
+    drawnSinceMove = false
+    options.overlay?.reload()
+  }
+
+  // An undo, a clear or an import while a click's tiles were out has moved the
+  // end it was drawn from, so it has nothing to join on to.
+  function movedSinceNow(): () => boolean {
+    const mine = generation
+    const before = points
+    return () => mine !== generation || points !== before || options.readOnly()
+  }
+
+  // The click where the map now has it. Zoomed out a railway is found only
+  // where it is drawn, so one the map has left behind cannot be looked for.
+  function clickNow(click: TerraDrawMouseEvent): TerraDrawMouseEvent | null {
+    if (!map) return null
+    const { lng, lat } = click
+    const [w, s, e, n] = viewportBbox(map, 0)
+    if (!closeEnough() && (lng < w || lng > e || lat < s || lat > n)) return null
+    const { x, y } = map.project([lng, lat])
+    return { ...click, containerX: x, containerY: y }
+  }
+
+  function reportRailFailure(error: unknown, mine: number): void {
+    if (mine === generation) reportDataFailure('railway', error)
+  }
+
+  function refuse(click: TerraDrawMouseEvent): void {
+    lastSnap.value = { kind: 'unloaded', click }
+    // Railways still on their way would have the page say so instead of this.
+    loading.value = false
+  }
+
+  function retry(): void {
+    const refused = lastSnap.value?.kind === 'unloaded' ? clickNow(lastSnap.value.click) : null
+    if (options.overlay?.failed.value) reloadOverlay()
+    // The click goes first: it needs a tile or two, and the view many.
+    if (refused) captureClick(refused)
+    if (viewFailed.value) scheduleGraphLoad(0)
   }
 
   function canFollow(from: LngLat, { clicked, walk }: Snapped, candidates: RailHit[]): boolean {
@@ -320,26 +423,26 @@ export function useRouteEditor(options: RouteEditorOptions) {
 
   // A click on a railway the map draws but whose full-detail tiles are not in:
   // they are fetched round the click, and it goes on the track itself.
-  async function placeSeen(event: Pointer, seen: RailHit): Promise<void> {
+  async function placeSeen(event: TerraDrawMouseEvent, seen: RailHit): Promise<void> {
     if (!map || !source) return
     const mine = generation
-    const before = points
-    const [lng, lat] = seen.point
-    const slackM = Math.max(SEEN_MIN_M, SEEN_SLACK_PX * metresPerPixel(lat, map.getZoom(), SCREEN_TILE_PX))
+    const moved = movedSinceNow()
+    const slackM = Math.max(SEEN_MIN_M, SEEN_SLACK_PX * metresPerPixel(seen.point[1], map.getZoom(), SCREEN_TILE_PX))
     following.value = true
-    let candidates: RailHit[] = []
+    let candidates: RailHit[]
     try {
-      const dLat = slackM / 111_000
-      const dLng = dLat / Math.cos((lat * Math.PI) / 180)
-      const near = await loadGraph([lng - dLng, lat - dLat, lng + dLng, lat + dLat])
+      const near = await loadGraph(boxAround(seen.point, slackM))
       const hits = near.nearestPoints(seen.point, slackM, SEEN_CANDIDATES).filter((h) => h.network === seen.network)
       candidates = [...hits.filter((h) => h.wayId === seen.wayId), ...hits.filter((h) => h.wayId !== seen.wayId)].slice(0, SNAP_CANDIDATES)
-    } catch {
-      // The line as drawn is close enough to carry on from.
+    } catch (error) {
+      reportRailFailure(error, mine)
+      if (!moved()) refuse(event)
+      return
     } finally {
       if (mine === generation) following.value = false
     }
-    if (mine !== generation || points !== before || options.readOnly()) return
+    if (moved()) return
+    // Loaded, and not there: the line as drawn is close enough to carry on from.
     if (candidates.length === 0) candidates = [seen]
     const choice = chooseSnap(event, candidates[0], candidates)
     const previous = points[points.length - 1]
@@ -350,12 +453,11 @@ export function useRouteEditor(options: RouteEditorOptions) {
   // Only the tiles the map has shown are loaded, so two clicks with a pan or a
   // zoom between them can sit on one railway with a gap in the middle. The
   // tiles between them are fetched before the span is given up as straight.
-  async function follow(event: Pick<TerraDrawMouseEvent, 'lng' | 'lat'>, hit: RailHit | null, candidates: RailHit[]): Promise<void> {
+  async function follow(event: TerraDrawMouseEvent, hit: RailHit | null, candidates: RailHit[]): Promise<void> {
     if (!graph || !source) return
     const mine = generation
-    const before = points
-    const from = before[before.length - 1]
-    const moved = () => mine !== generation || points !== before || options.readOnly()
+    const from = points[points.length - 1]
+    const moved = movedSinceNow()
     let choice = chooseSnap(event, hit, candidates)
     const spanM = chainageAlong([from, choice.clicked])[1]
     const direct = () => choice.walk !== null && (spanM < TRUNK_MIN_M || choice.walk.lengthM <= spanM * DIRECT_FACTOR)
@@ -364,8 +466,6 @@ export function useRouteEditor(options: RouteEditorOptions) {
       for (const margin of followMarginsM(spanM)) {
         if (direct()) break
         const loaded = await graph.extendAlong(source, from, choice.clicked, margin)
-        // An undo, a clear or an import while the tiles were out has moved the
-        // end this click was drawn from, so it has nothing to join on to.
         if (moved()) return
         if (loaded) choice = chooseSnap(event, hit, candidates)
       }
@@ -379,10 +479,12 @@ export function useRouteEditor(options: RouteEditorOptions) {
           if (walk) break
         }
       }
-    } catch {
-      // Tiles that would not load leave the span straight and flagged, the
-      // same as a railway that is not there; Undo and a second click retry.
-      if (moved()) return
+    } catch (error) {
+      reportRailFailure(error, mine)
+      // Even with a walk in hand: it is the long way round, and the shorter one
+      // may be on the tiles that would not load.
+      if (!moved()) refuse(event)
+      return
     } finally {
       if (mine === generation) following.value = false
     }
@@ -684,6 +786,9 @@ export function useRouteEditor(options: RouteEditorOptions) {
 
   function onMoveEnd(): void {
     drawnSinceMove = false
+    viewAttempt.supersede()
+    viewFailed.value = false
+    if (lastSnap.value?.kind === 'unloaded' && !clickNow(lastSnap.value.click)) lastSnap.value = null
     zoomedOut.value = map !== null && map.getZoom() < GRAPH_MIN_ZOOM
     applyMode()
     scheduleGraphLoad(GRAPH_DEBOUNCE_MS)
@@ -696,11 +801,15 @@ export function useRouteEditor(options: RouteEditorOptions) {
   async function loadViewport(): Promise<void> {
     if (!map || !source) return
     const mine = generation
+    const attempt = viewAttempt.begin()
+    viewFailed.value = false
     loadsInFlight++
     try {
       await loadGraph(viewportBbox(map, GRAPH_MARGIN))
-    } catch {
-      // A tile that failed leaves snapping as it was; the next move retries.
+    } catch (error) {
+      // Snapping is left as it was. The next move tries again, or the author.
+      reportRailFailure(error, mine)
+      if (viewAttempt.isCurrent(attempt)) viewFailed.value = true
     } finally {
       loadsInFlight--
       if (mine === generation) settleLoading()
@@ -865,10 +974,15 @@ export function useRouteEditor(options: RouteEditorOptions) {
       loading.value = false
       zoomedOut.value = false
       following.value = false
+      viewAttempt.supersede()
+      viewFailed.value = false
     },
   }
 
   watch(mode, applyMode)
+  // The map may never be idle after a source fails, which is what would
+  // otherwise end the wait for it.
+  watch(() => options.overlay?.failed.value, settleLoading)
 
   return {
     module,
@@ -880,6 +994,8 @@ export function useRouteEditor(options: RouteEditorOptions) {
     zoomedOut,
     following,
     lastSnap,
+    loadFailed,
+    retry,
     hovered,
     pointsCrowded,
     spans,

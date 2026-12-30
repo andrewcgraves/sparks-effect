@@ -295,6 +295,19 @@ describe('RailGraph on the Fresno tiles', () => {
     expect(graph.edgeCount).toBeGreaterThan(300)
   })
 
+  it('has a box only once every tile of it has loaded, empty ones included', async () => {
+    const tiles = fresnoTiles()
+    const graph = await RailGraph.load(tiles, tileBbox(2739, 6391, 2739, 6391))
+    const wider = tileBbox(2738, 6391, 2740, 6391)
+    expect(graph.has(tileBbox(2739, 6391, 2739, 6391))).toBe(true)
+    expect(graph.has(wider)).toBe(false)
+
+    await expect(graph.extend({ tile: () => Promise.reject(new Error('offline')) }, wider)).rejects.toThrow('offline')
+    expect(graph.has(wider)).toBe(false)
+    await graph.extend(tiles, wider)
+    expect(graph.has(wider)).toBe(true)
+  })
+
   it('snaps a click near the BNSF junction to the BNSF Stockton Subdivision', async () => {
     const graph = await RailGraph.load(fresnoTiles(), FRESNO_BBOX)
     const hit = graph.nearestPoint(fresnoPoint(2740, 6392, 2275, 6), 25)

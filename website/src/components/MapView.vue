@@ -8,6 +8,7 @@ import { createSiteMap, splashZoneModules } from '../composables/siteMap'
 import { RAW_STOP_LAYER_ID, stopPreviewModule } from '../composables/useStopPreviewLayer'
 import type { StopPreviewPair } from '../composables/useStopPreviewLayer'
 import { stopDragModule } from '../composables/useStopDrag'
+import { RAIL_SOURCE_ID } from '../composables/railLayerIds'
 import { stationHighlightModule } from '../composables/useStationHighlight'
 import { mapModules } from '../composables/mapLifecycle'
 import type { MapModule } from '../composables/mapLifecycle'
@@ -19,7 +20,7 @@ import LoadingRegion from './LoadingRegion.vue'
 import SkeletonShape from './SkeletonShape.vue'
 import SplashZoneKey from './SplashZoneKey.vue'
 import { UNNAMED_STATION } from '../copy/names'
-import { reportError } from '../errorReporting'
+import { reportDataFailure, reportError } from '../errorReporting'
 import { MAP_LOAD_TIMEOUT_MS } from './mapLoad'
 import { elapsedSecsBySlug } from './timeRemaining'
 import { mapFitPadding, type FitPadding } from './mapFitPadding'
@@ -360,11 +361,14 @@ onMounted(() => {
   attributionTarget.value = mapContainer.value.querySelector<HTMLElement>('.maplibregl-ctrl-attrib')
 
   // Before load, an error is the style or a source failing to arrive, and the
-  // map will not draw without it. After load it is a stray tile, which
-  // MapLibre already logs and draws around.
-  map.on('error', (event: { error?: unknown }) => {
-    if (isMapLoaded.value) return
-    failMap('style', event.error ?? event)
+  // map will not draw without it. After load it is a tile, a glyph or a
+  // module's own source, which the map draws around: nothing is said on the
+  // page, and since MapLibre only logs an error nobody listens for, this is
+  // the one place it is heard. Only a source's own errors carry its id.
+  map.on('error', (event: { error?: unknown; sourceId?: string }) => {
+    const error = event.error ?? event
+    if (!isMapLoaded.value) return failMap('style', error)
+    reportDataFailure(event.sourceId === RAIL_SOURCE_ID ? 'railway' : 'map', error, { map_source: event.sourceId ?? 'style' })
   })
   armLoadTimeout()
 
